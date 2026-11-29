@@ -442,8 +442,8 @@ def run():
             doc.save(ignore_permissions=True)
             print(f"  [Updated] Trade Case {tc_name}")
         else:
-            doc = frappe.get_doc({"doctype": "Trade Case", **tc_data})
-            doc.insert(ignore_permissions=True)
+            doc = frappe.get_doc({"doctype": "Trade Case", **tc_data, "__islocal": 1})
+            doc.insert(ignore_permissions=True, set_name=tc_name)
             print(f"  [Created] Trade Case {tc_name}")
 
         # Ensure Shipment Tracking points back to Trade Case & link child shipment reference
@@ -464,17 +464,28 @@ def run():
             doc.save(ignore_permissions=True)
 
         # Create/Update corresponding Trade Cost Sheet WITH real child Trade Cost Item lines
-        tcs_name = f"TCS-{tc_name.split('-', 1)[1]}"
+        existing_tcs_name = frappe.db.get_value("Trade Cost Sheet", {"trade_case": tc_name}, "name")
+        default_tcs_name = f"TCS-{tc_name.split('-', 1)[1]}"
+        if existing_tcs_name:
+            tcs_name = existing_tcs_name
+            tcs_exists = True
+        elif not frappe.db.exists("Trade Cost Sheet", default_tcs_name):
+            tcs_name = default_tcs_name
+            tcs_exists = False
+        else:
+            tcs_name = f"TCS-{tc_name}"
+            tcs_exists = bool(frappe.db.exists("Trade Cost Sheet", tcs_name))
+
         po_val = float(tc_data["order_amount"] or 0.0)
         est_log = round(max(1500.0, float(tc_data["estimated_landed_cost"]) - po_val), 2)
         act_log = round(max(1500.0, float(tc_data["actual_landed_cost"]) - po_val), 2)
         is_finalized = bool(tc_data["costs_finalized"])
         item_status = "Allocated" if is_finalized else "Verified"
 
-        if frappe.db.exists("Trade Cost Sheet", tcs_name):
+        if tcs_exists:
             tcs_doc = frappe.get_doc("Trade Cost Sheet", tcs_name)
         else:
-            tcs_doc = frappe.get_doc({"doctype": "Trade Cost Sheet", "name": tcs_name})
+            tcs_doc = frappe.get_doc({"doctype": "Trade Cost Sheet", "name": tcs_name, "__islocal": 1})
 
         tcs_doc.update({
             "trade_case": tc_name,
@@ -534,8 +545,8 @@ def run():
                     "status": item_status,
                 },
             ])
-        if tcs_doc.is_new():
-            tcs_doc.insert(ignore_permissions=True)
+        if not tcs_exists:
+            tcs_doc.insert(ignore_permissions=True, set_name=tcs_name)
             print(f"  [Created] Trade Cost Sheet {tcs_name} ({len(tcs_doc.cost_items)} items)")
         else:
             tcs_doc.save(ignore_permissions=True)

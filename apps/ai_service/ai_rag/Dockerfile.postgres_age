@@ -26,6 +26,13 @@ RUN (git clone --depth 1 --branch PG17 https://github.com/apache/age.git || git 
 # Final production stage
 FROM pgvector/pgvector:0.8.0-pg17
 
+USER root
+
+# Keep runtime PostgreSQL 17 minor version aligned with postgresql-server-dev-17 used to compile AGE
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    --only-upgrade postgresql-17 postgresql-client-17 \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy compiled extension libraries from builder
 COPY --from=builder /usr/lib/postgresql/17/lib/age.so /usr/lib/postgresql/17/lib/
 COPY --from=builder /usr/share/postgresql/17/extension/age* /usr/share/postgresql/17/extension/
