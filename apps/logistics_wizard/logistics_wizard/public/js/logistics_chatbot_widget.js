@@ -202,12 +202,24 @@
             const $assistantRow = appendMessage('assistant', '<span class="typing-dots"><i class="fa fa-circle-o-notch fa-spin"></i> Đang suy luận...</span>');
 
             // 3. Call backend API
+            const activeCaseId = $('#tc-case-selector').val() || $('#tcd-case-selector').val() || $('#copilot-context-case').val() || undefined;
+            const requestId = 'wreq-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+            if (typeof frappe !== 'undefined' && frappe.realtime && frappe.realtime.on) {
+                frappe.realtime.on('copilot_progress', function (evt) {
+                    if (evt && evt.request_id === requestId && evt.step) {
+                        $assistantRow.find('.drawer-msg-bubble').html(
+                            `<span class="typing-dots"><i class="fa fa-circle-o-notch fa-spin"></i> ${frappe.utils.escape_html(evt.step)}</span>`
+                        );
+                    }
+                });
+            }
             if (typeof frappe !== 'undefined' && frappe.call) {
                 frappe.call({
                     method: 'logistics_wizard.api.ask_ai_copilot',
                     args: {
                         query: text,
-                        case_id: 'IMP-2026-001',
+                        case_id: activeCaseId,
+                        request_id: requestId,
                         drawer: true
                     },
                     callback: function (r) {

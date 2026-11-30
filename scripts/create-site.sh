@@ -135,10 +135,14 @@ bench --site "$SITE_NAME" execute logistics_wizard.seed_demo_scenarios.seed_all_
 echo ">>> Building JS/CSS assets for logistics_wizard..."
 bench build --app logistics_wizard
 
-# ─── KEY FIX: Copy built dist/ as REAL files into volume ──────────────────
-# bench build output: apps/logistics_wizard/logistics_wizard/public/dist/
-# bench also creates a SYMLINK in the volume: sites/assets/logistics_wizard -> apps/.../public
-# We remove that symlink and replace it with a real directory containing the built files.
+# ─── KEY FIX: Materialize sites/assets & copy built dist/ as REAL files into volume ───
+# Frappe v16 bench build may link sites/assets -> ../assets (container-local layer).
+# Materializing sites/assets into the shared `sites` volume guarantees frontend Nginx sees fresh bundles.
+if [ -L "$BENCH_DIR/sites/assets" ]; then
+    rm "$BENCH_DIR/sites/assets"
+    mkdir -p "$BENCH_DIR/sites/assets"
+    cp -a "$BENCH_DIR/assets/." "$BENCH_DIR/sites/assets/"
+fi
 DIST_SRC="$BENCH_DIR/apps/logistics_wizard/logistics_wizard/public"
 DIST_DEST="$BENCH_DIR/sites/assets/logistics_wizard"
 

@@ -1,0 +1,30 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/root/.cache/huggingface \
+    PYTHONPATH=/app \
+    RAG_PREWARM_CASCADE=true \
+    RAG_CACHE_TTL_SECONDS=21600
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY requirements-rag.txt /tmp/requirements-rag.txt
+RUN pip install --upgrade pip && \
+    grep -v -E '^(jupyterlab|nbconvert|ipykernel|pytest|ruff|bandit|mypy|types-)' /tmp/requirements-rag.txt > /tmp/requirements-runtime.txt && \
+    pip install -r /tmp/requirements-runtime.txt && \
+    pip install "fastapi>=0.115,<1" "uvicorn[standard]>=0.32,<1" "pydantic>=2.9,<3" "redis>=5,<6" && \
+    rm -f /tmp/requirements-rag.txt /tmp/requirements-runtime.txt
+
+EXPOSE 8001
+
+HEALTHCHECK --interval=20s --timeout=10s --start-period=180s --retries=10 \
+    CMD curl -sf http://127.0.0.1:8001/health || exit 1
+
+CMD ["uvicorn", "rag.api.http_server:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]

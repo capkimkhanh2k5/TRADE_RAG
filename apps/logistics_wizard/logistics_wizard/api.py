@@ -4157,316 +4157,74 @@ def get_rag_dashboard_metrics(time_range="7d", domain="all"):
 
 
 @frappe.whitelist(allow_guest=True)
-def ask_ai_copilot(query=None, case_id=None, drawer=False):
+def ask_ai_copilot(
+    query=None,
+    case_id=None,
+    session_id=None,
+    drawer=False,
+    request_id=None,
+    forced_action=None,
+):
     """
-    Intelligent Assistant API for Logistics Copilot and Floating Chat Widget.
-    Answers strictly from live MariaDB (Trade Case, Costing, Shipment Tracking)
-    and PostgreSQL RAG Corpus (`rag.chunks`, `rag.staged_chunks`, `recommend_hs_codes`).
+    Agentic 4-Branch Logistics AI Copilot entrypoint:
+    - Tier 0: Quyet-1.0-Small Decision Router (+ Confidence Gate LLM fallback)
+    - Branches: DIRECT_CHAT, ERP_DATA, DEEP_RAG, HYBRID_ERP_RAG
+    - Memory: Persistent MariaDB AI Copilot Session (Sliding Window + Working State)
+    - Progress: Realtime step updates via Frappe WebSocket (`copilot_progress`)
     """
     try:
-        q = (query or "").strip()
-        if not q:
-            return {"success": False, "error": "Query cannot be empty"}
+        from logistics_wizard.copilot_engine.orchestrator import handle_copilot_query
 
-        resolved_case_id = _resolve_active_case_id(case_id)
-        q_lower = q.lower()
-        esc = frappe.utils.escape_html if (frappe and hasattr(frappe, "utils") and hasattr(frappe.utils, "escape_html")) else (lambda s: str(s))
-
-        sources: List[Dict[str, str]] = []
-        thinking_steps: List[str] = []
-        answer = ""
-
-        is_cost_query = any(
-            k in q_lower
-            for k in ["chi phí", "chênh lệch", "sai lệch", "cost", "variance", "landed cost", "lcv", "giá vốn", "phí"]
+        return handle_copilot_query(
+            query=query or "",
+            case_id=case_id,
+            session_id=session_id,
+            drawer=bool(drawer),
+            request_id=request_id,
+            forced_action=forced_action,
         )
-        is_tracking_query = any(
-            k in q_lower
-            for k in ["tàu", "hành trình", "tracking", "vessel", "eta", "cảng", "vận đơn", "container", "dcsa", "máy bay", "flight", "vận chuyển"]
-        )
-        is_legal_hs = any(
-            k in q_lower
-            for k in [
-                "thông tư", "nghị định", "hs", "phân loại", "máy móc", "tháo rời",
-                "gir", "85/2026", "31/2022", "26/2023", "quy tắc", "chú giải",
-                "biểu thuế", "thuế suất", "luật", "mã số", "vbhn",
-            ]
-        )
-
-        # 1. COSTING & LANDED COST ANALYSIS (Live MariaDB)
-        if is_cost_query:
-            thinking_steps.append(f"1. Xác thực hồ sơ Trade Case ID: {resolved_case_id} trên MariaDB.")
-            thinking_steps.append("2. Truy xuất Trade Cost Sheet thực tế vs dự toán từ Costing Engine.")
-            from logistics_wizard.costing_engine.api import get_cost_dashboard_data
-
-            cost_res = get_cost_dashboard_data(case_id=resolved_case_id) or {}
-            cost_data = (cost_res.get("cases") or {}).get(resolved_case_id)
-            if not cost_data and cost_res.get("cases"):
-                first_cid = next(iter(cost_res["cases"].keys()))
-                resolved_case_id = first_cid
-                cost_data = cost_res["cases"][first_cid]
-            elif not cost_data and cost_res.get("success") and (cost_res.get("has_cost_sheet") or cost_res.get("cost_items")):
-                resolved_case_id = cost_res.get("case_id") or resolved_case_id
-                cost_data = cost_res
-
-            if cost_data:
-                est = float(cost_data.get("estimated_cost") or 0)
-                act = float(cost_data.get("actual_cost") or 0)
-                var_amt = float(cost_data.get("variance_amount") or (act - est))
-                var_pct = float(cost_data.get("variance_pct") or 0)
-                lcv_id = cost_data.get("lcv_id") or "Chưa phát hành LCV"
-                party = cost_data.get("party") or "N/A"
-                cost_items = cost_data.get("cost_items") or []
-                audit_checks = cost_data.get("audit_checks") or []
-                thinking_steps.append(f"3. Đối soát {len(cost_items)} khoản mục chi phí và kiểm tra LCV ({lcv_id}).")
-
-                sources.append({
-                    "id": f"cost-sheet-{resolved_case_id}",
-                    "title": f"Trade Cost Sheet #{resolved_case_id}",
-                    "snippet": f"Đối tác: {party} | Dự toán: ${est:,.2f} | Thực tế: ${act:,.2f} | Chênh lệch: {var_amt:+,.2f} ({var_pct:+.1f}%)",
-                })
-                sources.append({
-                    "id": f"lcv-{lcv_id}",
-                    "title": f"Landed Cost Voucher: {lcv_id}",
-                    "snippet": f"Trạng thái: {cost_data.get('status', 'N/A')} | Số khoản mục: {len(cost_items)}",
-                })
-
-                top_lines_html = ""
-                for item in sorted(cost_items, key=lambda x: abs(float(x.get("act") or 0) - float(x.get("est") or 0)), reverse=True)[:5]:
-                    i_est = float(item.get("est") or 0)
-                    i_act = float(item.get("act") or 0)
-                    diff = i_act - i_est
-                    top_lines_html += (
-                        f"<li><em>{esc(item.get('type') or 'Chi phí')}:</em> "
-                        f"Dự toán <code>${i_est:,.2f}</code> → Thực tế <code>${i_act:,.2f}</code> "
-                        f"(<strong>{diff:+,.2f} USD</strong> — {esc(item.get('status') or '')})</li>"
-                    )
-                audit_note = audit_checks[0].get("desc") if audit_checks else "Sẵn sàng kiểm toán và phân bổ giá vốn LCV."
-                answer = (
-                    f"<p>Báo cáo đối soát chi phí thực tế từ DB cho hồ sơ <strong>{esc(resolved_case_id)}</strong> ({esc(party)}):</p>"
-                    "<ul>"
-                    f"<li><strong>Tổng chi phí thực tế vs dự toán:</strong> <code>${act:,.2f} USD</code> / <code>${est:,.2f} USD</code> "
-                    f"(Chênh lệch: <strong>{var_amt:+,.2f} USD</strong>, tức <strong>{var_pct:+.2f}%</strong>).</li>"
-                    f"<li><strong>Chứng từ LCV ERPNext:</strong> <code>{esc(lcv_id)}</code> ({esc(cost_data.get('status') or 'N/A')}).</li>"
-                    f"<li><strong>Chi tiết các khoản mục nổi bật:</strong><ul>{top_lines_html or '<li>Chưa có dòng chi phí chi tiết.</li>'}</ul></li>"
-                    f"<li><strong>Ghi chú kiểm toán:</strong> {esc(audit_note)}</li>"
-                    "</ul>"
-                )
-            else:
-                answer = f"<p>Chưa tìm thấy dữ liệu Trade Cost Sheet cho hồ sơ <strong>{esc(resolved_case_id)}</strong> trong cơ sở dữ liệu.</p>"
-
-        # 2. SHIPMENT TRACKING & ROUTE STATUS (Live MariaDB)
-        elif is_tracking_query:
-            thinking_steps.append(f"1. Truy xuất hồ sơ vận chuyển cho {resolved_case_id} từ MariaDB.")
-            overview = get_trade_case_overview_data(case_id=resolved_case_id) or {}
-            h = overview.get("header") or {}
-            wf = overview.get("workflow") or {}
-            excs = overview.get("exceptions") or []
-            resolved_case_id = h.get("case_id") or resolved_case_id
-
-            ship_row = {}
-            try:
-                if frappe and frappe.db.exists("DocType", "Shipment Tracking"):
-                    srows = frappe.db.get_all(
-                        "Shipment Tracking",
-                        filters={"trade_case": resolved_case_id},
-                        fields=["name", "tracking_number", "carrier", "transport_mode", "origin_port", "destination_port", "status", "eta", "progress_pct"],
-                        limit=1,
-                    )
-                    if srows:
-                        ship_row = srows[0]
-            except Exception:
-                ship_row = {}
-
-            thinking_steps.append("2. Tổng hợp tọa độ tuyến cảng, tiến độ mốc DCSA và cảnh báo ngoại lệ.")
-            carrier = ship_row.get("carrier") or "N/A"
-            trk_no = ship_row.get("tracking_number") or "N/A"
-            origin = ship_row.get("origin_port") or h.get("origin") or "N/A"
-            dest = ship_row.get("destination_port") or h.get("destination") or "N/A"
-            ship_status = ship_row.get("status") or h.get("status") or "Active"
-            eta_val = str(ship_row.get("eta") or h.get("expected_close") or "Chưa cập nhật")
-            progress = ship_row.get("progress_pct") or 0
-
-            sources.append({
-                "id": f"ship-{resolved_case_id}",
-                "title": f"Shipment Tracking {ship_row.get('name') or resolved_case_id}",
-                "snippet": f"Vận đơn: {trk_no} | Hãng: {carrier} | {origin} → {dest} | ETA: {eta_val}",
-            })
-            if excs:
-                sources.append({
-                    "id": f"exc-{resolved_case_id}",
-                    "title": f"{len(excs)} Cảnh báo / Exception",
-                    "snippet": excs[0].get("title") or excs[0].get("description") or "Ngoại lệ đang mở",
-                })
-
-            exc_line = (
-                f"<li><strong>Cảnh báo đang mở ({len(excs)}):</strong> {esc(excs[0].get('title') or excs[0].get('exception_type') or '')}</li>"
-                if excs
-                else "<li><strong>Cảnh báo:</strong> Không có ngoại lệ nghiêm trọng (Lộ trình ổn định).</li>"
-            )
-            answer = (
-                f"<p>Thông tin hành trình thực tế cho hồ sơ <strong>{esc(resolved_case_id)}</strong> ({esc(h.get('supplier') or h.get('customer') or 'N/A')}):</p>"
-                "<ul>"
-                f"<li><strong>Hãng vận chuyển & Vận đơn:</strong> <code>{esc(carrier)}</code> — Vận đơn <code>{esc(trk_no)}</code> ({esc(ship_row.get('transport_mode') or h.get('mode') or 'Ocean')}).</li>"
-                f"<li><strong>Tuyến hành trình:</strong> {esc(origin)} &rarr; {esc(dest)}.</li>"
-                f"<li><strong>Trạng thái & Tiến độ:</strong> <strong>{esc(ship_status)}</strong> ({progress}%) — Mốc hiện tại: <code>{esc(h.get('current_stage') or 'In Transit')}</code>.</li>"
-                f"<li><strong>Dự kiến cập cảng (ETA):</strong> <strong>{esc(eta_val)}</strong>.</li>"
-                f"{exc_line}"
-                "</ul>"
-            )
-
-        # 3. RAG LEGAL & HS CODE LOOKUP (Live PostgreSQL Corpus + Staging + HS Advisor)
-        elif is_legal_hs:
-            thinking_steps.append("1. Nhận diện yêu cầu tra cứu Pháp luật Hải quan / Phân loại Mã số HS.")
-            thinking_steps.append("2. Truy vấn trực tiếp Active Snapshot (`rag.chunks`) & Staging (`rag.staged_chunks`) trên PostgreSQL.")
-
-            # Tokenized keyword search against real PG tables (zero hardcoded answers)
-            tokens = [t for t in re.findall(r"[\w/.-]{2,}", q_lower) if t not in {"theo", "là", "nào", "như", "thế", "của", "cho", "về", "quy", "được", "các", "mã", "hãy", "giải", "thích"}]
-            patterns = []
-            if "85/2026" in q_lower or "85" in tokens:
-                patterns.append("%85/2026%")
-            if "31/2022" in q_lower or "31" in tokens:
-                patterns.append("%31/2022%")
-            if "tháo rời" in q_lower or "ckd" in q_lower:
-                patterns.append("%tháo rời%")
-            for t in tokens[:4]:
-                if len(t) >= 3:
-                    patterns.append(f"%{t}%")
-            if not patterns:
-                patterns.append(f"%{q[:30]}%")
-
-            pg_chunks = []
-            try:
-                conn, query_fn, close_fn = _open_pg_safe()
-                try:
-                    snap_rows = query_fn("SELECT snapshot FROM rag.active LIMIT 1")
-                    snap = snap_rows[0]["snapshot"] if snap_rows else None
-                    # Check staged approved/committed docs matching pattern first
-                    like_clauses = " OR ".join(["sc.source_text ILIKE %s OR COALESCE(sd.document_no, '') ILIKE %s"] * len(patterns))
-                    like_params: List[Any] = []
-                    for pat in patterns:
-                        like_params.extend([pat, pat])
-                    staged_hits = query_fn(
-                        f"""
-                        SELECT sc.id::text AS id, sc.source_text, COALESCE(sd.document_no, sd.filename) AS doc_title,
-                               'staging' AS origin
-                        FROM rag.staged_chunks sc
-                        JOIN rag.staged_documents sd ON sc.document_id = sd.id
-                        WHERE COALESCE(sd.document_no, '') NOT LIKE 'TEST-%%'
-                          AND ({like_clauses})
-                        ORDER BY sc.chunk_index ASC
-                        LIMIT 3
-                        """,
-                        tuple(like_params),
-                    )
-                    pg_chunks.extend(staged_hits)
-
-                    if snap:
-                        c_clauses = " OR ".join(["source_text ILIKE %s OR COALESCE(code, '') ILIKE %s"] * len(patterns))
-                        c_params: List[Any] = [snap]
-                        for pat in patterns:
-                            c_params.extend([pat, pat])
-                        corpus_hits = query_fn(
-                            f"""
-                            SELECT id, source_text, dataset, COALESCE(code, '') AS code,
-                                   COALESCE(chapter, '') AS chapter
-                            FROM rag.chunks
-                            WHERE snapshot = %s AND ({c_clauses})
-                            LIMIT 4
-                            """,
-                            tuple(c_params),
-                        )
-                        for ch in corpus_hits:
-                            meta = _CORPUS_DATASET_META.get(ch["dataset"], {})
-                            title = meta.get("title") or ch["dataset"].upper()
-                            if ch.get("code"):
-                                title = f"{title} ({ch['code']})"
-                            pg_chunks.append({
-                                "id": str(ch["id"]),
-                                "source_text": ch["source_text"],
-                                "doc_title": title,
-                                "origin": "active_snapshot",
-                            })
-                finally:
-                    close_fn()
-            except Exception as pg_exc:
-                logger.warning("PG RAG query warning in ask_ai_copilot: %s", pg_exc)
-
-            # Also consult HS Advisor if query looks like product/HS request
-            hs_cands = []
-            try:
-                from logistics_wizard.customs_engine.ai_hs_advisor import recommend_hs_codes
-                hs_res = recommend_hs_codes(product_description=q, top_k=3, enable_llm=False)
-                hs_cands = (hs_res or {}).get("candidates") or []
-            except Exception:
-                hs_cands = []
-
-            thinking_steps.append(f"3. Truy xuất được {len(pg_chunks)} trích dẫn văn bản và {len(hs_cands)} gợi ý mã HS từ Active Corpus.")
-
-            for item in pg_chunks[:4]:
-                sources.append({
-                    "id": str(item.get("id")),
-                    "title": str(item.get("doc_title") or "RAG Corpus"),
-                    "snippet": str(item.get("source_text") or "")[:180],
-                })
-
-            bullets = []
-            for item in pg_chunks[:3]:
-                snippet = str(item.get("source_text") or "").strip()
-                if len(snippet) > 360:
-                    snippet = snippet[:360] + "..."
-                bullets.append(f"<li><strong>{esc(item.get('doc_title'))}:</strong> {esc(snippet)}</li>")
-
-            hs_html = ""
-            if hs_cands:
-                hs_items = "".join(
-                    f"<li>Mã <code>{esc(c.get('hs_code'))}</code> — {esc(c.get('description_vi') or c.get('description') or '')} "
-                    f"(Độ tin cậy: <strong>{round(float(c.get('confidence') or 0) * 100)}%</strong>)</li>"
-                    for c in hs_cands[:3]
-                )
-                hs_html = f"<p><strong>Đề xuất phân loại HS tham khảo (cần cán bộ XNK duyệt):</strong></p><ul>{hs_items}</ul>"
-
-            if bullets or hs_html:
-                answer = (
-                    "<p>Kết quả truy xuất trực tiếp từ <strong>RAG Knowledge Base (PostgreSQL)</strong>:</p>"
-                    + (f"<ul>{''.join(bullets)}</ul>" if bullets else "")
-                    + hs_html
-                )
-            else:
-                answer = "<p>Không tìm thấy trích đoạn trùng khớp trong Active Snapshot PostgreSQL cho từ khóa này. Vui lòng thử cụm từ cụ thể hơn (ví dụ: số Thông tư, tên mặt hàng, hoặc mã HS 4-8 số).</p>"
-
-        # 4. GENERAL CASE SUMMARY (Live MariaDB Overview + Corpus Status)
-        else:
-            thinking_steps.append(f"1. Phân tích ngữ cảnh nghiệp vụ Logistics cho hồ sơ {resolved_case_id}.")
-            overview = get_trade_case_overview_data(case_id=resolved_case_id) or {}
-            h = overview.get("header") or {}
-            resolved_case_id = h.get("case_id") or resolved_case_id
-            summary = overview.get("summary") or {}
-            thinking_steps.append("2. Tổng hợp dữ liệu trực tiếp từ MariaDB & PostgreSQL RAG.")
-
-            sources.append({
-                "id": f"case-{resolved_case_id}",
-                "title": f"Trade Case {resolved_case_id}",
-                "snippet": f"{h.get('trade_type', 'Import')} | {h.get('supplier') or h.get('customer') or 'N/A'} | Stage: {h.get('current_stage', 'N/A')}",
-            })
-            answer = (
-                f"<p>Tổng quan trạng thái thực tế của hồ sơ <strong>{esc(resolved_case_id)}</strong>:</p>"
-                "<ul>"
-                f"<li><strong>Nghiệp vụ & Đối tác:</strong> {esc(h.get('trade_type') or 'Import')} — <strong>{esc(h.get('supplier') or h.get('customer') or 'N/A')}</strong> ({esc(h.get('origin') or 'N/A')} &rarr; {esc(h.get('destination') or 'N/A')}).</li>"
-                f"<li><strong>Giai đoạn & Sức khỏe:</strong> <code>{esc(h.get('current_stage') or 'PO')}</code> • Trạng thái <strong>{esc(h.get('status') or 'Active')}</strong> (Health: {esc(h.get('health') or 'Healthy')}).</li>"
-                f"<li><strong>Chứng từ ERPNext:</strong> {esc(h.get('purchase_order') or h.get('sales_order') or 'N/A')} • Hải quan: {summary.get('customs_count', 0)} tờ khai • Cảnh báo: {len(overview.get('exceptions') or [])}.</li>"
-                "</ul>"
-                "<p>Bạn có thể hỏi sâu hơn về <em>chi phí Landed Cost</em>, <em>hành trình lô hàng</em> hoặc <em>tra cứu mã HS / Thông tư</em> cho hồ sơ này.</p>"
-            )
-
-        return {
-            "success": True,
-            "query": q,
-            "case_id": resolved_case_id,
-            "answer": answer,
-            "thinking": "\n".join(thinking_steps),
-            "sources": sources,
-        }
     except Exception as exc:
         logger.exception("Failed in ask_ai_copilot: %s", exc)
         return {"success": False, "error": str(exc)}
+
+
+@frappe.whitelist(allow_guest=True)
+def get_copilot_session(case_id=None, session_id=None):
+    """Load active persistent AI Copilot Session (messages + Working State) for a Trade Case."""
+    try:
+        from logistics_wizard.copilot_engine.erp_tools import resolve_case_id_from_query
+        from logistics_wizard.copilot_engine.session_store import get_or_create_session, serialize_session
+
+        resolved_case_id = resolve_case_id_from_query("", case_id) if case_id else None
+        doc = get_or_create_session(case_id=resolved_case_id, session_id=session_id)
+        return {"success": True, **serialize_session(doc)}
+    except Exception as exc:
+        logger.exception("Failed in get_copilot_session: %s", exc)
+        return {"success": False, "error": str(exc)}
+
+
+@frappe.whitelist(allow_guest=True)
+def reset_copilot_session(case_id=None, session_id=None):
+    """Archive current session for the active Trade Case and start a clean multi-turn conversation."""
+    try:
+        from logistics_wizard.copilot_engine.erp_tools import resolve_case_id_from_query
+        from logistics_wizard.copilot_engine.session_store import reset_session, serialize_session
+
+        resolved_case_id = resolve_case_id_from_query("", case_id) if case_id else None
+        doc = reset_session(case_id=resolved_case_id, session_id=session_id)
+        return {"success": True, **serialize_session(doc)}
+    except Exception as exc:
+        logger.exception("Failed in reset_copilot_session: %s", exc)
+        return {"success": False, "error": str(exc)}
+
+
+@frappe.whitelist(allow_guest=True)
+def get_copilot_progress(request_id=None):
+    """Return latest realtime progress steps stored in Redis for a running Copilot request."""
+    if not request_id:
+        return {"success": True, "steps": []}
+    try:
+        steps = frappe.cache.get_value(f"copilot_progress:{request_id}") or []
+        return {"success": True, "steps": steps if isinstance(steps, list) else []}
+    except Exception:
+        return {"success": True, "steps": []}

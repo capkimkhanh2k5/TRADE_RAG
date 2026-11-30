@@ -1,0 +1,171 @@
+{
+ "actions": [],
+ "autoname": "naming_series:",
+ "creation": "2026-11-29 20:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_session",
+  "naming_series",
+  "session_title",
+  "user",
+  "trade_case",
+  "col_break_status",
+  "status",
+  "last_route",
+  "last_active_at",
+  "section_working_state",
+  "active_question",
+  "supplements_json",
+  "pending_questions_json",
+  "last_facts_json",
+  "section_messages",
+  "messages"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_session",
+   "fieldtype": "Section Break",
+   "label": "Thông tin phiên AI Copilot"
+  },
+  {
+   "default": "COPS-.YYYY.-.#####",
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Mã Series",
+   "options": "COPS-.YYYY.-.#####",
+   "reqd": 1
+  },
+  {
+   "fieldname": "session_title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tiêu đề phiên"
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Người dùng",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "fieldname": "trade_case",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Hồ sơ XNK (Trade Case)",
+   "options": "Trade Case"
+  },
+  {
+   "fieldname": "col_break_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Active",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "options": "Active\nArchived",
+   "reqd": 1
+  },
+  {
+   "fieldname": "last_route",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nhánh định tuyến gần nhất"
+  },
+  {
+   "fieldname": "last_active_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Hoạt động gần nhất"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_working_state",
+   "fieldtype": "Section Break",
+   "label": "Working State (Trạng thái hội thoại nhiều lượt)"
+  },
+  {
+   "fieldname": "active_question",
+   "fieldtype": "Small Text",
+   "label": "Câu hỏi đang theo dõi (Active Question)"
+  },
+  {
+   "default": "[]",
+   "fieldname": "supplements_json",
+   "fieldtype": "Long Text",
+   "label": "Thông tin bổ sung (Supplements JSON)"
+  },
+  {
+   "default": "[]",
+   "fieldname": "pending_questions_json",
+   "fieldtype": "Long Text",
+   "label": "Câu hỏi làm rõ đang chờ (Pending Questions JSON)"
+  },
+  {
+   "default": "{}",
+   "fieldname": "last_facts_json",
+   "fieldtype": "Long Text",
+   "label": "Dữ kiện gần nhất (Last Facts JSON)"
+  },
+  {
+   "fieldname": "section_messages",
+   "fieldtype": "Section Break",
+   "label": "Lịch sử hội thoại"
+  },
+  {
+   "fieldname": "messages",
+   "fieldtype": "Table",
+   "label": "Tin nhắn (Messages)",
+   "options": "AI Copilot Message"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-29 20:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Logistics Wizard",
+ "name": "AI Copilot Session",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Purchase User",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Sales User",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Stock User",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
