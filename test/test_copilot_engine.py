@@ -1,0 +1,186 @@
+"""Unit tests for the 4-branch Agentic Copilot Engine (Quyet-1.0-Small router, confidence gate, multi-turn)."""
+
+from __future__ import annotations
+
+import os
+import sys
+import types
+import unittest
+from unittest.mock import MagicMock, patch
+
+from logistics_wizard.copilot_engine.llm_client import (
+    _resolve_cliproxy_credentials,
+    markdown_to_safe_html,
+    parse_json_object,
+)
+from logistics_wizard.copilot_engine.router_client import route_query
+
+
+class TestCopilotRouterAndHelpers(unittest.TestCase):
+    def test_parse_json_object_handles_fenced_json(self):
+        raw = '```json\n{"route": "ERP_DATA", "turn_action": "NEW_QUESTION", "confidence": 0.91}\n```'
+        parsed = parse_json_object(raw)
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed["route"], "ERP_DATA")
+
+    def test_markdown_to_safe_html_escapes_script_and_formats_bullets(self):
+        md = "**Tổng quan:**\n- Mã `8517.62.51` <script>alert(1)</script>\n- Chênh lệch: **-70 USD**"
+        out = markdown_to_safe_html(md)
+        self.assertNotIn("<script>", out)
+        self.assertIn("<code>8517.62.51</code>", out)
+        self.assertIn("<ul><li>", out)
+
+    @patch("logistics_wizard.copilot_engine.router_client.requests.post")
+    def test_quyet_high_confidence_routes_directly_without_llm_fallback(self, mock_post):
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {
+            "success": True,
+            "model_id": "chinhnc/Quyet-1.0-Small",
+            "elapsed_ms": 84.2,
+            "turn_action": "NEW_QUESTION",
+            "turn_confidence": 0.98,
+            "route": "ERP_DATA",
+            "route_confidence": 0.92,
+            "route_probs": {"ERP_DATA": 0.92, "DIRECT_CHAT": 0.05},
+            "needs_llm_fallback": False,
+            "sub_tools": {"need_costing": True, "need_tracking": False, "need_docs_customs": False},
+        }
+        mock_post.return_value = resp
+
+        res = route_query(
+            message="Phân tích chi phí Landed Cost của hồ sơ IMP-2026-0001",
+            case_id="IMP-2026-0001",
+            working_state={},
+            recent_turns=[],
+        )
+        self.assertEqual(res["route"], "ERP_DATA")
+        self.assertFalse(res["fallback_used"])
+        self.assertTrue(res["sub_tools"]["need_costing"])
+
+    @patch("logistics_wizard.copilot_engine.router_client._llm_gate_fallback")
+    @patch("logistics_wizard.copilot_engine.router_client.requests.post")
+    def test_quyet_low_confidence_triggers_llm_confidence_gate(self, mock_post, mock_llm_fb):
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {
+            "success": True,
+            "model_id": "chinhnc/Quyet-1.0-Small",
+            "elapsed_ms": 95.0,
+            "turn_action": "NEW_QUESTION",
+            "route": "DIRECT_CHAT",
+            "route_confidence": 0.51,
+            "route_probs": {"DIRECT_CHAT": 0.51, "HYBRID_ERP_RAG": 0.44},
+            "needs_llm_fallback": True,
+            "sub_tools": {"need_costing": False, "need_tracking": False, "need_docs_customs": False},
+        }
+        mock_post.return_value = resp
+        mock_llm_fb.return_value = {
+            "router_engine": "llm_gate(cliproxyapi/gemini-3.5-flash-lite)",
+            "turn_action": "NEW_QUESTION",
+            "turn_confidence": 0.91,
+            "route": "HYBRID_ERP_RAG",
+            "route_confidence": 0.91,
+            "route_probs": {"HYBRID_ERP_RAG": 0.91},
+            "sub_tools": {"need_costing": True, "need_tracking": True, "need_docs_customs": True},
+            "fallback_used": True,
+            "elapsed_ms": 0.0,
+        }
+
+        res = route_query(
+            message="Xem lại hồ sơ IMP-2026-0002 giúp tôi xem có vướng mã HS hay chi phí gì không",
+            case_id="IMP-2026-0002",
+            working_state={},
+            recent_turns=[],
+        )
+        mock_llm_fb.assert_called_once()
+        self.assertEqual(res["route"], "HYBRID_ERP_RAG")
+        self.assertTrue(res["fallback_used"])
+
+    @patch("logistics_wizard.copilot_engine.router_client._llm_gate_fallback", return_value=None)
+    @patch("logistics_wizard.copilot_engine.router_client.requests.post", side_effect=ConnectionError("down"))
+    def test_router_down_falls_back_to_heuristic_safely(self, _mock_post, _mock_llm):
+        res_hybrid = route_query(
+            message="Hồ sơ IMP-2026-0002 đang ở cảng nào và áp mã HS gì theo Thông tư 31?",
+            case_id="IMP-2026-0002",
+            working_state={},
+            recent_turns=[],
+        )
+        self.assertEqual(res_hybrid["route"], "HYBRID_ERP_RAG")
+        self.assertTrue(res_hybrid["sub_tools"]["need_tracking"])
+
+        res_followup = route_query(
+            message="Nó dùng sóng 5G hoạt động độc lập",
+            case_id="IMP-2026-0002",
+            working_state={
+                "active_question": "Phân loại mã HS cho bộ định tuyến mạng",
+                "pending_questions": ["Thiết bị gắn máy tính 84.71 hay phát sóng 5G độc lập?"],
+            },
+            recent_turns=[],
+        )
+        self.assertEqual(res_followup["turn_action"], "FOLLOW_UP")
+        self.assertEqual(res_followup["route"], "DEEP_RAG")
+
+    def test_fast_llm_mode_prioritizes_fast_model_over_heavy_deep_rag_model(self):
+        env_patch = {
+            "CLIPROXYAPI_MODEL": "gemini-3.8-flash-high",
+            "CLIPROXYAPI_FALLBACK_MODEL": "gpt-oss-120b-medium",
+            "COPILOT_FAST_LLM_MODEL": "gemini-3.1-flash-lite",
+            "COPILOT_FAST_LLM_FALLBACK_MODEL": "gemini-3-flash",
+        }
+        with patch.dict(os.environ, env_patch, clear=False):
+            _, _, fast_models = _resolve_cliproxy_credentials(fast=True)
+            _, _, deep_models = _resolve_cliproxy_credentials(fast=False)
+        self.assertEqual(fast_models[0], "gemini-3.1-flash-lite")
+        self.assertEqual(fast_models[1], "gemini-3-flash")
+        self.assertEqual(deep_models[0], "gemini-3.8-flash-high")
+
+    def test_save_turn_retries_on_mariadb_1020_error(self):
+        fake_frappe = types.ModuleType("frappe")
+        fake_frappe.db = MagicMock()
+        fake_frappe.db.exists.return_value = True
+        fake_frappe.session = types.SimpleNamespace(user="Administrator")
+        fake_utils = types.ModuleType("frappe.utils")
+        fake_utils.now_datetime = lambda: "2026-11-29 21:00:00"
+        fake_frappe.utils = fake_utils
+
+        first_doc = MagicMock()
+        first_doc.name = "COPS-2026-00001"
+        first_doc.trade_case = "IMP-2026-0001"
+        first_doc.messages = []
+        first_doc.flags = types.SimpleNamespace()
+        first_doc.save.side_effect = RuntimeError(
+            '(1020, "Record has changed since last read in table \'tabAI Copilot Session\'")'
+        )
+
+        second_doc = MagicMock()
+        second_doc.name = "COPS-2026-00001"
+        second_doc.trade_case = "IMP-2026-0001"
+        second_doc.messages = []
+        second_doc.flags = types.SimpleNamespace()
+
+        fake_frappe.get_doc = MagicMock(side_effect=[first_doc, second_doc])
+
+        with patch.dict(sys.modules, {"frappe": fake_frappe, "frappe.utils": fake_utils}):
+            import importlib
+            import logistics_wizard.copilot_engine.session_store as ss
+
+            importlib.reload(ss)
+            saved_name = ss.save_turn(
+                types.SimpleNamespace(name="COPS-2026-00001", trade_case="IMP-2026-0001", user="Administrator"),
+                user_message="Test",
+                assistant_html="<p>OK</p>",
+                route_used="DIRECT_CHAT",
+                confidence=0.95,
+                turn_action="NEW_QUESTION",
+                thinking="step 1",
+                sources=[],
+                working_state={"active_question": "Test", "supplements": [], "pending_questions": [], "last_facts": {}},
+            )
+        self.assertEqual(saved_name, "COPS-2026-00001")
+        fake_frappe.db.rollback.assert_called_once()
+        second_doc.save.assert_called_once_with(ignore_permissions=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

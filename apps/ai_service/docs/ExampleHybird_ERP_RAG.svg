@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1973.6749999999995 902.45" width="1973.6749999999995" height="902.45" style="--bg:#FFFFFF;--fg:#1E293B;--line:#64748B;--muted:#475569;--surface:#F8FAFC;--border:#CBD5E1;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="seq-arrow" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" />
+  </marker>
+  <marker id="seq-arrow-open" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polyline points="0 0, 8 2.5, 0 5" fill="none" stroke="var(--_arrow)" stroke-width="1" />
+  </marker>
+</defs>
+<line class="lifeline" data-actor="User" x1="104.773" y1="92.45" x2="104.773" y2="872.45" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="BE" x1="396.971" y1="70" x2="396.971" y2="872.45" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="MDB" x1="825.1949999999999" y1="70" x2="825.1949999999999" y2="872.45" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="RAG" x1="1072.9094999999998" y1="70" x2="1072.9094999999998" y2="872.45" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="PG" x1="1434.6054999999997" y1="70" x2="1434.6054999999997" y2="872.45" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="LLM" x1="1654.5324999999996" y1="70" x2="1654.5324999999996" y2="872.45" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="WS" x1="1856.6754999999996" y1="70" x2="1856.6754999999996" y2="872.45" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="User" data-to="BE" data-label="ask_ai_copilot(query, case_id=&quot;IMP-2026-0002&quot;)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="104.773" y1="112.45" x2="396.971" y2="112.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="120.37200000000001" y="94.3" width="261" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="250.872" y="102.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">ask_ai_copilot(query, case_id=&quot;IMP-2026-0002&quot;)</text>
+</g>
+<g class="message" data-from="BE" data-to="MDB" data-label="Đọc AI Copilot Session (Sliding Window + Working State)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="396.971" y1="152.45" x2="825.1949999999999" y2="152.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="465.58299999999997" y="134.29999999999998" width="291" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="611.083" y="142.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Đọc AI Copilot Session (Sliding Window + Working State)</text>
+</g>
+<g class="message" data-from="BE" data-to="RAG" data-label="POST /route (state + query)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="396.971" y1="192.45" x2="1072.9094999999998" y2="192.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="661.4402499999999" y="174.29999999999998" width="147" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="734.9402499999999" y="182.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">POST /route (state + query)</text>
+</g>
+<g class="message" data-from="RAG" data-to="BE" data-label="turn=NEW_QUESTION, route=HYBRID_ERP_RAG, need_costing=true, need_tracking=true, conf=0.93" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="1072.9094999999998" y1="232.45" x2="396.971" y2="232.45" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <rect x="468.9402499999999" y="214.29999999999998" width="532" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="734.9402499999999" y="222.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">turn=NEW_QUESTION, route=HYBRID_ERP_RAG, need_costing=true, need_tracking=true, conf=0.93</text>
+</g>
+<g class="message" data-from="BE" data-to="WS" data-label="publish_realtime(&quot;Đang đọc vận đơn và chi phí hồ sơ IMP-2026-0002...&quot;)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="396.971" y1="272.45" x2="1856.6754999999996" y2="272.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="941.8232499999999" y="254.29999999999998" width="370" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1126.82325" y="262.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">publish_realtime(&quot;Đang đọc vận đơn và chi phí hồ sơ IMP-2026-0002...&quot;)</text>
+</g>
+<g class="message" data-from="BE" data-to="MDB" data-label="Truy vấn Trade Case + Cost Sheet + Shipment Tracking (lấy tên mặt hàng + số liệu thật)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="396.971" y1="312.45" x2="825.1949999999999" y2="312.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="387.58299999999997" y="294.3" width="447" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="611.083" y="302.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Truy vấn Trade Case + Cost Sheet + Shipment Tracking (lấy tên mặt hàng + số liệu thật)</text>
+</g>
+<g class="message" data-from="MDB" data-to="BE" data-label="Trả số liệu thực tế + tên hàng &quot;5G Network Router&quot;" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="825.1949999999999" y1="352.45" x2="396.971" y2="352.45" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <rect x="482.08299999999997" y="334.3" width="258" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="611.083" y="342.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Trả số liệu thực tế + tên hàng &quot;5G Network Router&quot;</text>
+</g>
+<g class="message" data-from="BE" data-to="WS" data-label="publish_realtime(&quot;Đang chạy DeepRAG &amp; Apache AGE đối chiếu Biểu thuế TT31...&quot;)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="396.971" y1="392.45" x2="1856.6754999999996" y2="392.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="915.3232499999999" y="374.3" width="423" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1126.82325" y="382.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">publish_realtime(&quot;Đang chạy DeepRAG &amp; Apache AGE đối chiếu Biểu thuế TT31...&quot;)</text>
+</g>
+<g class="message" data-from="BE" data-to="RAG" data-label="POST /deep-rag (query ghép ngữ cảnh mặt hàng)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="396.971" y1="432.45" x2="1072.9094999999998" y2="432.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="606.4402499999999" y="414.3" width="257" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="734.9402499999999" y="422.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">POST /deep-rag (query ghép ngữ cảnh mặt hàng)</text>
+</g>
+<g class="message" data-from="RAG" data-to="PG" data-label="Hybrid Search (BGE-M3 Dense + Sparse + BM25 + FTS + Apache AGE)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="1072.9094999999998" y1="472.45" x2="1434.6054999999997" y2="472.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="1066.7574999999997" y="454.3" width="374" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1253.7574999999997" y="462.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Hybrid Search (BGE-M3 Dense + Sparse + BM25 + FTS + Apache AGE)</text>
+</g>
+<g class="message" data-from="PG" data-to="RAG" data-label="Top candidates + Chú giải Chương 85 + GIR 1-6" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="1434.6054999999997" y1="512.45" x2="1072.9094999999998" y2="512.45" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <rect x="1133.2574999999997" y="494.30000000000007" width="241" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1253.7574999999997" y="502.45000000000005" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Top candidates + Chú giải Chương 85 + GIR 1-6</text>
+</g>
+<g class="message" data-from="RAG" data-to="LLM" data-label="Grounded Synthesis + Proof Contract Validation" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="1072.9094999999998" y1="552.45" x2="1654.5324999999996" y2="552.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="1237.2209999999995" y="534.3000000000001" width="253" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1363.7209999999995" y="542.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Grounded Synthesis + Proof Contract Validation</text>
+</g>
+<g class="message" data-from="LLM" data-to="RAG" data-label="Kết quả phân loại HS + căn cứ pháp lý (hoặc MISSING_PRODUCT_INFO)" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="1654.5324999999996" y1="592.45" x2="1072.9094999999998" y2="592.45" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <rect x="1176.7209999999995" y="574.3000000000001" width="374" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1363.7209999999995" y="582.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Kết quả phân loại HS + căn cứ pháp lý (hoặc MISSING_PRODUCT_INFO)</text>
+</g>
+<g class="message" data-from="RAG" data-to="BE" data-label="Trả HS recommendation + citations + pending_questions (nếu có)" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="1072.9094999999998" y1="632.45" x2="396.971" y2="632.45" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <rect x="565.4402499999999" y="614.3000000000001" width="339" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="734.9402499999999" y="622.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Trả HS recommendation + citations + pending_questions (nếu có)</text>
+</g>
+<g class="message" data-from="BE" data-to="WS" data-label="publish_realtime(&quot;Đang tổng hợp báo cáo hồ sơ + căn cứ pháp lý...&quot;)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="396.971" y1="672.45" x2="1856.6754999999996" y2="672.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="954.8232499999999" y="654.3000000000001" width="344" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1126.82325" y="662.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">publish_realtime(&quot;Đang tổng hợp báo cáo hồ sơ + căn cứ pháp lý...&quot;)</text>
+</g>
+<g class="message" data-from="BE" data-to="LLM" data-label="Tổng hợp câu trả lời thống nhất (khóa chặt số liệu MariaDB + kết quả DeepRAG)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="396.971" y1="712.45" x2="1654.5324999999996" y2="712.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="822.2517499999999" y="694.3000000000001" width="407" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1025.75175" y="702.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Tổng hợp câu trả lời thống nhất (khóa chặt số liệu MariaDB + kết quả DeepRAG)</text>
+</g>
+<g class="message" data-from="LLM" data-to="BE" data-label="Câu trả lời hoàn chỉnh" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="1654.5324999999996" y1="752.45" x2="396.971" y2="752.45" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <rect x="964.7517499999999" y="734.3000000000001" width="122" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1025.75175" y="742.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Câu trả lời hoàn chỉnh</text>
+</g>
+<g class="message" data-from="BE" data-to="MDB" data-label="Lưu AI Copilot Message + cập nhật Working State" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="396.971" y1="792.45" x2="825.1949999999999" y2="792.45" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="482.08299999999997" y="774.3000000000001" width="258" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="611.083" y="782.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Lưu AI Copilot Message + cập nhật Working State</text>
+</g>
+<g class="message" data-from="BE" data-to="User" data-label="Trả lời + danh sách nguồn (MariaDB + PostgreSQL RAG)" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="396.971" y1="832.45" x2="104.773" y2="832.45" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <rect x="102.37200000000001" y="814.3000000000001" width="297" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="250.872" y="822.45" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Trả lời + danh sách nguồn (MariaDB + PostgreSQL RAG)</text>
+</g>
+<g class="actor" data-id="User" data-label="Người dùng (Web UI)" data-type="actor">
+  <g transform="translate(86.773,32) scale(1.5)">
+    <path d="M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+    <path d="M15 10C15 11.6569 13.6569 13 12 13C10.3431 13 9 11.6569 9 10C9 8.34315 10.3431 7 12 7C13.6569 7 15 8.34315 15 10Z" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+    <path d="M5.62842 18.3563C7.08963 17.0398 9.39997 16 12 16C14.6 16 16.9104 17.0398 18.3716 18.3563" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+  </g>
+  <text x="104.773" y="84" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">Người dùng (Web UI)</text>
+</g>
+<g class="actor" data-id="BE" data-label="backend (Frappe API)" data-type="participant">
+  <rect x="315.529" y="30" width="162.88399999999996" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="396.971" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">backend (Frappe API)</text>
+</g>
+<g class="actor" data-id="MDB" data-label="MariaDB (ERP + Session)" data-type="participant">
+  <rect x="733.3789999999999" y="30" width="183.63199999999995" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="825.1949999999999" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">MariaDB (ERP + Session)</text>
+</g>
+<g class="actor" data-id="RAG" data-label="ai-rag-service (Quyet + DeepRAG)" data-type="participant">
+  <rect x="957.0109999999997" y="30" width="231.79699999999994" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1072.9094999999998" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">ai-rag-service (Quyet + DeepRAG)</text>
+</g>
+<g class="actor" data-id="PG" data-label="PostgreSQL (pgvector + AGE)" data-type="participant">
+  <rect x="1329.8219999999997" y="30" width="209.56699999999995" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1434.6054999999997" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">PostgreSQL (pgvector + AGE)</text>
+</g>
+<g class="actor" data-id="LLM" data-label="CLIProxyAPI / Groq" data-type="participant">
+  <rect x="1579.3889999999997" y="30" width="150.287" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1654.5324999999996" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">CLIProxyAPI / Groq</text>
+</g>
+<g class="actor" data-id="WS" data-label="WebSocket (Realtime UI)" data-type="participant">
+  <rect x="1769.6759999999997" y="30" width="173.99899999999997" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1856.6754999999996" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">WebSocket (Realtime UI)</text>
+</g>
+</svg>

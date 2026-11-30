@@ -3258,11 +3258,96 @@ class EmbeddedLogisticsAICopilot {
     constructor(wrapper) {
         this.wrapper = wrapper;
         this.currentCaseId = '';
+        this.sessionId = null;
+        this.activeRequestId = null;
+        this.activeMsgId = null;
+        this.realtimeBound = false;
     }
 
     init() {
         this.bind_events();
+        this.bind_realtime_progress();
         this.load_copilot_context();
+    }
+
+    bind_realtime_progress() {
+        if (this.realtimeBound || typeof frappe === 'undefined' || !frappe.realtime || !frappe.realtime.on) {
+            return;
+        }
+        const self = this;
+        frappe.realtime.on('copilot_progress', function (data) {
+            if (!data || !self.activeRequestId || data.request_id !== self.activeRequestId || !self.activeMsgId) {
+                return;
+            }
+            const $msg = $(`#${self.activeMsgId}`);
+            if (!$msg.length) return;
+            const stepText = frappe.utils.escape_html(data.step || '');
+            if (stepText) {
+                $msg.find('.lw-thinking-header span').text(data.step);
+                const $log = $msg.find('.lw-live-progress-log');
+                if ($log.length) {
+                    $log.append(`<div>• ${stepText}</div>`);
+                    self.scroll_to_bottom();
+                }
+            }
+        });
+        this.realtimeBound = true;
+    }
+
+    load_session_history(caseId) {
+        const self = this;
+        if (typeof frappe === 'undefined' || !frappe.call) return;
+        frappe.call({
+            method: 'logistics_wizard.api.get_copilot_session',
+            args: { case_id: caseId || undefined },
+            callback: function (r) {
+                if (r && r.message && r.message.success) {
+                    self.sessionId = r.message.session_id || null;
+                    const msgs = Array.isArray(r.message.messages) ? r.message.messages : [];
+                    $('#copilot-chat-history').empty();
+                    if (msgs.length > 0) {
+                        $('.lw-copilot-welcome-box').hide();
+                        msgs.forEach((m, idx) => {
+                            if (m.role === 'user') {
+                                $('#copilot-chat-history').append(`
+                                    <div class="lw-chat-message lw-chat-user">
+                                        <div class="lw-chat-avatar"><i class="fa fa-user"></i></div>
+                                        <div class="lw-chat-bubble">
+                                            <div class="lw-chat-text">${frappe.utils.escape_html(m.content || '')}</div>
+                                        </div>
+                                    </div>
+                                `);
+                            } else {
+                                const msgId = 'ai-hist-' + idx + '-' + Date.now();
+                                $('#copilot-chat-history').append(`
+                                    <div class="lw-chat-message lw-chat-assistant" id="${msgId}">
+                                        <div class="lw-chat-avatar">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                                            </svg>
+                                        </div>
+                                        <div class="lw-chat-bubble"></div>
+                                    </div>
+                                `);
+                                self.render_assistant_response(msgId, {
+                                    answer: m.content,
+                                    thinking: m.thinking,
+                                    sources: m.sources,
+                                    route: m.route,
+                                    route_confidence: m.confidence,
+                                    turn_action: m.turn_action,
+                                    cache_hit: m.cache_hit,
+                                    elapsed_ms: m.elapsed_ms,
+                                });
+                            }
+                        });
+                        self.scroll_to_bottom();
+                    } else {
+                        $('.lw-copilot-welcome-box').show();
+                    }
+                }
+            }
+        });
     }
 
     load_copilot_context() {
@@ -3284,6 +3369,7 @@ class EmbeddedLogisticsAICopilot {
                             self.currentCaseId = r.message[0].case_id;
                         }
                         $sel.val(self.currentCaseId);
+                        self.load_session_history(self.currentCaseId);
                     }
                 }
             }
@@ -3307,6 +3393,7 @@ class EmbeddedLogisticsAICopilot {
         if (options && options.case_id) {
             this.currentCaseId = options.case_id;
             $('#copilot-context-case').val(this.currentCaseId);
+            this.load_session_history(this.currentCaseId);
         }
         $('#copilot-input-textarea').focus();
     }
@@ -3314,9 +3401,11 @@ class EmbeddedLogisticsAICopilot {
     bind_events() {
         const self = this;
 
-        // Context case change
+        // Context case change -> restore MariaDB session for selected Trade Case
         $(document).on('change', '#copilot-context-case', function () {
             self.currentCaseId = $(this).val();
+            self.sessionId = null;
+            self.load_session_history(self.currentCaseId);
         });
 
         // Starter Cards Click (Claude/ChatGPT style)
@@ -3351,21 +3440,27 @@ class EmbeddedLogisticsAICopilot {
             }
         });
 
-        // New Chat Button
-        $(document).on('click', '#copilot-btn-new-chat', function () {
+        // New Chat / Reset Persistent Session Button
+        $(document).on('click', '#copilot-btn-new-chat, #copilot-btn-clear', function () {
             $('#copilot-chat-history').empty();
             $('.lw-copilot-welcome-box').show();
             $('#copilot-input-textarea').val('').css('height', 'auto').focus();
             $('#copilot-btn-send').prop('disabled', true);
             $('.lw-session-item').removeClass('active');
-        });
-
-        // Clear Chat
-        $(document).on('click', '#copilot-btn-clear', function () {
-            $('#copilot-chat-history').empty();
-            $('.lw-copilot-welcome-box').show();
-            $('#copilot-input-textarea').val('').css('height', 'auto');
-            $('#copilot-btn-send').prop('disabled', true);
+            if (typeof frappe !== 'undefined' && frappe.call) {
+                frappe.call({
+                    method: 'logistics_wizard.api.reset_copilot_session',
+                    args: {
+                        case_id: self.currentCaseId || $('#copilot-context-case').val() || undefined,
+                        session_id: self.sessionId || undefined
+                    },
+                    callback: function (r) {
+                        if (r && r.message && r.message.success) {
+                            self.sessionId = r.message.session_id || null;
+                        }
+                    }
+                });
+            }
         });
 
         // Session Selection
@@ -3436,9 +3531,13 @@ class EmbeddedLogisticsAICopilot {
         $('#copilot-chat-history').append(userHtml);
         this.scroll_to_bottom();
 
-        // 2. Render Assistant Placeholder with Thinking Animation
+        // 2. Render Assistant Placeholder with Live Realtime Progress Log
         const self = this;
         const msgId = 'ai-msg-' + Date.now();
+        const requestId = 'req-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        self.activeRequestId = requestId;
+        self.activeMsgId = msgId;
+
         const placeholderHtml = `
             <div class="lw-chat-message lw-chat-assistant" id="${msgId}">
                 <div class="lw-chat-avatar">
@@ -3450,11 +3549,12 @@ class EmbeddedLogisticsAICopilot {
                     <div class="lw-thinking-block">
                         <div class="lw-thinking-header">
                             <i class="fa fa-circle-o-notch fa-spin" style="color: #0284c7;"></i>
-                            <span>AI đang suy luận & truy xuất kho tri thức...</span>
+                            <span>Đang gửi tới Tầng 0 (Quyet-1.0-Small) để phân tích ý định...</span>
                         </div>
+                        <div class="lw-live-progress-log" style="font-size: 11.5px; color: #475569; margin-top: 6px; padding-left: 4px; line-height: 1.5;"></div>
                     </div>
                     <div class="lw-chat-text" style="color: #64748b; font-size: 13px;">
-                        <i class="fa fa-circle-o-notch fa-spin"></i> Đang chuẩn bị phản hồi chuyên sâu...
+                        <i class="fa fa-circle-o-notch fa-spin"></i> Đang xử lý theo nhánh định tuyến tối ưu...
                     </div>
                 </div>
             </div>
@@ -3462,16 +3562,59 @@ class EmbeddedLogisticsAICopilot {
         $('#copilot-chat-history').append(placeholderHtml);
         self.scroll_to_bottom();
 
-        // 3. Call backend API
+        // 3. Call backend API (with Redis progress poll fallback if WebSocket is blocked)
+        let renderedSteps = 0;
+        let pollTimer = null;
         if (typeof frappe !== 'undefined' && frappe.call) {
+            pollTimer = setInterval(function () {
+                if (self.activeRequestId !== requestId) {
+                    clearInterval(pollTimer);
+                    return;
+                }
+                frappe.call({
+                    method: 'logistics_wizard.api.get_copilot_progress',
+                    args: { request_id: requestId },
+                    silent: true,
+                    callback: function (pr) {
+                        if (self.activeRequestId !== requestId) return;
+                        const steps = (pr && pr.message && Array.isArray(pr.message.steps)) ? pr.message.steps : [];
+                        if (steps.length > renderedSteps) {
+                            const $msg = $(`#${msgId}`);
+                            const $log = $msg.find('.lw-live-progress-log');
+                            for (let i = renderedSteps; i < steps.length; i++) {
+                                const st = steps[i].step || '';
+                                if (st) {
+                                    $msg.find('.lw-thinking-header span').text(st);
+                                    if ($log.length && !$log.text().includes(st)) {
+                                        $log.append(`<div>• ${frappe.utils.escape_html(st)}</div>`);
+                                    }
+                                }
+                            }
+                            renderedSteps = steps.length;
+                            self.scroll_to_bottom();
+                        }
+                    }
+                });
+            }, 1200);
+
             frappe.call({
                 method: 'logistics_wizard.api.ask_ai_copilot',
                 args: {
                     query: prompt,
-                    case_id: self.currentCaseId || $('#copilot-context-case').val() || undefined
+                    case_id: self.currentCaseId || $('#copilot-context-case').val() || undefined,
+                    session_id: self.sessionId || undefined,
+                    request_id: requestId
                 },
                 callback: function (r) {
+                    if (pollTimer) clearInterval(pollTimer);
+                    if (self.activeRequestId === requestId) {
+                        self.activeRequestId = null;
+                        self.activeMsgId = null;
+                    }
                     if (r && r.message && r.message.success) {
+                        if (r.message.session_id) {
+                            self.sessionId = r.message.session_id;
+                        }
                         if (r.message.case_id) {
                             self.currentCaseId = r.message.case_id;
                             $('#copilot-context-case').val(r.message.case_id);
@@ -3484,6 +3627,11 @@ class EmbeddedLogisticsAICopilot {
                     self.scroll_to_bottom();
                 },
                 error: function (err) {
+                    if (pollTimer) clearInterval(pollTimer);
+                    if (self.activeRequestId === requestId) {
+                        self.activeRequestId = null;
+                        self.activeMsgId = null;
+                    }
                     $(`#${msgId} .lw-chat-bubble`).html(`<span style="color:#ef4444;"><i class="fa fa-exclamation-triangle"></i> Lỗi kết nối API</span>`);
                     self.scroll_to_bottom();
                 }
@@ -3496,13 +3644,36 @@ class EmbeddedLogisticsAICopilot {
     }
 
     render_assistant_response(msgId, data) {
+        const routeStyles = {
+            DIRECT_CHAT: { bg: '#e0f2fe', color: '#0369a1', label: 'Direct Chat' },
+            ERP_DATA: { bg: '#d1fae5', color: '#047857', label: 'ERPNext MariaDB' },
+            DEEP_RAG: { bg: '#fef3c7', color: '#b45309', label: 'DeepRAG + Apache AGE' },
+            HYBRID_ERP_RAG: { bg: '#dbeafe', color: '#1d4ed8', label: 'Hybrid ERP + DeepRAG' },
+        };
+        let metaBarHtml = '';
+        if (data.route) {
+            const st = routeStyles[data.route] || { bg: '#f1f5f9', color: '#334155', label: data.route };
+            const confTxt = data.route_confidence ? ` • ${Math.round(Number(data.route_confidence) * 100)}%` : '';
+            const turnTxt = data.turn_action === 'FOLLOW_UP' ? ' • Nối tiếp ngữ cảnh' : '';
+            const cacheTxt = data.cache_hit ? ' • Redis Cache' : '';
+            const timeTxt = data.elapsed_ms ? ` • ${data.elapsed_ms < 1000 ? Math.round(data.elapsed_ms) + 'ms' : (data.elapsed_ms / 1000).toFixed(1) + 's'}` : '';
+            metaBarHtml = `
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;font-size:11.5px;">
+                    <span style="background:${st.bg};color:${st.color};padding:2px 8px;border-radius:999px;font-weight:600;">
+                        ${frappe.utils.escape_html(st.label)}${frappe.utils.escape_html(confTxt)}
+                    </span>
+                    <span style="color:#64748b;">${frappe.utils.escape_html((turnTxt + cacheTxt + timeTxt).replace(/^ • /, ''))}</span>
+                </div>
+            `;
+        }
+
         let thinkingHtml = '';
         if (data.thinking) {
             thinkingHtml = `
                 <div class="lw-thinking-block">
                     <div class="lw-thinking-header">
                         <i class="fa fa-lightbulb-o" style="color: #0284c7;"></i>
-                        <span>Quá trình suy luận & truy xuất dữ liệu (Hoàn tất)</span>
+                        <span>Quá trình suy luận & định tuyến (Hoàn tất)</span>
                         <i class="fa fa-chevron-down" style="margin-left: auto; font-size: 10px;"></i>
                     </div>
                     <div class="lw-thinking-content" style="display: none;">
@@ -3531,6 +3702,7 @@ class EmbeddedLogisticsAICopilot {
         `;
 
         const finalBubbleHtml = `
+            ${metaBarHtml}
             ${thinkingHtml}
             <div class="lw-chat-text">${data.answer || ''}</div>
             ${sourcesHtml}
@@ -3794,20 +3966,35 @@ if (typeof global !== 'undefined') {
             // 2. Append Assistant Placeholder
             const $assistantRow = appendMessage('assistant', '<span class="typing-dots"><i class="fa fa-circle-o-notch fa-spin"></i> Đang suy luận...</span>');
 
-            // 3. Call backend API
+            // 3. Call backend API with live WebSocket progress
             const activeCaseId = $('#tc-case-selector').val() || $('#tcd-case-selector').val() || $('#copilot-context-case').val() || undefined;
+            const requestId = 'dreq-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+            if (typeof frappe !== 'undefined' && frappe.realtime && frappe.realtime.on) {
+                frappe.realtime.on('copilot_progress', function (evt) {
+                    if (evt && evt.request_id === requestId && evt.step) {
+                        $assistantRow.find('.drawer-msg-bubble').html(
+                            `<span class="typing-dots"><i class="fa fa-circle-o-notch fa-spin"></i> ${frappe.utils.escape_html(evt.step)}</span>`
+                        );
+                        scrollToBottom();
+                    }
+                });
+            }
             if (typeof frappe !== 'undefined' && frappe.call) {
                 frappe.call({
                     method: 'logistics_wizard.api.ask_ai_copilot',
                     args: {
                         query: text,
                         case_id: activeCaseId,
+                        request_id: requestId,
                         drawer: true
                     },
                     callback: function (r) {
                         if (r && r.message && r.message.success) {
                             const data = r.message;
                             let html = '';
+                            if (data.route_label) {
+                                html += `<div style="font-size:11px;font-weight:600;color:#0369a1;margin-bottom:4px;">${frappe.utils.escape_html(data.route_label)}${data.cache_hit ? ' • Redis Cache' : ''}</div>`;
+                            }
                             if (data.thinking) {
                                 const stepOne = data.thinking.split('\n')[0] || 'Truy xuất RAG';
                                 html += `<div class="drawer-thinking-mini">💡 <em>${frappe.utils.escape_html(stepOne)}</em></div>`;

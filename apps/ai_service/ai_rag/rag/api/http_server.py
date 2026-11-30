@@ -1,0 +1,460 @@
+"""Persistent FastAPI sidecar keeping DeepRAG (BGE-M3 + m3/Qwen3 Cascade + Graph) warm in RAM."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import threading
+import time
+from contextlib import asynccontextmanager
+from typing import Any, Callable, Dict, Generator, List, Optional
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from config.settings import DEFAULT_MODEL_PRESET
+from rag.api.cli import _diagnostics, _source_location, _visible_sources
+from rag.embedding.bge_m3 import Embedder
+from rag.llm.context.builder import compose_query, load_generation_graph, prepare_context
+from rag.llm.contracts.errors import LLMError, RequestPlanError
+from rag.llm.generation.answering import generate_answer
+from rag.llm.generation.recovery import recover_answer
+from rag.llm.providers.budget import ContextBudgetError
+from rag.llm.providers.client import RAGClient
+from rag.retrieval.query_planning import QueryPlanner
+from rag.retrieval.retriever import Retriever
+from rag.vectordb.postgres import connect
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+logger = logging.getLogger("ai_rag_service")
+
+REDIS_CACHE_URL = os.getenv("RAG_REDIS_CACHE_URL", "redis://redis-cache:6379/1")
+CACHE_TTL_SECONDS = int(os.getenv("RAG_CACHE_TTL_SECONDS", "21600"))
+PREWARM_CASCADE = os.getenv("RAG_PREWARM_CASCADE", "true").lower() in {"1", "true", "yes"}
+RAG_MODEL_PRESET = os.getenv("RAG_MODEL_PRESET", "3.8-high").strip() or None
+
+_rag_lock = threading.Lock()
+_runtime: Dict[str, Any] = {
+    "ready": False,
+    "conn": None,
+    "embedder": None,
+    "retriever": None,
+    "graph": None,
+    "client": None,
+    "planner": None,
+    "redis": None,
+    "snapshot": None,
+    "profile": None,
+    "started_at": time.time(),
+    "load_seconds": None,
+    "load_error": None,
+    "warm_models": [],
+}
+
+
+class DeepRagRequest(BaseModel):
+    query: str = Field(..., min_length=1)
+    supplements: List[str] = Field(default_factory=list)
+    erp_context: Optional[str] = None
+    use_cache: bool = True
+    model_preset: Optional[str] = None
+
+
+def _init_redis():
+    try:
+        import redis
+
+        r = redis.from_url(REDIS_CACHE_URL, decode_responses=True, socket_connect_timeout=2, socket_timeout=2)
+        r.ping()
+        logger.info("Connected Redis Query Cache at %s", REDIS_CACHE_URL)
+        return r
+    except Exception as exc:
+        logger.warning("Redis Query Cache unavailable (%s) — continuing without cache.", exc)
+        return None
+
+
+def _ensure_pg_connection() -> None:
+    """Reconnect PostgreSQL transparently if connection dropped."""
+    conn = _runtime.get("conn")
+    needs_reconnect = conn is None or getattr(conn, "closed", False)
+    if not needs_reconnect:
+        try:
+            conn.execute("SELECT 1")
+        except Exception:
+            needs_reconnect = True
+
+    if needs_reconnect:
+        logger.info("Reconnecting PostgreSQL for DeepRAG service...")
+        try:
+            if conn is not None:
+                conn.close()
+        except Exception:
+            pass
+        new_conn = connect()
+        new_conn.execute("SET default_transaction_read_only = on")
+        _runtime["conn"] = new_conn
+        if _runtime.get("retriever") is not None:
+            _runtime["retriever"].conn = new_conn
+
+
+def _cache_key(full_query: str, model_preset: str) -> str:
+    norm = " ".join(full_query.strip().lower().split())
+    digest = hashlib.sha256(f"{norm}|{model_preset}".encode("utf-8")).hexdigest()[:32]
+    snap = _runtime.get("snapshot") or "unknown"
+    return f"deeprag:v1:{snap}:{digest}"
+
+
+def _cache_get(key: str) -> Optional[Dict[str, Any]]:
+    r = _runtime.get("redis")
+    if r is None:
+        return None
+    try:
+        raw = r.get(key)
+        if raw:
+            return json.loads(raw)
+    except Exception as exc:
+        logger.debug("Redis get skipped: %s", exc)
+    return None
+
+
+def _cache_set(key: str, payload: Dict[str, Any]) -> None:
+    r = _runtime.get("redis")
+    if r is None:
+        return
+    try:
+        r.setex(key, CACHE_TTL_SECONDS, json.dumps(payload, ensure_ascii=False, default=str))
+    except Exception as exc:
+        logger.debug("Redis set skipped: %s", exc)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    t0 = time.perf_counter()
+    try:
+        import torch
+
+        torch_threads = int(os.getenv("TORCH_NUM_THREADS", "4"))
+        if torch_threads > 0:
+            torch.set_num_threads(torch_threads)
+        logger.info(
+            "Warming up DeepRAG service (BGE-M3 + Cascade Reranker + Graph + LLM Client, torch_threads=%d)...",
+            torch.get_num_threads(),
+        )
+        client = RAGClient(model_preset=RAG_MODEL_PRESET, allow_fallback=True)
+        conn = connect()
+        conn.execute("SET default_transaction_read_only = on")
+
+        embedder = Embedder()
+        planner = QueryPlanner(client)
+        retriever = Retriever(conn, embedder, query_planner=planner)
+        if not getattr(retriever, "unified_policy", None):
+            raise RuntimeError("No active unified retrieval policy loaded.")
+
+        graph = load_generation_graph(retriever)
+        warm_models = [embedder.cfg.get("model", "BAAI/bge-m3")]
+
+        if PREWARM_CASCADE and getattr(retriever, "unified_policy", None):
+            from rag.retrieval.unified import UnifiedRetrieval
+
+            logger.info("Pre-warming Cascade rerankers: m3 + qwen...")
+            if not hasattr(retriever, "_unified_retrieval"):
+                retriever._unified_retrieval = UnifiedRetrieval(retriever, retriever.unified_policy)
+            retriever._unified_retrieval.encoder("m3")
+            warm_models.append("BAAI/bge-reranker-v2-m3")
+            if retriever.unified_policy.get("model") == "cascade":
+                retriever._unified_retrieval.encoder("qwen")
+                warm_models.append("Qwen/Qwen3-Reranker-0.6B")
+
+        _runtime.update(
+            {
+                "ready": True,
+                "conn": conn,
+                "embedder": embedder,
+                "retriever": retriever,
+                "graph": graph,
+                "client": client,
+                "planner": planner,
+                "redis": _init_redis(),
+                "snapshot": retriever.snapshot,
+                "profile": retriever.profile,
+                "load_seconds": round(time.perf_counter() - t0, 2),
+                "warm_models": warm_models,
+            }
+        )
+        logger.info(
+            "DeepRAG service READY in %.2fs | snapshot=%s | models=%s",
+            _runtime["load_seconds"],
+            retriever.snapshot,
+            warm_models,
+        )
+    except Exception as exc:
+        _runtime["load_error"] = str(exc)
+        logger.exception("Failed to initialize DeepRAG service: %s", exc)
+    yield
+    conn = _runtime.get("conn")
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+    _runtime["ready"] = False
+
+
+app = FastAPI(title="AI DeepRAG Sidecar Service", lifespan=lifespan)
+
+
+@app.get("/health")
+def health() -> Dict[str, Any]:
+    return {
+        "status": "ok" if _runtime["ready"] else "degraded",
+        "ready": _runtime["ready"],
+        "snapshot": _runtime["snapshot"],
+        "profile": _runtime["profile"],
+        "warm_models": _runtime["warm_models"],
+        "redis_connected": _runtime["redis"] is not None,
+        "load_seconds": _runtime["load_seconds"],
+        "load_error": _runtime["load_error"],
+        "uptime_seconds": round(time.time() - _runtime["started_at"], 1),
+    }
+
+
+def _extract_hs_candidates(result: Dict[str, Any]) -> List[Dict[str, Any]]:
+    raw = result.get("hs_candidates") or result.get("candidates") or []
+    out: List[Dict[str, Any]] = []
+    seen = set()
+    for item in raw:
+        code = str(item.get("code") or item.get("ahtn8") or "").strip()
+        if not code or code in seen:
+            continue
+        seen.add(code)
+        out.append(
+            {
+                "id": str(item.get("id") or ""),
+                "hs_code": code,
+                "dataset": str(item.get("dataset") or "tt31"),
+                "chapter": str(item.get("chapter") or code[:2]),
+                "description": str(item.get("source_text") or "")[:240],
+                "score": round(float(item.get("score") or item.get("rerank_score") or 0.0), 4),
+            }
+        )
+        if len(out) >= 5:
+            break
+    return out
+
+
+def _execute_deep_rag(
+    req: DeepRagRequest,
+    emit: Optional[Callable[[str], None]] = None,
+) -> Dict[str, Any]:
+    def _progress(step: str) -> None:
+        if emit:
+            emit(step)
+
+    if not _runtime["ready"]:
+        raise HTTPException(status_code=503, detail=f"DeepRAG not ready: {_runtime['load_error']}")
+
+    started = time.perf_counter()
+    client = _runtime["client"]
+    max_chars = getattr(client.config, "max_input_chars", None)
+
+    supplements = list(req.supplements or [])
+    if req.erp_context and req.erp_context.strip():
+        supplements.append(f"Ngữ cảnh hồ sơ ERPNext: {req.erp_context.strip()}")
+    full_query = compose_query(req.query.strip(), supplements, max_chars)
+
+    model_preset = req.model_preset or getattr(client.config, "model", None) or DEFAULT_MODEL_PRESET
+    ckey = _cache_key(full_query, str(model_preset))
+
+    if req.use_cache:
+        _progress("Đang kiểm tra bộ nhớ đệm tri thức (Redis Cache)...")
+        cached = _cache_get(ckey)
+        if cached:
+            cached["cache_hit"] = True
+            cached["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 1)
+            return cached
+
+    with _rag_lock:
+        _ensure_pg_connection()
+        retriever = _runtime["retriever"]
+        graph = _runtime["graph"]
+        planner = _runtime["planner"]
+
+        _progress("Đang lập kế hoạch truy vấn pháp lý & phân tích thuật ngữ hải quan...")
+        plan_started = time.perf_counter()
+        try:
+            plan = planner.plan(full_query)
+        except Exception as plan_exc:
+            logger.warning("QueryPlanner warning (falling back to raw query): %s", plan_exc)
+            plan = None
+        planner_ms = round((time.perf_counter() - plan_started) * 1000, 1)
+
+        _progress(
+            "Đang truy xuất Hybrid 5 kênh (BGE-M3 Dense/Sparse + BM25 + FTS + Apache AGE) "
+            "và chấm điểm Cascade (m3 -> Qwen3)..."
+        )
+        result = retriever.routed_search(full_query, intent="auto", query_plan=plan)
+        retrieval_timings = dict(result.get("timings") or {})
+        retrieval_timings["planner_ms"] = planner_ms
+        logger.info("DeepRAG retrieval timings: %s", retrieval_timings)
+        hs_candidates = _extract_hs_candidates(result)
+
+        _progress("Đang đóng gói ngữ cảnh đồ thị pháp lý (Chú giải, GIR, phân cấp HS)...")
+        packing_started = time.perf_counter()
+        context = prepare_context(full_query, result, "auto", client.config, graph)
+        context["packing_ms"] = (time.perf_counter() - packing_started) * 1000
+        context["retrieval_timings"] = retrieval_timings
+
+        _progress("Đang tổng hợp câu trả lời có căn cứ & kiểm chứng Proof Contract (chống ảo giác)...")
+        try:
+            generated = generate_answer(context, client)
+            context, generated = recover_answer(context, generated, result, client, retriever, graph)
+        except (ContextBudgetError, LLMError, RequestPlanError) as llm_exc:
+            logger.warning("DeepRAG LLM generation fallback triggered: %s", llm_exc)
+            top_sources = [
+                {
+                    "id": str(s.get("id") or ""),
+                    "label": str(s.get("label") or ""),
+                    "title": _source_location(s),
+                    "snippet": str(s.get("text") or "")[:240],
+                }
+                for s in (context.get("sources") or [])[:5]
+            ]
+            return {
+                "success": True,
+                "degraded_llm": True,
+                "error": str(llm_exc),
+                "status": "REQUIRES_REVIEW",
+                "valid": False,
+                "answer_text": (
+                    "Hệ thống đã truy xuất được các căn cứ pháp lý liên quan từ DeepRAG, "
+                    "tuy nhiên bước tổng hợp ngôn ngữ tự nhiên tạm thời quá tải. "
+                    "Vui lòng tham khảo các nguồn trích dẫn và ứng viên mã HS bên dưới hoặc thử lại."
+                ),
+                "recommended_hs_code": hs_candidates[0]["hs_code"] if hs_candidates else None,
+                "hs_candidates": hs_candidates,
+                "missing_information": [],
+                "missing_legal_evidence": [],
+                "sources": top_sources,
+                "citations": [],
+                "snapshot": _runtime["snapshot"],
+                "model": getattr(client.config, "model", None),
+                "cache_hit": False,
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
+                "timings": {"retrieval": retrieval_timings},
+            }
+
+    ans_obj = generated.get("answer") or {}
+    validation = generated.get("validation") or {}
+    gen_meta = generated.get("generation") or {}
+    diagnostics = _diagnostics(context, generated)
+
+    visible_sources = _visible_sources(context, generated)
+    citations_map = {c.get("label"): c.get("quote", "") for c in (ans_obj.get("citations") or [])}
+    formatted_sources = [
+        {
+            "id": str(s.get("id") or ""),
+            "label": str(s.get("label") or ""),
+            "title": _source_location(s),
+            "snippet": str(citations_map.get(s.get("label")) or s.get("text") or "")[:260],
+        }
+        for s in visible_sources
+    ]
+    if not formatted_sources:
+        formatted_sources = [
+            {
+                "id": str(s.get("id") or ""),
+                "label": str(s.get("label") or ""),
+                "title": _source_location(s),
+                "snippet": str(s.get("text") or "")[:260],
+            }
+            for s in (context.get("sources") or [])[:4]
+        ]
+
+    status = str(ans_obj.get("status") or "REQUIRES_REVIEW")
+    missing_info = list(ans_obj.get("missing_information") or [])
+    missing_legal = list(ans_obj.get("missing_legal_evidence") or [])
+    recommended_hs = (
+        ans_obj.get("hs_code")
+        or ans_obj.get("recommended_hs_code")
+        or diagnostics.get("candidate_hs_code")
+        or (hs_candidates[0]["hs_code"] if status == "RECOMMENDATION" and hs_candidates else None)
+    )
+
+    payload: Dict[str, Any] = {
+        "success": True,
+        "status": status,
+        "valid": bool(validation.get("valid")),
+        "answer_text": str(ans_obj.get("answer") or ""),
+        "recommended_hs_code": recommended_hs,
+        "hs_candidates": hs_candidates,
+        "missing_information": missing_info,
+        "missing_legal_evidence": missing_legal,
+        "diagnostics": diagnostics,
+        "sources": formatted_sources,
+        "citations": list(ans_obj.get("citations") or []),
+        "snapshot": _runtime["snapshot"],
+        "model": gen_meta.get("model") or getattr(client.config, "model", None),
+        "provider": gen_meta.get("provider"),
+        "fallback_used": bool(gen_meta.get("fallback_used")),
+        "cache_hit": False,
+        "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
+        "timings": {
+            "retrieval": retrieval_timings,
+            "generation": generated.get("timings") or {},
+        },
+    }
+
+    if req.use_cache and payload["valid"] and status in {"ANSWERED", "RECOMMENDATION", "MISSING_PRODUCT_INFO"}:
+        _cache_set(ckey, payload)
+
+    return payload
+
+
+@app.post("/deep-rag")
+def deep_rag(req: DeepRagRequest) -> Dict[str, Any]:
+    return _execute_deep_rag(req)
+
+
+@app.post("/deep-rag-stream")
+def deep_rag_stream(req: DeepRagRequest) -> StreamingResponse:
+    """NDJSON stream emitting live progress steps followed by the final DeepRAG result."""
+
+    def _gen() -> Generator[str, None, None]:
+        events: List[str] = []
+
+        # Yield progress lines synchronously via a queue-free generator bridge
+        import queue
+
+        q: queue.Queue[Optional[Dict[str, Any]]] = queue.Queue()
+
+        def _worker() -> None:
+            try:
+                res = _execute_deep_rag(
+                    req,
+                    emit=lambda step: q.put({"type": "progress", "step": step}),
+                )
+                q.put({"type": "result", "data": res})
+            except Exception as exc:
+                logger.exception("Error in deep_rag_stream worker: %s", exc)
+                q.put({"type": "error", "error": str(exc)})
+            finally:
+                q.put(None)
+
+        t = threading.Thread(target=_worker, daemon=True)
+        t.start()
+
+        while True:
+            try:
+                item = q.get(timeout=5.0)
+            except queue.Empty:
+                # Keep NDJSON connection alive while CPU Cascade reranking runs
+                yield json.dumps({"type": "heartbeat"}) + "\n"
+                continue
+            if item is None:
+                break
+            yield json.dumps(item, ensure_ascii=False, default=str) + "\n"
+
+    return StreamingResponse(_gen(), media_type="application/x-ndjson")

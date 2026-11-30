@@ -24,6 +24,11 @@ services:
       RAG_DB_PORT: "5432"
       RAG_GRAPH_ENGINE: apache_age
       CLIPROXYAPI_BASE_URL: http://cliproxyapi:8317/v1
+      GUNICORN_TIMEOUT: "300"
+      COPILOT_FAST_LLM_MODEL: gemini-3.5-flash-lite
+      COPILOT_FAST_LLM_FALLBACK_MODEL: gemini-3.1-flash-lite
+      AI_ROUTER_URL: http://ai-router-service:8002
+      AI_RAG_SERVICE_URL: http://ai-rag-service:8001
     depends_on:
       create-site:
         condition: service_completed_successfully
@@ -42,13 +47,7 @@ services:
       - -c
     command:
       - >
-        ls -1 apps > sites/apps.txt;
-        bench set-config -g db_host $$DB_HOST;
-        bench set-config -gp db_port $$DB_PORT;
-        bench set-config -g redis_cache "redis://$$REDIS_CACHE";
-        bench set-config -g redis_queue "redis://$$REDIS_QUEUE";
-        bench set-config -g redis_socketio "redis://$$REDIS_QUEUE";
-        bench set-config -gp socketio_port $$SOCKETIO_PORT;
+        ls -1 apps > sites/apps.txt; bench set-config -g db_host $$DB_HOST; bench set-config -gp db_port $$DB_PORT; bench set-config -g redis_cache "redis://$$REDIS_CACHE"; bench set-config -g redis_queue "redis://$$REDIS_QUEUE"; bench set-config -g redis_socketio "redis://$$REDIS_QUEUE"; bench set-config -gp socketio_port $$SOCKETIO_PORT;
     environment:
       DB_HOST: db
       DB_PORT: "3306"
@@ -103,7 +102,7 @@ services:
     networks:
       - frappe_network
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: [ "CMD", "healthcheck.sh", "--connect", "--innodb_initialized" ]
       start_period: 5s
       interval: 5s
       timeout: 5s
@@ -137,7 +136,14 @@ services:
       restart_policy:
         condition: on-failure
     command:
-      - nginx-entrypoint.sh
+      - bash
+      - -c
+      - |
+        export NGINX_LISTEN_PORT="$${NGINX_LISTEN_PORT:-8080}"
+        export TRUST_UPSTREAM_FORWARDED_PROTO="$${TRUST_UPSTREAM_FORWARDED_PROTO:-off}"
+        sed '/location \/socket.io/,/proxy_pass/ s/proxy_set_header Host \$$host;/proxy_set_header Host $${FRAPPE_SITE_NAME_HEADER};/' /templates/nginx/frappe.conf.template > /tmp/frappe.conf.template
+        envsubst '$${BACKEND} $${SOCKETIO} $${NGINX_LISTEN_PORT} $${TRUST_UPSTREAM_FORWARDED_PROTO} $${UPSTREAM_REAL_IP_ADDRESS} $${UPSTREAM_REAL_IP_HEADER} $${UPSTREAM_REAL_IP_RECURSIVE} $${FRAPPE_SITE_NAME_HEADER} $${PROXY_READ_TIMEOUT} $${CLIENT_MAX_BODY_SIZE}' < /tmp/frappe.conf.template > /etc/nginx/conf.d/frappe.conf
+        exec nginx -g "daemon off; worker_shutdown_timeout 8s;"
     environment:
       BACKEND: backend:8000
       FRAPPE_SITE_NAME_HEADER: logistics.local
@@ -145,7 +151,7 @@ services:
       UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
       UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
       UPSTREAM_REAL_IP_RECURSIVE: "off"
-      PROXY_READ_TIMEOUT: 120
+      PROXY_READ_TIMEOUT: 240
       CLIENT_MAX_BODY_SIZE: 50m
     volumes:
       - sites:/home/frappe/frappe-bench/sites
@@ -278,7 +284,7 @@ services:
     volumes:
       - rag-postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -290,7 +296,7 @@ services:
     image: aiagent-cliproxyapi:8.0.29
     build:
       context: ./apps/ai_service/ai_rag/config/cliproxyapi
-    command: ["./CLIProxyAPI", "-config", "/CLIProxyAPI/config/config.yaml"]
+    command: [ "./CLIProxyAPI", "-config", "/CLIProxyAPI/config/config.yaml" ]
     env_file:
       - ./apps/ai_service/ai_rag/config/cliproxyapi/local/credentials.env
     environment:
@@ -311,6 +317,64 @@ services:
       - cliproxyapi-logs:/CLIProxyAPI/logs
       - cliproxyapi-static:/CLIProxyAPI/static
       - cliproxyapi-plugins:/CLIProxyAPI/plugins
+    restart: unless-stopped
+
+  ai-router-service:
+    image: logistics_wizard_ai_router:latest
+    build:
+      context: ./apps/ai_service/ai_router
+      dockerfile: Dockerfile
+    networks:
+      - frappe_network
+    environment:
+      QUYET_MODEL_ID: chinhnc/Quyet-1.0-Small
+      QUYET_DEVICE: cpu
+      ROUTER_CONFIDENCE_THRESHOLD: "0.70"
+      TORCH_NUM_THREADS: "4"
+      OMP_NUM_THREADS: "4"
+      OPENBLAS_NUM_THREADS: "4"
+      MKL_NUM_THREADS: "4"
+      HF_HOME: /root/.cache/huggingface
+    ports:
+      - "127.0.0.1:8002:8002"
+    volumes:
+      - ./apps/ai_service/ai_router/server.py:/app/server.py:ro
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+    restart: unless-stopped
+
+  ai-rag-service:
+    image: logistics_wizard_ai_rag_service:latest
+    build:
+      context: ./apps/ai_service/ai_rag
+      dockerfile: Dockerfile.rag_service
+    networks:
+      - frappe_network
+    env_file:
+      - ./apps/ai_service/ai_rag/.env
+    environment:
+      RAG_DB_HOST: postgres
+      RAG_DB_PORT: "5432"
+      RAG_GRAPH_ENGINE: apache_age
+      CLIPROXYAPI_BASE_URL: http://cliproxyapi:8317/v1
+      RAG_REDIS_CACHE_URL: redis://redis-cache:6379/1
+      RAG_PREWARM_CASCADE: "true"
+      TORCH_NUM_THREADS: "4"
+      OMP_NUM_THREADS: "4"
+      OPENBLAS_NUM_THREADS: "4"
+      MKL_NUM_THREADS: "4"
+      HF_HOME: /root/.cache/huggingface
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - ./apps/ai_service/ai_rag:/app
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-cache:
+        condition: service_started
+      cliproxyapi:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
