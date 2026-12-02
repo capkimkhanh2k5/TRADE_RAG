@@ -15,3 +15,4 @@ apps/ai_service/ai_rag/.ruff_cache
 apps/ai_service/ai_rag/notebooks
 apps/ai_service/ai_rag/artifacts/*
 !apps/ai_service/ai_rag/artifacts/corpus.json
+apps/logistics_wizard/logistics_wizard/public/dist
