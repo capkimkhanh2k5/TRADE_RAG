@@ -4590,28 +4590,17 @@ class EmbeddedLogisticsAICopilot {
             `;
         }
 
-        // Contextual Action Buttons based on route (crisp inline SVGs)
-        const icoCopy = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
-        const icoGraph = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>';
+        // Only keep relevant ERP navigation shortcuts for ERP_DATA/HYBRID_ERP_RAG (no redundant Copy / Graph / KB buttons)
         const icoCost = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>';
         const icoShip = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"></path><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"></path></svg>';
 
-        const actionBtns = [
-            `<button type="button" class="lw-chat-action-btn btn-copilot-copy">${icoCopy} Sao chép</button>`
-        ];
-        if (data.route === 'DEEP_RAG') {
-            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-graph">${icoGraph} Sơ đồ Tri thức</button>`);
-            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-kb">${icoDb} Kho tri thức RAG</button>`);
-        } else if (data.route === 'ERP_DATA') {
-            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-cost">${icoCost} Bảng chi phí</button>`);
-            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-tracking">${icoShip} Tra cứu hành trình</button>`);
-        } else if (data.route === 'HYBRID_ERP_RAG') {
-            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-graph">${icoGraph} Sơ đồ Tri thức</button>`);
+        const actionBtns = [];
+        if (data.route === 'ERP_DATA' || data.route === 'HYBRID_ERP_RAG') {
             actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-cost">${icoCost} Bảng chi phí</button>`);
             actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-tracking">${icoShip} Tra cứu hành trình</button>`);
         }
 
-        const actionsHtml = `<div class="lw-chat-actions">${actionBtns.join('')}</div>`;
+        const actionsHtml = actionBtns.length ? `<div class="lw-chat-actions">${actionBtns.join('')}</div>` : '';
 
         const finalBubbleHtml = `
             ${metaBarHtml}

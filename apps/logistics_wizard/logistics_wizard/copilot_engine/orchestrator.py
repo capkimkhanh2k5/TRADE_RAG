@@ -300,6 +300,29 @@ def _format_hs8_code(code: Any) -> str:
     return str(code or "").strip()
 
 
+def _sanitize_unmatched_text(text: str) -> str:
+    """Strip operational/HR disclaimers out of 'unmatched' — 'Chưa khớp' must ONLY describe factual tariff mismatches."""
+    t = " ".join(str(text or "").split()).strip()
+    if not t:
+        return ""
+    lower = t.lower()
+    non_mismatch_markers = (
+        "cán bộ xnk",
+        "đối chiếu chứng từ",
+        "xác nhận trước khi khai báo",
+        "chưa có yếu tố chưa khớp",
+        "không có điểm chưa khớp",
+        "không phát hiện điểm chưa khớp",
+        "không có yếu tố nào chưa khớp",
+        "không có điểm nào chưa khớp",
+        "không có mâu thuẫn",
+        "không có sai khác",
+    )
+    if any(m in lower for m in non_mismatch_markers):
+        return ""
+    return t
+
+
 def _compare_top3_hs_candidates(
     *,
     query: str,
@@ -308,7 +331,7 @@ def _compare_top3_hs_candidates(
     top3: List[Dict[str, Any]],
     recommended_hs: Optional[str],
 ) -> Dict[str, Dict[str, str]]:
-    """Use fast LLM (gemini-3.5-flash-lite) to compare strictly 8-digit leaf HS codes using full hierarchy & branch_context."""
+    """Use fast LLM (gemini-3.5-flash-lite) to compare strictly 8-digit leaf HS codes using full hierarchy, branch_context, and sibling exclusions."""
     if not top3:
         return {}
     full_desc = " | ".join([query, *(supplements or [])]).strip()
@@ -321,6 +344,9 @@ def _compare_top3_hs_candidates(
             "heading_text": c.get("heading_text") or "",
             "subheading_text": c.get("subheading_text") or "",
             "branch_context": c.get("branch_context") or "",
+            "is_residual": bool(c.get("is_residual")),
+            "other_branch_contexts": list(c.get("other_branch_contexts") or []),
+            "sibling_specific_codes": list(c.get("sibling_specific_codes") or []),
             "breadcrumb": c.get("breadcrumb") or "",
             "leaf_description": c.get("description") or "",
         }
@@ -331,14 +357,13 @@ def _compare_top3_hs_candidates(
             "role": "system",
             "content": (
                 "Bạn là chuyên gia phân loại mã HS 8 chữ số Hải quan Việt Nam (AHTN / TT31/2022/TT-BTC). "
-                "Cho mô tả hàng hóa và tối đa 3 MÃ HS 8 CHỮ SỐ CUỐI CÙNG (không phải nhóm 4 số hay phân nhóm 6 số), "
-                "hãy đối chiếu chính xác từng mã 8 số dựa trên Nhóm 4 số, Phân nhóm 6 số, NHÁNH BIỂU THUẾ (`branch_context`, ví dụ 'Dạng CKD (SEN)' vs 'Loại khác'/nguyên chiếc) và mô tả dòng 8 số. "
+                "Cho mô tả hàng hóa và tối đa 3 MÃ HS 8 CHỮ SỐ CUỐI CÙNG, hãy đối chiếu chính xác từng mã 8 số dựa trên Nhóm 4 số, Phân nhóm 6 số, NHÁNH BIỂU THUẾ (`branch_context`), danh sách các mã cụ thể cùng phân nhóm (`sibling_specific_codes`, `other_branch_contexts`) và mô tả dòng 8 số. "
                 "Trả về DUY NHẤT 1 JSON object:\n"
                 '{"items": [{"hs_code": "87038098", "verdict": "Phù hợp nhất" | "Cần kiểm tra thêm" | "Chưa khớp", '
-                '"matched": "1 câu ngắn nêu rõ hàng hóa KHỚP yếu tố nào của mã 8 chữ số này", '
-                '"unmatched": "1 câu ngắn nêu rõ điểm CHƯA KHỚP cụ thể (ví dụ: mã này cho dạng CKD trong khi hàng là xe nguyên chiếc CBU, hoặc mã cho xe ≥10 chỗ trong khi hàng là 7 chỗ)"}]}\n'
-                "QUY TẮC BẮT BUỘC: Chỉ dùng dữ kiện có thật trong `branch_context`, `heading_text`, `subheading_text`, `leaf_description` và `product_query`; "
-                "TUYỆT ĐỐI KHÔNG bịa tiêu chí không có (ví dụ không nói về dung tích xi-lanh cho xe thuần điện)."
+                '"matched": "1 câu ngắn nêu rõ thông số hàng hóa KHỚP yếu tố nào của mã 8 chữ số này", '
+                '"exclusion_reason": "CHỈ ĐIỀN KHI `is_residual=true` VÀ mã thuộc nhóm phù hợp/cần kiểm tra: 1-2 câu giải thích cụ thể TẠI SAO hàng hóa rơi vào nhánh/mã \'Loại khác\' bằng cách chỉ rõ đã loại trừ nhánh nào trong `other_branch_contexts` (vd: không phải Dạng CKD) và loại trừ các mã cụ thể nào trong `sibling_specific_codes` (vd: không phải 8703.80.91 xe đua cỡ nhỏ, 8703.80.92 ATV, 8703.80.93 cứu thương, 8703.80.94 tang lễ, 8703.80.95 chở phạm nhân, 8703.80.96 nhà ở lưu động, 8703.80.97 Sedan). Nếu không phải mã Loại khác hoặc đã bị loại ở nhánh/nhóm lớn hơn thì để chuỗi rỗng \\"\\".", '
+                '"unmatched": "CHỈ nêu điểm MÂU THUẪN hoặc TIÊU CHÍ BIỂU THUẾ CÒN THIẾU giữa mô tả hàng hóa và mã HS này (vd: mã áp dụng cho dạng CKD nhưng hàng là xe nguyên chiếc CBU; hoặc mã cho xe ≥10 chỗ nhưng hàng là 7 chỗ). TUYỆT ĐỐI KHÔNG viết lời nhắc quy trình như \'cán bộ XNK cần đối chiếu chứng từ trước khi khai báo\'. Nếu hàng hóa khớp hoàn toàn và không phát hiện điểm mâu thuẫn nào với mã này, BẮT BUỘC trả chuỗi rỗng \\"\\"."}]}\n'
+                "QUY TẮC BẮT BUỘC: Chỉ dùng dữ kiện có thật trong đầu vào; TUYỆT ĐỐI KHÔNG bịa tiêu chí không có."
             ),
         },
         {
@@ -355,7 +380,7 @@ def _compare_top3_hs_candidates(
         },
     ]
     try:
-        res = chat_completion(messages, temperature=0.1, max_tokens=750, fast=True)
+        res = chat_completion(messages, temperature=0.1, max_tokens=950, fast=True)
         if res.get("success") and res.get("content"):
             parsed = parse_json_object(res["content"])
             if isinstance(parsed, dict) and isinstance(parsed.get("items"), list):
@@ -366,7 +391,8 @@ def _compare_top3_hs_candidates(
                         out[code_digits] = {
                             "verdict": str(it.get("verdict") or "").strip(),
                             "matched": str(it.get("matched") or "").strip(),
-                            "unmatched": str(it.get("unmatched") or "").strip(),
+                            "exclusion_reason": str(it.get("exclusion_reason") or "").strip(),
+                            "unmatched": _sanitize_unmatched_text(it.get("unmatched") or ""),
                         }
                 return out
     except Exception as exc:
@@ -471,13 +497,25 @@ def _format_deep_rag_html(
             matched_txt = cmp.get("matched") or (
                 "Phù hợp mô tả nhóm hàng, nhánh biểu thuế và các tiêu chí phân loại đã xác nhận." if is_best else "Thuộc cùng nhóm/phân nhóm liên quan trong Biểu thuế."
             )
-            unmatched_txt = cmp.get("unmatched") or (
-                "Cần cán bộ XNK đối chiếu chứng từ kỹ thuật thực tế trước khi khai báo." if is_best else "Chưa khớp điều kiện nhánh biểu thuế hoặc thông số hàng hóa."
-            )
+            exclusion_txt = str(cmp.get("exclusion_reason") or "").strip()
+            unmatched_txt = _sanitize_unmatched_text(cmp.get("unmatched") or "")
+            if not unmatched_txt and not is_best:
+                unmatched_txt = "Chưa khớp điều kiện nhánh biểu thuế hoặc thông số hàng hóa so với mã đề xuất."
+
             branch_pill = (
                 f'<div class="lw-hs-branch-pill">Nhánh biểu thuế: <strong>{html.escape(branch_ctx)}</strong></div>'
                 if branch_ctx
                 else ""
+            )
+            exclusion_row = (
+                f'<div class="lw-hs-exclude-row"><span class="lw-exclude-tag">↪ Lý do thuộc "Loại khác":</span> <span>{html.escape(exclusion_txt)}</span></div>'
+                if exclusion_txt
+                else ""
+            )
+            unmatched_row = (
+                f'<div class="lw-hs-unmatch-row"><span class="lw-unmatch-tag">✗ Chưa khớp:</span> <span>{html.escape(unmatched_txt)}</span></div>'
+                if unmatched_txt
+                else '<div class="lw-hs-nomismatch-row"><span class="lw-match-tag">✓ Điểm chưa khớp:</span> <span>Không phát hiện điểm mâu thuẫn với thông số hàng hóa đã cung cấp.</span></div>'
             )
 
             pdf_btn = (
@@ -505,7 +543,8 @@ def _format_deep_rag_html(
                 f'<div class="lw-hs-card-desc">{html.escape(desc)}</div>'
                 f'<div class="lw-hs-compare-rows">'
                 f'<div class="lw-hs-match-row"><span class="lw-match-tag">✓ Khớp:</span> <span>{html.escape(matched_txt)}</span></div>'
-                f'<div class="lw-hs-unmatch-row"><span class="lw-unmatch-tag">✗ Chưa khớp:</span> <span>{html.escape(unmatched_txt)}</span></div>'
+                f'{exclusion_row}'
+                f'{unmatched_row}'
                 f'</div>'
                 f'<div class="lw-hs-card-actions">{pdf_btn}{graph_btn}</div>'
                 f'</div>'

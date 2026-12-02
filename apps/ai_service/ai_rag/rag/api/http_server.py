@@ -104,7 +104,7 @@ def _cache_key(full_query: str, model_preset: str) -> str:
     norm = " ".join(full_query.strip().lower().split())
     digest = hashlib.sha256(f"{norm}|{model_preset}".encode("utf-8")).hexdigest()[:32]
     snap = _runtime.get("snapshot") or "unknown"
-    return f"deeprag:v3:{snap}:{digest}"
+    return f"deeprag:v4:{snap}:{digest}"
 
 
 def _cache_get(key: str) -> Optional[Dict[str, Any]]:
@@ -243,6 +243,29 @@ def _clean_tariff_label(text: str) -> str:
     return t.rstrip(":").strip()
 
 
+def _node_branch_context(node_id: str, graph: Any) -> str:
+    if graph is None or not node_id:
+        return ""
+    ctx_nodes = []
+    for ctx_id in graph.contexts.get(node_id, set()):
+        md = graph.nodes.get(ctx_id) or {}
+        depth = int(md.get("depth") or 0)
+        lbl = _clean_tariff_label(md.get("source_text") or md.get("raw_pdf_text") or "")
+        if lbl:
+            ctx_nodes.append((depth, ctx_id, lbl))
+    ctx_nodes.sort(key=lambda x: (x[0], x[1]))
+    branch_labels: List[str] = []
+    for _, _, lbl in ctx_nodes:
+        if lbl not in branch_labels:
+            branch_labels.append(lbl)
+    return " → ".join(branch_labels)
+
+
+def _is_residual_tariff_entry(branch_context: str, leaf_desc: str) -> bool:
+    combined = f"{branch_context} {leaf_desc}".lower()
+    return any(tok in combined for tok in ("loại khác", "ô tô khác", "xe khác", "phương tiện khác", "khác (", "other"))
+
+
 def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[Dict[str, Any]]:
     raw_code = str(item.get("ahtn8") or item.get("code") or "").strip()
     digits = _hs_digits(raw_code)
@@ -259,7 +282,8 @@ def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[D
 
     heading_text = ""
     subheading_text = ""
-    branch_labels: List[str] = []
+    parent_hs6_id = ""
+    branch_context = _node_branch_context(node_id, graph)
 
     if graph is not None and node_id:
         for anc_id in graph.ancestors(node_id):
@@ -268,22 +292,36 @@ def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[D
             anc_txt = _clean_tariff_label(anc_rec.get("source_text") or "")
             if anc_digits == heading and anc_txt and not heading_text:
                 heading_text = anc_txt[:220]
-            elif anc_digits == digits[:6] and anc_txt and not subheading_text:
-                subheading_text = anc_txt[:220]
+            elif anc_digits == digits[:6]:
+                if not parent_hs6_id:
+                    parent_hs6_id = anc_id
+                if anc_txt and not subheading_text:
+                    subheading_text = anc_txt[:220]
 
-        ctx_nodes = []
-        for ctx_id in graph.contexts.get(node_id, set()):
-            md = graph.nodes.get(ctx_id) or {}
-            depth = int(md.get("depth") or 0)
-            lbl = _clean_tariff_label(md.get("source_text") or md.get("raw_pdf_text") or "")
-            if lbl:
-                ctx_nodes.append((depth, ctx_id, lbl))
-        ctx_nodes.sort(key=lambda x: (x[0], x[1]))
-        for _, _, lbl in ctx_nodes:
-            if lbl not in branch_labels:
-                branch_labels.append(lbl)
+    leaf_desc = str(rec.get("source_text") or item.get("source_text") or "").strip()
+    is_residual = _is_residual_tariff_entry(branch_context, leaf_desc)
 
-    branch_context = " → ".join(branch_labels)
+    sibling_specific_codes: List[Dict[str, str]] = []
+    other_branch_contexts: List[str] = []
+    if is_residual and graph is not None and parent_hs6_id:
+        for sib_id in sorted(graph.children.get(parent_hs6_id, set())):
+            if sib_id == node_id:
+                continue
+            sib_rec = graph.records.get(sib_id) or {}
+            sib_digits = _hs_digits(sib_rec.get("ahtn8") or sib_rec.get("code") or "")
+            if len(sib_digits) != 8:
+                continue
+            sib_branch = _node_branch_context(sib_id, graph)
+            sib_desc = _clean_tariff_label(sib_rec.get("source_text") or "")
+            if sib_branch and sib_branch != branch_context:
+                if sib_branch not in other_branch_contexts:
+                    other_branch_contexts.append(sib_branch)
+            else:
+                if sib_desc:
+                    sibling_specific_codes.append(
+                        {"hs_code": _format_hs8(sib_digits), "description": sib_desc[:120]}
+                    )
+
     crumb_parts = [f"Chương {chapter}", f"Nhóm {head_code}", f"Phân nhóm {sub_code}"]
     if branch_context:
         crumb_parts.append(f"Nhánh: {branch_context}")
@@ -295,7 +333,6 @@ def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[D
     if not pages and locator.get("physical_page") is not None:
         pages = [locator.get("physical_page")]
 
-    leaf_desc = str(rec.get("source_text") or item.get("source_text") or "").strip()
     return {
         "id": node_id,
         "hs_code": digits,
@@ -306,6 +343,9 @@ def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[D
         "heading_text": heading_text,
         "subheading_text": subheading_text,
         "branch_context": branch_context,
+        "is_residual": is_residual,
+        "other_branch_contexts": other_branch_contexts[:5],
+        "sibling_specific_codes": sibling_specific_codes[:10],
         "breadcrumb": breadcrumb[:320],
         "description": leaf_desc[:260],
         "document": str(locator.get("document") or ""),

@@ -2508,6 +2508,26 @@
     margin-right: 4px;
 }
 
+.lw-hs-exclude-row {
+    color: #1e40af;
+    background: #f0f9ff;
+    border-left: 3px solid #0284c7;
+    padding: 5px 8px;
+    border-radius: 5px;
+    margin: 2px 0;
+}
+
+.lw-exclude-tag {
+    font-weight: 700;
+    color: #0369a1;
+    margin-right: 4px;
+}
+
+.lw-hs-nomismatch-row {
+    color: #065f46;
+    font-size: 11.5px;
+}
+
 .lw-hs-branch-pill {
     display: inline-flex;
     align-items: center;
@@ -2959,6 +2979,20 @@
     flex-direction: column;
     gap: 20px;
     background: #ffffff;
+}
+
+#copilot-chat-history {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+#copilot-chat-history .lw-chat-message.lw-chat-user + .lw-chat-message.lw-chat-assistant {
+    margin-top: 2px;
+}
+
+#copilot-chat-history .lw-chat-message.lw-chat-assistant + .lw-chat-message.lw-chat-user {
+    margin-top: 8px;
 }
 
 /* Welcome Hero Box (Claude / Gemini Style) */
