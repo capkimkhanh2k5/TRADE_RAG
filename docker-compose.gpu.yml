@@ -1,0 +1,24 @@
+services:
+  ai-router-service:
+    environment:
+      QUYET_DEVICE: cuda
+      TORCH_NUM_THREADS: auto
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  ai-rag-service:
+    environment:
+      RAG_DEVICE: cuda
+      TORCH_NUM_THREADS: auto
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

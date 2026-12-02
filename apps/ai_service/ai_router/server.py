@@ -21,10 +21,43 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger("ai_router")
 
 MODEL_ID = os.getenv("QUYET_MODEL_ID", "chinhnc/Quyet-1.0-Small")
-DEVICE = os.getenv("QUYET_DEVICE", "cpu")
+DEVICE = os.getenv("QUYET_DEVICE", "auto")
 CONFIDENCE_THRESHOLD = float(os.getenv("ROUTER_CONFIDENCE_THRESHOLD", "0.70"))
 NOUL_THRESHOLD = float(os.getenv("ROUTER_NOUL_THRESHOLD", "0.50"))
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _resolve_device(raw: str) -> str:
+    import torch
+
+    val = str(raw or "auto").strip().lower()
+    if val in {"", "auto"}:
+        if torch.cuda.is_available():
+            return "cuda"
+        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            return "mps"
+        return "cpu"
+    if val.startswith("cuda") and not torch.cuda.is_available():
+        logger.warning("QUYET_DEVICE=%s requested but CUDA unavailable; falling back to cpu.", val)
+        return "cpu"
+    if val == "mps" and not (hasattr(torch.backends, "mps") and torch.backends.mps.is_available()):
+        logger.warning("QUYET_DEVICE=mps requested but MPS unavailable; falling back to cpu.")
+        return "cpu"
+    return val
+
+
+def _resolve_threads() -> int:
+    cpu_count = max(1, os.cpu_count() or 4)
+    raw = str(os.getenv("TORCH_NUM_THREADS", "auto")).strip().lower()
+    if raw in {"", "auto", "0"}:
+        return cpu_count
+    try:
+        v = int(raw)
+        if v > 0:
+            return min(v, cpu_count)
+    except ValueError:
+        pass
+    return cpu_count
 
 NEW_PREFIX = re.compile(r"^(?:câu hỏi mới|new question|/new)\s*:?\s*", re.IGNORECASE)
 FOLLOW_UP_PREFIX = re.compile(
@@ -132,16 +165,25 @@ async def lifespan(_app: FastAPI):
         import torch
         import quyet
 
-        torch_threads = int(os.getenv("TORCH_NUM_THREADS", "4"))
-        if torch_threads > 0:
-            torch.set_num_threads(torch_threads)
+        threads = _resolve_threads()
+        torch.set_num_threads(threads)
+        active_device = _resolve_device(DEVICE)
         logger.info(
-            "Loading Quyet decision model '%s' on device='%s' (torch_threads=%d)...",
+            "Loading Quyet decision model '%s' on device='%s' (cpu_count=%s, torch_threads=%d)...",
             MODEL_ID,
-            DEVICE,
+            active_device,
+            os.cpu_count(),
             torch.get_num_threads(),
         )
-        model = quyet.load(MODEL_ID, device=DEVICE)
+        try:
+            model = quyet.load(MODEL_ID, device=active_device)
+        except Exception as dev_exc:
+            if active_device != "cpu":
+                logger.warning("Failed to load Quyet on '%s' (%s); retrying on cpu.", active_device, dev_exc)
+                active_device = "cpu"
+                model = quyet.load(MODEL_ID, device="cpu")
+            else:
+                raise
         # Warm up forward pass once so first user request has zero cold-start overhead
         _ = model.predict(
             {"message": "Xin chào"},
@@ -155,8 +197,11 @@ async def lifespan(_app: FastAPI):
         )
         _state["model"] = model
         _state["loaded"] = True
+        _state["active_device"] = active_device
+        _state["cpu_count"] = max(1, os.cpu_count() or 4)
+        _state["torch_threads"] = int(torch.get_num_threads())
         _state["load_seconds"] = round(time.perf_counter() - t0, 2)
-        logger.info("Quyet model '%s' ready in %.2fs.", MODEL_ID, _state["load_seconds"])
+        logger.info("Quyet model '%s' ready on '%s' in %.2fs.", MODEL_ID, active_device, _state["load_seconds"])
     except Exception as exc:
         _state["load_error"] = str(exc)
         logger.exception("Failed to load Quyet model '%s': %s", MODEL_ID, exc)
@@ -173,7 +218,9 @@ def health() -> Dict[str, Any]:
     return {
         "status": "ok" if _state["loaded"] else "degraded",
         "model_id": MODEL_ID,
-        "device": DEVICE,
+        "device": _state.get("active_device") or DEVICE,
+        "cpu_count": _state.get("cpu_count"),
+        "torch_threads": _state.get("torch_threads"),
         "model_loaded": _state["loaded"],
         "load_seconds": _state["load_seconds"],
         "load_error": _state["load_error"],

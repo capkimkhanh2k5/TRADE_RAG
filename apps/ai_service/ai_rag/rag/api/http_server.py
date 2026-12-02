@@ -104,7 +104,7 @@ def _cache_key(full_query: str, model_preset: str) -> str:
     norm = " ".join(full_query.strip().lower().split())
     digest = hashlib.sha256(f"{norm}|{model_preset}".encode("utf-8")).hexdigest()[:32]
     snap = _runtime.get("snapshot") or "unknown"
-    return f"deeprag:v3:{snap}:{digest}"
+    return f"deeprag:v6:{snap}:{digest}"
 
 
 def _cache_get(key: str) -> Optional[Dict[str, Any]]:
@@ -134,14 +134,17 @@ def _cache_set(key: str, payload: Dict[str, Any]) -> None:
 async def lifespan(_app: FastAPI):
     t0 = time.perf_counter()
     try:
-        import torch
+        from rag.utils.hardware import configure_torch_runtime
 
-        torch_threads = int(os.getenv("TORCH_NUM_THREADS", "4"))
-        if torch_threads > 0:
-            torch.set_num_threads(torch_threads)
+        hw = configure_torch_runtime()
+        _runtime["hardware"] = hw
         logger.info(
-            "Warming up DeepRAG service (BGE-M3 + Cascade Reranker + Graph + LLM Client, torch_threads=%d)...",
-            torch.get_num_threads(),
+            "Warming up DeepRAG service (device=%s, cpu_count=%s, torch_threads=%s, cuda=%s, mps=%s)...",
+            hw["device"],
+            hw["cpu_count"],
+            hw["torch_threads"],
+            hw["cuda_available"],
+            hw["mps_available"],
         )
         client = RAGClient(model_preset=RAG_MODEL_PRESET, allow_fallback=True)
         conn = connect()
@@ -214,6 +217,7 @@ def health() -> Dict[str, Any]:
         "snapshot": _runtime["snapshot"],
         "profile": _runtime["profile"],
         "warm_models": _runtime["warm_models"],
+        "hardware": _runtime.get("hardware"),
         "redis_connected": _runtime["redis"] is not None,
         "load_seconds": _runtime["load_seconds"],
         "load_error": _runtime["load_error"],
@@ -243,7 +247,73 @@ def _clean_tariff_label(text: str) -> str:
     return t.rstrip(":").strip()
 
 
-def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[Dict[str, Any]]:
+def _node_branch_context(node_id: str, graph: Any) -> str:
+    if graph is None or not node_id:
+        return ""
+    ctx_nodes = []
+    for ctx_id in graph.contexts.get(node_id, set()):
+        md = graph.nodes.get(ctx_id) or {}
+        depth = int(md.get("depth") or 0)
+        lbl = _clean_tariff_label(md.get("source_text") or md.get("raw_pdf_text") or "")
+        if lbl:
+            ctx_nodes.append((depth, ctx_id, lbl))
+    ctx_nodes.sort(key=lambda x: (x[0], x[1]))
+    branch_labels: List[str] = []
+    for _, _, lbl in ctx_nodes:
+        if lbl not in branch_labels:
+            branch_labels.append(lbl)
+    return " → ".join(branch_labels)
+
+
+def _is_residual_tariff_entry(branch_context: str, leaf_desc: str) -> bool:
+    combined = f"{branch_context} {leaf_desc}".lower()
+    return any(tok in combined for tok in ("loại khác", "ô tô khác", "xe khác", "phương tiện khác", "khác (", "other"))
+
+
+def _semantic_rank_indices(
+    query_text: str,
+    candidate_texts: List[str],
+    embedder: Any = None,
+) -> List[int]:
+    """Rank candidate indices by BGE-M3 dense cosine similarity to query_text (with fast lexical fallback)."""
+    if not candidate_texts:
+        return []
+    q = (query_text or "").strip()[:800]
+    if not q:
+        return list(range(len(candidate_texts)))
+
+    if embedder is not None:
+        try:
+            import numpy as np
+
+            cleaned = [t[:300] if t else " " for t in candidate_texts]
+            enc = embedder.encode([q, *cleaned], use_cache=True)
+            dense = enc.get("dense") if isinstance(enc, dict) else None
+            if dense is not None and len(dense) == len(cleaned) + 1:
+                qv = dense[0]
+                cvs = dense[1:]
+                qn = float(np.linalg.norm(qv)) or 1.0
+                cn = np.linalg.norm(cvs, axis=1)
+                cn = np.where(cn == 0, 1.0, cn)
+                sims = (cvs @ qv) / (cn * qn)
+                return sorted(range(len(cleaned)), key=lambda i: float(sims[i]), reverse=True)
+        except Exception as exc:
+            logger.debug("Semantic sibling/leaf ranking fallback to lexical: %s", exc)
+
+    q_tokens = set(w for w in q.lower().split() if len(w) > 1)
+    def _lex_score(idx: int) -> int:
+        toks = set(w for w in (candidate_texts[idx] or "").lower().split() if len(w) > 1)
+        return len(q_tokens & toks)
+    return sorted(range(len(candidate_texts)), key=_lex_score, reverse=True)
+
+
+def _enrich_hs8_candidate(
+    item: Dict[str, Any],
+    graph: Any = None,
+    *,
+    query_text: str = "",
+    embedder: Any = None,
+) -> Optional[Dict[str, Any]]:
     raw_code = str(item.get("ahtn8") or item.get("code") or "").strip()
     digits = _hs_digits(raw_code)
     if len(digits) != 8:
@@ -259,7 +329,8 @@ def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[D
 
     heading_text = ""
     subheading_text = ""
-    branch_labels: List[str] = []
+    parent_hs6_id = ""
+    branch_context = _node_branch_context(node_id, graph)
 
     if graph is not None and node_id:
         for anc_id in graph.ancestors(node_id):
@@ -268,22 +339,45 @@ def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[D
             anc_txt = _clean_tariff_label(anc_rec.get("source_text") or "")
             if anc_digits == heading and anc_txt and not heading_text:
                 heading_text = anc_txt[:220]
-            elif anc_digits == digits[:6] and anc_txt and not subheading_text:
-                subheading_text = anc_txt[:220]
+            elif anc_digits == digits[:6]:
+                if not parent_hs6_id:
+                    parent_hs6_id = anc_id
+                if anc_txt and not subheading_text:
+                    subheading_text = anc_txt[:220]
 
-        ctx_nodes = []
-        for ctx_id in graph.contexts.get(node_id, set()):
-            md = graph.nodes.get(ctx_id) or {}
-            depth = int(md.get("depth") or 0)
-            lbl = _clean_tariff_label(md.get("source_text") or md.get("raw_pdf_text") or "")
-            if lbl:
-                ctx_nodes.append((depth, ctx_id, lbl))
-        ctx_nodes.sort(key=lambda x: (x[0], x[1]))
-        for _, _, lbl in ctx_nodes:
-            if lbl not in branch_labels:
-                branch_labels.append(lbl)
+    leaf_desc = str(rec.get("source_text") or item.get("source_text") or "").strip()
+    is_residual = _is_residual_tariff_entry(branch_context, leaf_desc)
 
-    branch_context = " → ".join(branch_labels)
+    sibling_specific_codes: List[Dict[str, str]] = []
+    other_branch_contexts: List[str] = []
+    if is_residual and graph is not None and parent_hs6_id:
+        for sib_id in sorted(graph.children.get(parent_hs6_id, set())):
+            if sib_id == node_id:
+                continue
+            sib_rec = graph.records.get(sib_id) or {}
+            sib_digits = _hs_digits(sib_rec.get("ahtn8") or sib_rec.get("code") or "")
+            if len(sib_digits) != 8:
+                continue
+            sib_branch = _node_branch_context(sib_id, graph)
+            sib_desc = _clean_tariff_label(sib_rec.get("source_text") or "")
+            if sib_branch and sib_branch != branch_context:
+                if sib_branch not in other_branch_contexts:
+                    other_branch_contexts.append(sib_branch)
+            else:
+                if sib_desc:
+                    sibling_specific_codes.append(
+                        {"hs_code": _format_hs8(sib_digits), "description": sib_desc[:120]}
+                    )
+
+    # Top-Down Branch Pruning (Stage 2): when a branch has >5 sibling codes, pick Top 5 semantically closest
+    sibling_total_count = len(sibling_specific_codes)
+    if sibling_total_count > 5:
+        texts = [f"{s['hs_code']} {s['description']}" for s in sibling_specific_codes]
+        ranked_idx = _semantic_rank_indices(query_text, texts, embedder)[:5]
+        selected_siblings = [sibling_specific_codes[i] for i in ranked_idx]
+    else:
+        selected_siblings = sibling_specific_codes
+
     crumb_parts = [f"Chương {chapter}", f"Nhóm {head_code}", f"Phân nhóm {sub_code}"]
     if branch_context:
         crumb_parts.append(f"Nhánh: {branch_context}")
@@ -295,7 +389,6 @@ def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[D
     if not pages and locator.get("physical_page") is not None:
         pages = [locator.get("physical_page")]
 
-    leaf_desc = str(rec.get("source_text") or item.get("source_text") or "").strip()
     return {
         "id": node_id,
         "hs_code": digits,
@@ -306,6 +399,10 @@ def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[D
         "heading_text": heading_text,
         "subheading_text": subheading_text,
         "branch_context": branch_context,
+        "is_residual": is_residual,
+        "other_branch_contexts": other_branch_contexts[:5],
+        "sibling_total_count": sibling_total_count,
+        "sibling_specific_codes": selected_siblings,
         "breadcrumb": breadcrumb[:320],
         "description": leaf_desc[:260],
         "document": str(locator.get("document") or ""),
@@ -314,15 +411,85 @@ def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[D
     }
 
 
-def _extract_hs_candidates(result: Dict[str, Any], graph: Any = None) -> List[Dict[str, Any]]:
-    """Extract strictly 8-digit final HS leaf candidates enriched with full hierarchy & BranchContext."""
+def _ensure_leaf8_candidates_in_result(
+    result: Dict[str, Any],
+    graph: Any,
+    query_text: str,
+    embedder: Any = None,
+) -> None:
+    """Before prepare_context/generate_answer: if retrieval returned 4/6-digit group nodes with <3 leaf 8-digit HS codes,
+    expand their 8-digit leaf descendants and rank them semantically so the primary LLM sees real 8-digit HS codes."""
+    if graph is None:
+        return
+    key = "hs_candidates" if isinstance(result.get("hs_candidates"), list) else (
+        "candidates" if isinstance(result.get("candidates"), list) else None
+    )
+    if not key:
+        return
+    raw = list(result.get(key) or [])
+    leaf_codes: set[str] = set()
+    non_leaf_roots: List[tuple[str, float]] = []
+    for item in raw:
+        digits = _hs_digits(item.get("ahtn8") or item.get("code") or "")
+        if len(digits) == 8:
+            leaf_codes.add(digits)
+        else:
+            nid = str(item.get("id") or "").strip()
+            if nid:
+                non_leaf_roots.append((nid, float(item.get("score") or item.get("rerank_score") or 0.0)))
+
+    if len(leaf_codes) >= 3 or not non_leaf_roots:
+        return
+
+    from collections import deque
+
+    expanded: List[tuple[Dict[str, Any], float, str]] = []
+    seen_ids: set[str] = {str(it.get("id") or "") for it in raw}
+    for root_id, parent_score in non_leaf_roots[:3]:
+        q = deque([root_id])
+        visited = {root_id}
+        while q and len(expanded) < 40:
+            cur = q.popleft()
+            for child_id in sorted(graph.children.get(cur, set())):
+                if child_id in visited:
+                    continue
+                visited.add(child_id)
+                child_rec = graph.records.get(child_id)
+                if child_rec:
+                    d = _hs_digits(child_rec.get("ahtn8") or child_rec.get("code") or "")
+                    if len(d) == 8 and d not in leaf_codes and child_id not in seen_ids:
+                        seen_ids.add(child_id)
+                        bctx = _node_branch_context(child_id, graph)
+                        txt = f"{_format_hs8(d)} {bctx} {_clean_tariff_label(child_rec.get('source_text') or '')}"
+                        expanded.append((child_rec, parent_score, txt))
+                        continue
+                q.append(child_id)
+
+    if not expanded:
+        return
+
+    ranked = _semantic_rank_indices(query_text, [x[2] for x in expanded], embedder)[:6]
+    injected = [
+        {**expanded[i][0], "score": round(expanded[i][1] * 0.98, 4), "expanded_from_group": True}
+        for i in ranked
+    ]
+    result[key] = [*raw, *injected]
+    logger.info("Leaf-8 expansion injected %d semantically ranked 8-digit HS candidates before context packing.", len(injected))
+
+
+def _extract_hs_candidates(
+    result: Dict[str, Any],
+    graph: Any = None,
+    *,
+    query_text: str = "",
+    embedder: Any = None,
+) -> List[Dict[str, Any]]:
+    """Extract strictly 8-digit final HS leaf candidates enriched with full hierarchy, BranchContext, and Top-Down sibling pruning."""
     raw = list(result.get("hs_candidates") or result.get("candidates") or [])
     out: List[Dict[str, Any]] = []
     seen: set[str] = set()
-    non_leaf_ids: List[tuple[str, float]] = []
-
     for item in raw:
-        enriched = _enrich_hs8_candidate(item, graph)
+        enriched = _enrich_hs8_candidate(item, graph, query_text=query_text, embedder=embedder)
         if enriched is not None:
             code = enriched["hs_code"]
             if code not in seen:
@@ -330,34 +497,6 @@ def _extract_hs_candidates(result: Dict[str, Any], graph: Any = None) -> List[Di
                 out.append(enriched)
             if len(out) >= 6:
                 break
-        else:
-            nid = str(item.get("id") or "").strip()
-            if nid:
-                non_leaf_ids.append((nid, float(item.get("score") or item.get("rerank_score") or 0.0)))
-
-    # If retrieval returned only 4/6-digit group nodes, expand their actual 8-digit leaf children from graph
-    if len(out) < 3 and graph is not None and non_leaf_ids:
-        from collections import deque
-
-        for root_id, parent_score in non_leaf_ids:
-            q = deque([root_id])
-            visited = {root_id}
-            while q and len(out) < 6:
-                cur = q.popleft()
-                for child_id in sorted(graph.children.get(cur, set())):
-                    if child_id in visited:
-                        continue
-                    visited.add(child_id)
-                    child_rec = graph.records.get(child_id)
-                    if child_rec:
-                        enriched = _enrich_hs8_candidate({**child_rec, "score": parent_score}, graph)
-                        if enriched is not None and enriched["hs_code"] not in seen:
-                            seen.add(enriched["hs_code"])
-                            out.append(enriched)
-                            if len(out) >= 6:
-                                break
-                            continue
-                    q.append(child_id)
     return out
 
 
@@ -474,7 +613,9 @@ def _execute_deep_rag(
         retrieval_timings = dict(result.get("timings") or {})
         retrieval_timings["planner_ms"] = planner_ms
         logger.info("DeepRAG retrieval timings: %s", retrieval_timings)
-        hs_candidates = _extract_hs_candidates(result, graph)
+        embedder = _runtime.get("embedder")
+        _ensure_leaf8_candidates_in_result(result, graph, full_query, embedder)
+        hs_candidates = _extract_hs_candidates(result, graph, query_text=full_query, embedder=embedder)
 
         _progress("Đang đóng gói ngữ cảnh đồ thị pháp lý (Chú giải, GIR, phân cấp HS)...")
         packing_started = time.perf_counter()
@@ -556,7 +697,9 @@ def _execute_deep_rag(
     if recommended_hs and not any(c["hs_code"] == recommended_hs for c in hs_candidates):
         for rec in (graph.records.values() if graph is not None else []):
             if _hs_digits(rec.get("ahtn8") or rec.get("code") or "") == recommended_hs:
-                enriched_rec = _enrich_hs8_candidate(rec, graph)
+                enriched_rec = _enrich_hs8_candidate(
+                    rec, graph, query_text=full_query, embedder=_runtime.get("embedder")
+                )
                 if enriched_rec is not None:
                     hs_candidates = [enriched_rec, *hs_candidates[:5]]
                 break

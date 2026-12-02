@@ -3570,11 +3570,14 @@ class EmbeddedLogisticsAICopilot {
     suggest_chips_for_question(qText) {
         const lower = String(qText || '').toLowerCase();
         const chips = [];
-        if (lower.includes('nguyên chiếc') || lower.includes('khung gầm') || lower.includes('rời') || lower.includes('lắp ráp') || lower.includes('trạng thái')) {
-            chips.push('Xe nguyên chiếc hoàn chỉnh (CBU)', 'Khung gầm lắp động cơ', 'Bộ linh kiện tháo rời (CKD)');
+        if (lower.includes('nguyên chiếc') || lower.includes('khung gầm') || lower.includes('rời') || lower.includes('lắp ráp') || lower.includes('trạng thái') || lower.includes('ckd')) {
+            chips.push('Xe nguyên chiếc hoàn chỉnh (CBU)', 'Bộ linh kiện tháo rời (CKD)', 'Khung gầm lắp động cơ');
         }
         if (lower.includes('chỗ') || lower.includes('người') || lower.includes('hành khách')) {
             chips.push('7 chỗ ngồi (kể cả lái xe)', '5 chỗ ngồi (kể cả lái xe)', 'Từ 10 chỗ ngồi trở lên');
+        }
+        if (lower.includes('khoang chở hành lý') || lower.includes('sedan') || lower.includes('van') || lower.includes('kiểu dáng') || lower.includes('thể thao')) {
+            chips.push('SUV / Station wagon (có khoang chở hành lý chung, không phải Sedan/Van)', 'Ô tô kiểu Sedan', 'Ô tô van / chở hàng');
         }
         if (lower.includes('động cơ') || lower.includes('điện') || lower.includes('nhiên liệu') || lower.includes('hybrid') || lower.includes('xăng')) {
             chips.push('Chạy thuần điện (BEV)', 'Hybrid xăng-điện (PHEV/HEV)', 'Động cơ đốt trong (xăng/diesel)');
@@ -3585,7 +3588,52 @@ class EmbeddedLogisticsAICopilot {
         if (lower.includes('công suất') || lower.includes('dung tích') || lower.includes('xi lanh')) {
             chips.push('Động cơ điện thuần (không có dung tích xi-lanh)', 'Dung tích dưới 1.500 cc', 'Dung tích trên 2.000 cc');
         }
-        return chips.slice(0, 3);
+        return Array.from(new Set(chips)).slice(0, 3);
+    }
+
+    render_user_message_html(rawText) {
+        const txt = String(rawText || '').trim();
+        if (txt.startsWith('[Bổ sung thông tin]')) {
+            const lines = txt.split('\n').slice(1);
+            const pairs = [];
+            let curQ = '';
+            const extraLines = [];
+            lines.forEach(line => {
+                const l = line.trim();
+                if (!l) return;
+                if (l.startsWith('• Câu hỏi:')) {
+                    curQ = l.replace(/^•\s*Câu hỏi:\s*/, '').trim();
+                } else if (l.startsWith('↳ Trả lời:')) {
+                    const ans = l.replace(/^↳\s*Trả lời:\s*/, '').trim();
+                    pairs.push({ q: curQ, ans });
+                    curQ = '';
+                } else {
+                    extraLines.push(l);
+                }
+            });
+            if (pairs.length > 0) {
+                const rowsHtml = pairs.map((p, idx) => `
+                    <div class="lw-qa-row">
+                        ${p.q ? `<div class="lw-qa-q">${pairs.length > 1 ? `<span class="lw-qa-idx">${idx + 1}</span>` : ''}${frappe.utils.escape_html(p.q)}</div>` : ''}
+                        <div class="lw-qa-a"><span class="lw-qa-arrow">↳</span><span>${frappe.utils.escape_html(p.ans)}</span></div>
+                    </div>
+                `).join('');
+                const extraHtml = extraLines.length
+                    ? `<div class="lw-qa-extra">${frappe.utils.escape_html(extraLines.join('\n')).replace(/\n/g, '<br>')}</div>`
+                    : '';
+                return `
+                    <div class="lw-qa-summary-card">
+                        <div class="lw-qa-head">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            <span>Thông tin đã bổ sung</span>
+                        </div>
+                        <div class="lw-qa-list">${rowsHtml}</div>
+                        ${extraHtml}
+                    </div>
+                `;
+            }
+        }
+        return `<div class="lw-chat-text">${frappe.utils.escape_html(txt).replace(/\n/g, '<br>')}</div>`;
     }
 
     update_followup_banner(workingState) {
@@ -3594,13 +3642,78 @@ class EmbeddedLogisticsAICopilot {
 
     sync_send_button_state() {
         const mainTxt = (this.$el('#copilot-input-textarea').val() || '').trim();
-        let hasClarify = false;
-        this.$el('.lw-clarify-answer-input').each(function () {
-            if (String($(this).val() || '').trim().length > 0) {
-                hasClarify = true;
-            }
-        });
+        const hasClarify = Array.isArray(this.clarifyState) && this.clarifyState.some(it => String(it.value || '').trim().length > 0);
         this.$el('#copilot-btn-send').prop('disabled', !(mainTxt.length > 0 || hasClarify));
+    }
+
+    render_clarification_dock() {
+        const $container = this.$el('#copilot-clarify-questions');
+        if (!$container.length || !Array.isArray(this.clarifyState) || !this.clarifyState.length) return;
+
+        const total = this.clarifyState.length;
+        const step = Math.max(0, Math.min(this.clarifyStep || 0, total - 1));
+        this.clarifyStep = step;
+        const item = this.clarifyState[step];
+
+        let stepperHtml = '';
+        if (total > 1) {
+            const pills = this.clarifyState.map((st, idx) => {
+                const answered = String(st.value || '').trim().length > 0;
+                const activeCls = idx === step ? ' is-active' : '';
+                const doneCls = answered ? ' is-done' : '';
+                return `<button type="button" class="lw-ag-step-pill${activeCls}${doneCls}" data-step="${idx}">${idx + 1}${answered ? ' ✓' : ''}</button>`;
+            }).join('');
+            stepperHtml = `
+                <div class="lw-ag-stepper-bar">
+                    <div class="lw-ag-step-pills">${pills}</div>
+                    <div class="lw-ag-step-nav">
+                        <span class="lw-ag-step-counter">Câu ${step + 1} / ${total}</span>
+                        <button type="button" class="lw-ag-nav-btn" data-dir="-1" ${step === 0 ? 'disabled' : ''} title="Câu trước">‹</button>
+                        <button type="button" class="lw-ag-nav-btn" data-dir="1" ${step === total - 1 ? 'disabled' : ''} title="Câu sau">›</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        const optionsHtml = item.options.map((opt, oIdx) => {
+            const selected = item.mode === 'preset' && item.value === opt;
+            return `
+                <button type="button" class="lw-ag-opt-row${selected ? ' is-selected' : ''}" data-step="${step}" data-val="${frappe.utils.escape_html(opt)}">
+                    <span class="lw-ag-opt-num">${oIdx + 1}</span>
+                    <span class="lw-ag-radio" aria-hidden="true"></span>
+                    <span class="lw-ag-opt-text">${frappe.utils.escape_html(opt)}</span>
+                </button>
+            `;
+        }).join('');
+
+        const otherNum = item.options.length + 1;
+        const otherSelected = item.mode === 'other' && String(item.value || '').trim().length > 0;
+        const otherVal = item.mode === 'other' ? item.value : '';
+        const otherPlaceholder = item.options.length > 0
+            ? 'Khác — nhập câu trả lời của bạn...'
+            : 'Nhập câu trả lời của bạn...';
+
+        $container.html(`
+            ${stepperHtml}
+            <div class="lw-ag-question-text">${frappe.utils.escape_html(item.question)}</div>
+            <div class="lw-ag-options">
+                ${optionsHtml}
+                <div class="lw-ag-opt-row lw-ag-opt-other${otherSelected ? ' is-selected' : ''}" data-step="${step}">
+                    <span class="lw-ag-opt-num">${otherNum}</span>
+                    <span class="lw-ag-radio" aria-hidden="true"></span>
+                    <input
+                        type="text"
+                        id="copilot-clarify-ans-${step}"
+                        class="lw-ag-other-input"
+                        data-step="${step}"
+                        value="${frappe.utils.escape_html(otherVal)}"
+                        placeholder="${otherPlaceholder}"
+                        autocomplete="off"
+                    />
+                </div>
+            </div>
+        `);
+        this.sync_send_button_state();
     }
 
     update_clarification_dock(workingState) {
@@ -3615,37 +3728,24 @@ class EmbeddedLogisticsAICopilot {
         this.pendingQuestions = pending;
 
         if (pending.length > 0 && !this.forceNextNewQuestion) {
-            const rowsHtml = pending.map((qText, idx) => {
-                const chips = this.suggest_chips_for_question(qText);
-                const chipsHtml = chips.length
-                    ? `<div class="lw-clarify-chips">${chips.map(c => `<button type="button" class="lw-clarify-quick-chip" data-q-idx="${idx}" data-val="${frappe.utils.escape_html(c)}">${frappe.utils.escape_html(c)}</button>`).join('')}</div>`
-                    : '';
-                return `
-                    <div class="lw-clarify-item">
-                        <label class="lw-clarify-q-label" for="copilot-clarify-ans-${idx}">
-                            <span class="lw-clarify-q-num">${idx + 1}</span>
-                            <span>${frappe.utils.escape_html(String(qText))}</span>
-                        </label>
-                        <input
-                            type="text"
-                            id="copilot-clarify-ans-${idx}"
-                            class="lw-clarify-answer-input"
-                            data-q-idx="${idx}"
-                            data-question="${frappe.utils.escape_html(String(qText))}"
-                            placeholder="Nhập câu trả lời..."
-                            autocomplete="off"
-                        />
-                        ${chipsHtml}
-                    </div>
-                `;
-            }).join('');
-            this.$el('#copilot-clarify-questions').html(rowsHtml);
+            this.clarifyState = pending.map(qText => ({
+                question: String(qText).trim(),
+                options: this.suggest_chips_for_question(qText),
+                mode: '',
+                value: '',
+            }));
+            this.clarifyStep = 0;
+            this.render_clarification_dock();
             $dock.slideDown(150, () => {
-                this.$el('#copilot-clarify-ans-0').focus();
+                if (!this.clarifyState[0].options.length) {
+                    this.$el('#copilot-clarify-ans-0').focus();
+                }
                 this.scroll_to_bottom();
             });
             this.$el('#copilot-input-textarea').attr('placeholder', 'Nhập thêm ghi chú (tuỳ chọn) hoặc bấm nút gửi bên phải...');
         } else {
+            this.clarifyState = [];
+            this.clarifyStep = 0;
             $dock.slideUp(120);
             this.$el('#copilot-clarify-questions').empty();
             this.$el('#copilot-input-textarea').attr('placeholder', 'Hỏi AI Copilot về mã HS, Thông tư 85, Landed Cost... Bấm + để đính kèm Hồ sơ / Vận đơn');
@@ -3654,23 +3754,23 @@ class EmbeddedLogisticsAICopilot {
     }
 
     submit_active_input() {
-        const pairs = [];
-        this.$el('.lw-clarify-answer-input').each(function () {
-            const ans = String($(this).val() || '').trim();
-            const q = String($(this).data('question') || '').trim();
-            if (ans) {
-                pairs.push({ q, ans });
-            }
-        });
+        const pairs = (Array.isArray(this.clarifyState) ? this.clarifyState : [])
+            .filter(it => String(it.value || '').trim().length > 0)
+            .map(it => ({ q: it.question, ans: String(it.value).trim() }));
         const extraTxt = (this.$el('#copilot-input-textarea').val() || '').trim();
         let combined = '';
         if (pairs.length > 0) {
-            combined = pairs.length === 1
-                ? pairs[0].ans
-                : pairs.map(p => `- ${p.q}: ${p.ans}`).join('\n');
+            const lines = ['[Bổ sung thông tin]'];
+            pairs.forEach(p => {
+                lines.push(`• Câu hỏi: ${p.q}`);
+                lines.push(`↳ Trả lời: ${p.ans}`);
+            });
             if (extraTxt) {
-                combined = `${combined}\n${extraTxt}`;
+                lines.push(extraTxt);
             }
+            combined = lines.join('\n');
+            this.clarifyState = [];
+            this.clarifyStep = 0;
             this.$el('#copilot-clarify-dock').slideUp(120);
             this.$el('#copilot-clarify-questions').empty();
         } else {
@@ -3843,7 +3943,7 @@ class EmbeddedLogisticsAICopilot {
                                     <div class="lw-chat-message lw-chat-user">
                                         <div class="lw-chat-avatar" title="Người dùng">${userInit}</div>
                                         <div class="lw-chat-bubble">
-                                            <div class="lw-chat-text">${frappe.utils.escape_html(m.content || '').replace(/\n/g, '<br>')}</div>
+                                            ${self.render_user_message_html(m.content || '')}
                                         </div>
                                     </div>
                                 `);
@@ -4025,37 +4125,73 @@ class EmbeddedLogisticsAICopilot {
             self.update_session_badge();
         });
 
-        // Minimalist Clarification Dock: Quick-fill chip fills that specific blank input box & activates bottom Send button
-        $root.off('click' + ns, '.lw-clarify-quick-chip').on('click' + ns, '.lw-clarify-quick-chip', function () {
-            const idx = $(this).data('q-idx');
+        // Antigravity Clarification Stepper: Switch question tabs & prev/next arrows
+        $root.off('click' + ns, '.lw-ag-step-pill').on('click' + ns, '.lw-ag-step-pill', function () {
+            self.clarifyStep = Number($(this).data('step') || 0);
+            self.render_clarification_dock();
+        });
+
+        $root.off('click' + ns, '.lw-ag-nav-btn').on('click' + ns, '.lw-ag-nav-btn', function () {
+            const dir = Number($(this).data('dir') || 0);
+            if (!dir || !Array.isArray(self.clarifyState)) return;
+            self.clarifyStep = Math.max(0, Math.min(self.clarifyStep + dir, self.clarifyState.length - 1));
+            self.render_clarification_dock();
+        });
+
+        // Antigravity Clarification Stepper: Select numbered preset radio option
+        $root.off('click' + ns, '.lw-ag-opt-row:not(.lw-ag-opt-other)').on('click' + ns, '.lw-ag-opt-row:not(.lw-ag-opt-other)', function () {
+            const step = Number($(this).data('step') || 0);
             const val = String($(this).data('val') || '').trim();
-            if (!val) return;
-            const $inp = self.$el(`#copilot-clarify-ans-${idx}`);
-            if ($inp.length) {
-                $inp.val(val).focus();
-                $(this).siblings('.lw-clarify-quick-chip').removeClass('selected');
-                $(this).addClass('selected');
-                self.sync_send_button_state();
+            if (!Array.isArray(self.clarifyState) || !self.clarifyState[step] || !val) return;
+            self.clarifyState[step].mode = 'preset';
+            self.clarifyState[step].value = val;
+            self.render_clarification_dock();
+
+            // Auto-advance to next unanswered question if multi-question
+            if (self.clarifyState.length > 1) {
+                const nextUnanswered = self.clarifyState.findIndex((st, i) => i > step && !String(st.value || '').trim());
+                if (nextUnanswered >= 0) {
+                    setTimeout(() => {
+                        self.clarifyStep = nextUnanswered;
+                        self.render_clarification_dock();
+                    }, 180);
+                }
             }
         });
 
-        // Sync bottom Send button whenever user types into any clarification input
-        $root.off('input' + ns, '.lw-clarify-answer-input').on('input' + ns, '.lw-clarify-answer-input', function () {
+        // Clicking anywhere on "Khác" row focuses its inline input
+        $root.off('click' + ns, '.lw-ag-opt-other').on('click' + ns, '.lw-ag-opt-other', function () {
+            $(this).find('.lw-ag-other-input').focus();
+        });
+
+        // Typing into "Khác" inline input selects custom mode & activates unified bottom Send button
+        $root.off('input' + ns, '.lw-ag-other-input').on('input' + ns, '.lw-ag-other-input', function () {
+            const step = Number($(this).data('step') || 0);
+            const val = String($(this).val() || '');
+            if (!Array.isArray(self.clarifyState) || !self.clarifyState[step]) return;
+            self.clarifyState[step].mode = 'other';
+            self.clarifyState[step].value = val;
+            self.$el('.lw-ag-opt-row').removeClass('is-selected');
+            if (val.trim()) {
+                $(this).closest('.lw-ag-opt-other').addClass('is-selected');
+            }
             self.sync_send_button_state();
         });
 
-        // Clarification Dock: Enter advances to next blank input or submits via unified Send flow
-        $root.off('keydown' + ns, '.lw-clarify-answer-input').on('keydown' + ns, '.lw-clarify-answer-input', function (e) {
+        // Enter inside "Khác" input advances to next unanswered question or submits via unified Send flow
+        $root.off('keydown' + ns, '.lw-ag-other-input').on('keydown' + ns, '.lw-ag-other-input', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                const $all = self.$el('.lw-clarify-answer-input');
-                const curIdx = $all.index(this);
-                const $nextEmpty = $all.slice(curIdx + 1).filter(function () { return !String($(this).val() || '').trim(); }).first();
-                if ($nextEmpty.length) {
-                    $nextEmpty.focus();
-                } else {
-                    self.submit_active_input();
+                const step = Number($(this).data('step') || 0);
+                if (Array.isArray(self.clarifyState) && self.clarifyState.length > 1) {
+                    const nextUnanswered = self.clarifyState.findIndex((st, i) => i !== step && !String(st.value || '').trim());
+                    if (nextUnanswered >= 0) {
+                        self.clarifyStep = nextUnanswered;
+                        self.render_clarification_dock();
+                        return;
+                    }
                 }
+                self.submit_active_input();
             }
         });
 
@@ -4269,7 +4405,7 @@ class EmbeddedLogisticsAICopilot {
                 <div class="lw-chat-avatar" title="Người dùng">${userInit}</div>
                 <div class="lw-chat-bubble">
                     ${attPillsHtml}
-                    <div class="lw-chat-text">${frappe.utils.escape_html(prompt).replace(/\n/g, '<br>')}</div>
+                    ${this.render_user_message_html(prompt)}
                 </div>
             </div>
         `;
@@ -4590,28 +4726,17 @@ class EmbeddedLogisticsAICopilot {
             `;
         }
 
-        // Contextual Action Buttons based on route (crisp inline SVGs)
-        const icoCopy = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
-        const icoGraph = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>';
+        // Only keep relevant ERP navigation shortcuts for ERP_DATA/HYBRID_ERP_RAG (no redundant Copy / Graph / KB buttons)
         const icoCost = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>';
         const icoShip = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"></path><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"></path></svg>';
 
-        const actionBtns = [
-            `<button type="button" class="lw-chat-action-btn btn-copilot-copy">${icoCopy} Sao chép</button>`
-        ];
-        if (data.route === 'DEEP_RAG') {
-            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-graph">${icoGraph} Sơ đồ Tri thức</button>`);
-            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-kb">${icoDb} Kho tri thức RAG</button>`);
-        } else if (data.route === 'ERP_DATA') {
-            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-cost">${icoCost} Bảng chi phí</button>`);
-            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-tracking">${icoShip} Tra cứu hành trình</button>`);
-        } else if (data.route === 'HYBRID_ERP_RAG') {
-            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-graph">${icoGraph} Sơ đồ Tri thức</button>`);
+        const actionBtns = [];
+        if (data.route === 'ERP_DATA' || data.route === 'HYBRID_ERP_RAG') {
             actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-cost">${icoCost} Bảng chi phí</button>`);
             actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-tracking">${icoShip} Tra cứu hành trình</button>`);
         }
 
-        const actionsHtml = `<div class="lw-chat-actions">${actionBtns.join('')}</div>`;
+        const actionsHtml = actionBtns.length ? `<div class="lw-chat-actions">${actionBtns.join('')}</div>` : '';
 
         const finalBubbleHtml = `
             ${metaBarHtml}
