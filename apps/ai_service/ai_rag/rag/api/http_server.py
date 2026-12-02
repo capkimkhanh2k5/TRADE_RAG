@@ -104,7 +104,7 @@ def _cache_key(full_query: str, model_preset: str) -> str:
     norm = " ".join(full_query.strip().lower().split())
     digest = hashlib.sha256(f"{norm}|{model_preset}".encode("utf-8")).hexdigest()[:32]
     snap = _runtime.get("snapshot") or "unknown"
-    return f"deeprag:v5:{snap}:{digest}"
+    return f"deeprag:v6:{snap}:{digest}"
 
 
 def _cache_get(key: str) -> Optional[Dict[str, Any]]:
@@ -365,9 +365,9 @@ def _enrich_hs8_candidate(
                         {"hs_code": _format_hs8(sib_digits), "description": sib_desc[:120]}
                     )
 
-    # Top-Down Branch Pruning (Stage 2): when a branch has >8 sibling codes, pick Top 5 semantically closest
+    # Top-Down Branch Pruning (Stage 2): when a branch has >5 sibling codes, pick Top 5 semantically closest
     sibling_total_count = len(sibling_specific_codes)
-    if sibling_total_count > 8:
+    if sibling_total_count > 5:
         texts = [f"{s['hs_code']} {s['description']}" for s in sibling_specific_codes]
         ranked_idx = _semantic_rank_indices(query_text, texts, embedder)[:5]
         selected_siblings = [sibling_specific_codes[i] for i in ranked_idx]

@@ -12,7 +12,7 @@
   "method": "B1",
   "context_format": "plain",
   "model": "cascade",
-  "rerank_pool": 80,
+  "rerank_pool": 100,
   "rank_weight": 0.85,
   "cascade_pool": 30,
   "cascade_weight": 0.5,

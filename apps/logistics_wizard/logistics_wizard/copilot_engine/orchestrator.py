@@ -347,7 +347,7 @@ def _compare_top3_hs_candidates(
             "is_residual": bool(c.get("is_residual")),
             "other_branch_contexts": list(c.get("other_branch_contexts") or []),
             "sibling_total_count": int(c.get("sibling_total_count") or len(c.get("sibling_specific_codes") or [])),
-            "sibling_specific_codes": list(c.get("sibling_specific_codes") or [])[:8],
+            "sibling_specific_codes": list(c.get("sibling_specific_codes") or [])[:5],
             "breadcrumb": c.get("breadcrumb") or "",
             "leaf_description": c.get("description") or "",
         }
