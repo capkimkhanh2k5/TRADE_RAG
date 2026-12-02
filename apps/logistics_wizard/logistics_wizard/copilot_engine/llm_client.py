@@ -68,7 +68,7 @@ def chat_completion(
     messages: List[Dict[str, str]],
     *,
     temperature: float = 0.2,
-    max_tokens: int = 1200,
+    max_tokens: Optional[int] = None,
     timeout: int = 35,
     json_mode: bool = False,
     fast: bool = False,
@@ -85,8 +85,9 @@ def chat_completion(
                 "model": model,
                 "messages": messages,
                 "temperature": temperature,
-                "max_tokens": max_tokens,
             }
+            if max_tokens is not None and max_tokens > 0:
+                payload["max_tokens"] = max_tokens
             if json_mode and not model.startswith("gpt-oss-"):
                 payload["response_format"] = {"type": "json_object"}
             try:
@@ -121,8 +122,9 @@ def chat_completion(
                 "model": model,
                 "messages": messages,
                 "temperature": temperature,
-                "max_tokens": max_tokens,
             }
+            if max_tokens is not None and max_tokens > 0:
+                payload["max_tokens"] = max_tokens
             if json_mode:
                 payload["response_format"] = {"type": "json_object"}
             try:

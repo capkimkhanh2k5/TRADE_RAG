@@ -419,7 +419,7 @@ def _compare_hs_candidates(
         },
     ]
     try:
-        res = chat_completion(messages, temperature=0.1, max_tokens=1200, fast=True)
+        res = chat_completion(messages, temperature=0.1, max_tokens=None, fast=True)
         if res.get("success") and res.get("content"):
             parsed = parse_json_object(res["content"])
             if isinstance(parsed, dict) and isinstance(parsed.get("items"), list):
@@ -1070,7 +1070,7 @@ def handle_copilot_query(
                 ),
             },
         ]
-        llm_res = chat_completion(messages, temperature=0.1, max_tokens=1200, fast=True)
+        llm_res = chat_completion(messages, temperature=0.1, max_tokens=None, fast=True)
         if llm_res.get("success"):
             llm_meta = {"provider": llm_res.get("provider"), "model": llm_res.get("model")}
             answer_html = markdown_to_safe_html(llm_res["content"])
