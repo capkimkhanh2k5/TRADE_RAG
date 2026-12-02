@@ -346,7 +346,8 @@ def _compare_top3_hs_candidates(
             "branch_context": c.get("branch_context") or "",
             "is_residual": bool(c.get("is_residual")),
             "other_branch_contexts": list(c.get("other_branch_contexts") or []),
-            "sibling_specific_codes": list(c.get("sibling_specific_codes") or []),
+            "sibling_total_count": int(c.get("sibling_total_count") or len(c.get("sibling_specific_codes") or [])),
+            "sibling_specific_codes": list(c.get("sibling_specific_codes") or [])[:8],
             "breadcrumb": c.get("breadcrumb") or "",
             "leaf_description": c.get("description") or "",
         }
@@ -357,11 +358,11 @@ def _compare_top3_hs_candidates(
             "role": "system",
             "content": (
                 "Bạn là chuyên gia phân loại mã HS 8 chữ số Hải quan Việt Nam (AHTN / TT31/2022/TT-BTC). "
-                "Cho mô tả hàng hóa và tối đa 3 MÃ HS 8 CHỮ SỐ CUỐI CÙNG, hãy đối chiếu chính xác từng mã 8 số dựa trên Nhóm 4 số, Phân nhóm 6 số, NHÁNH BIỂU THUẾ (`branch_context`), danh sách các mã cụ thể cùng phân nhóm (`sibling_specific_codes`, `other_branch_contexts`) và mô tả dòng 8 số. "
+                "Cho mô tả hàng hóa và tối đa 3 MÃ HS 8 CHỮ SỐ CUỐI CÙNG, hãy đối chiếu chính xác từng mã 8 số dựa trên Nhóm 4 số, Phân nhóm 6 số, NHÁNH BIỂU THUẾ (`branch_context`), danh sách nhánh/mã cụ thể cùng phân nhóm (`other_branch_contexts`, `sibling_total_count`, `sibling_specific_codes`) và mô tả dòng 8 số. "
                 "Trả về DUY NHẤT 1 JSON object:\n"
                 '{"items": [{"hs_code": "87038098", "verdict": "Phù hợp nhất" | "Cần kiểm tra thêm" | "Chưa khớp", '
                 '"matched": "1 câu ngắn nêu rõ thông số hàng hóa KHỚP yếu tố nào của mã 8 chữ số này", '
-                '"exclusion_reason": "CHỈ ĐIỀN KHI `is_residual=true` VÀ mã thuộc nhóm phù hợp/cần kiểm tra: 1-2 câu giải thích cụ thể TẠI SAO hàng hóa rơi vào nhánh/mã \'Loại khác\' bằng cách chỉ rõ đã loại trừ nhánh nào trong `other_branch_contexts` (vd: không phải Dạng CKD) và loại trừ các mã cụ thể nào trong `sibling_specific_codes` (vd: không phải 8703.80.91 xe đua cỡ nhỏ, 8703.80.92 ATV, 8703.80.93 cứu thương, 8703.80.94 tang lễ, 8703.80.95 chở phạm nhân, 8703.80.96 nhà ở lưu động, 8703.80.97 Sedan). Nếu không phải mã Loại khác hoặc đã bị loại ở nhánh/nhóm lớn hơn thì để chuỗi rỗng \\"\\".", '
+                '"exclusion_reason": "CHỈ ĐIỀN KHI `is_residual=true` VÀ mã thuộc nhóm phù hợp/cần kiểm tra: giải thích ngắn gọn (1-2 câu) theo PHÂN TẦNG TỪ TRÊN XUỐNG DƯỚI tại sao hàng hóa rơi vào mã \'Loại khác\': (1) loại trừ nhánh cấp trên trong `other_branch_contexts` (vd: không phải Dạng CKD), (2) gom nhóm loại trừ các chủng loại đặc thù cùng nhánh thay vì liệt kê dài dòng từng mã khi bảng có nhiều mã (nêu gọn dải mã/nhóm tiêu biểu từ `sibling_specific_codes` và `sibling_total_count`). Nếu không phải mã Loại khác hoặc đã bị loại ở nhánh/nhóm lớn hơn thì để chuỗi rỗng \\"\\".", '
                 '"unmatched": "CHỈ nêu điểm MÂU THUẪN hoặc TIÊU CHÍ BIỂU THUẾ CÒN THIẾU giữa mô tả hàng hóa và mã HS này (vd: mã áp dụng cho dạng CKD nhưng hàng là xe nguyên chiếc CBU; hoặc mã cho xe ≥10 chỗ nhưng hàng là 7 chỗ). TUYỆT ĐỐI KHÔNG viết lời nhắc quy trình như \'cán bộ XNK cần đối chiếu chứng từ trước khi khai báo\'. Nếu hàng hóa khớp hoàn toàn và không phát hiện điểm mâu thuẫn nào với mã này, BẮT BUỘC trả chuỗi rỗng \\"\\"."}]}\n'
                 "QUY TẮC BẮT BUỘC: Chỉ dùng dữ kiện có thật trong đầu vào; TUYỆT ĐỐI KHÔNG bịa tiêu chí không có."
             ),
@@ -515,7 +516,7 @@ def _format_deep_rag_html(
             unmatched_row = (
                 f'<div class="lw-hs-unmatch-row"><span class="lw-unmatch-tag">✗ Chưa khớp:</span> <span>{html.escape(unmatched_txt)}</span></div>'
                 if unmatched_txt
-                else '<div class="lw-hs-nomismatch-row"><span class="lw-match-tag">✓ Điểm chưa khớp:</span> <span>Không phát hiện điểm mâu thuẫn với thông số hàng hóa đã cung cấp.</span></div>'
+                else ""
             )
 
             pdf_btn = (

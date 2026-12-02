@@ -104,7 +104,7 @@ def _cache_key(full_query: str, model_preset: str) -> str:
     norm = " ".join(full_query.strip().lower().split())
     digest = hashlib.sha256(f"{norm}|{model_preset}".encode("utf-8")).hexdigest()[:32]
     snap = _runtime.get("snapshot") or "unknown"
-    return f"deeprag:v4:{snap}:{digest}"
+    return f"deeprag:v5:{snap}:{digest}"
 
 
 def _cache_get(key: str) -> Optional[Dict[str, Any]]:
@@ -345,7 +345,8 @@ def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[D
         "branch_context": branch_context,
         "is_residual": is_residual,
         "other_branch_contexts": other_branch_contexts[:5],
-        "sibling_specific_codes": sibling_specific_codes[:10],
+        "sibling_total_count": len(sibling_specific_codes),
+        "sibling_specific_codes": sibling_specific_codes[:8],
         "breadcrumb": breadcrumb[:320],
         "description": leaf_desc[:260],
         "document": str(locator.get("document") or ""),
