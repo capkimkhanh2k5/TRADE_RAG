@@ -57,6 +57,9 @@ def _review_abstention() -> dict:
 def _complete(client, messages, schema, timings: dict, phase: str, **kwargs) -> dict:
     started = perf_counter()
     try:
+        if phase != "answer" and callable(getattr(client, "complete_aux", None)):
+            aux_kwargs = {k: v for k, v in kwargs.items() if k != "model"}
+            return client.complete_aux(messages, schema, **aux_kwargs)
         return client.complete(messages, schema, **kwargs)
     except LLMError as exc:
         exc.timings = timings

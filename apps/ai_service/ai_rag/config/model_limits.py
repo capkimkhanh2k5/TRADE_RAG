@@ -16,6 +16,26 @@ class ModelLimits:
 
 
 MODEL_LIMITS = {
+    "gemini-4-hydrogen-xhigh": ModelLimits(
+        1_048_576,
+        65_536,
+        source="https://ai.google.dev/gemini-api/docs/models",
+    ),
+    "gemini-4-neon-xhigh": ModelLimits(
+        1_048_576,
+        65_536,
+        source="https://ai.google.dev/gemini-api/docs/models",
+    ),
+    "gemini-4-carbon-high": ModelLimits(
+        1_048_576,
+        65_536,
+        source="https://ai.google.dev/gemini-api/docs/models",
+    ),
+    "gemini-3.8-flash-tiered": ModelLimits(
+        1_048_576,
+        65_536,
+        source="https://ai.google.dev/gemini-api/docs/models",
+    ),
     "gemini-3.8-flash-high": ModelLimits(
         1_048_576,
         65_536,

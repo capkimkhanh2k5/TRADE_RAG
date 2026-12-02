@@ -807,14 +807,11 @@ class RagAdminCenterController {
         if (!$container.length) return;
         $container.empty();
 
-        let data = this.timeSeriesData ? this.timeSeriesData[this.state.timeSeriesPeriod] : null;
-        if (this.lastDashboardData && Array.isArray(this.lastDashboardData.corpus_documents) && this.lastDashboardData.corpus_documents.length) {
-            const docs = this.lastDashboardData.corpus_documents.slice(0, 7);
-            data = {
-                labels: docs.map(d => (d.dataset || d.title).toUpperCase().slice(0, 10)),
-                hs: docs.map(d => d.type === 'hs' ? Number(d.chunks_count || 0) : 0),
-                legal: docs.map(d => d.type === 'legal' ? Number(d.chunks_count || 0) : 0)
-            };
+        let data = null;
+        if (this.lastDashboardData && this.lastDashboardData.timeseries && this.lastDashboardData.timeseries[this.state.timeSeriesPeriod]) {
+            data = this.lastDashboardData.timeseries[this.state.timeSeriesPeriod];
+        } else if (this.timeSeriesData && this.timeSeriesData[this.state.timeSeriesPeriod]) {
+            data = this.timeSeriesData[this.state.timeSeriesPeriod];
         }
         if (!data || !data.labels || !data.labels.length) {
             $container.html('<div style="padding:40px;text-align:center;color:#64748b;">Đang tải biểu đồ từ PostgreSQL...</div>');
@@ -1052,8 +1049,8 @@ class RagAdminCenterController {
 
             // Action button
             const actionBtn = (doc.is_staged && doc.staged_status !== 'COMMITTED')
-                ? `<button class="btn btn-xs btn-primary btn-open-doc-drawer" data-doc-id="${doc.id}" style="background:#0284c7; color:#fff; border:none; padding:4px 10px; border-radius:4px; font-weight:600; font-size:11px;" title="Duyệt Chunks Vùng đệm"><i class="fa fa-check-square-o"></i> Duyệt Chunks</button>`
-                : `<button class="rag-row-action-btn btn-open-doc-drawer" data-doc-id="${doc.id}" title="Xem chi tiết"><i class="fa fa-eye"></i></button>`;
+                ? `<button class="btn btn-xs btn-primary btn-open-doc-drawer" data-doc-id="${doc.id}" style="background:#0284c7; color:#fff; border:none; padding:4px 10px; border-radius:6px; font-weight:600; font-size:11.5px; display:inline-flex; align-items:center; gap:5px; cursor:pointer;" title="Duyệt Chunks Vùng đệm">Duyệt Chunks</button>`
+                : `<button class="rag-row-action-btn btn-open-doc-drawer" data-doc-id="${doc.id}" title="Xem chi tiết" style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc; color:#0369a1; font-size:11.5px; font-weight:600; cursor:pointer;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>Xem</span></button>`;
 
             const tr = `
                 <tr class="rag-clickable-row" data-doc-id="${doc.id}">
@@ -1856,10 +1853,16 @@ class RagAdminCenterController {
                             doc.retrieval_active = true;
                             doc.index_status = 'ready';
 
-                            self.show_toast(`✓ Thành công! Đã tạo Snapshot [${snap.snapshot_id.substring(0,8)}] với ${snap.total_records} Chunks đã phê duyệt.`);
+                            const activeSnap = (snap.new_snapshot_id || snap.snapshot_id || '').substring(0, 8);
+                            const totalChunks = snap.total_active_chunks || snap.total_records || 0;
+                            self.show_toast(`✓ Đã nạp vào KB & Reload nóng ai-rag-service! Snapshot [${activeSnap}] (${totalChunks} chunks đang hoạt động).`);
                             self.close_drawer();
-                            self.update_tab_counts();
-                            self.render_documents_table();
+                            if (typeof self.load_dashboard_metrics === 'function') {
+                                self.load_dashboard_metrics();
+                            } else {
+                                self.update_tab_counts();
+                                self.render_documents_table();
+                            }
                         } else {
                             frappe.msgprint({
                                 title: 'Chưa Đủ Điều Kiện Đóng Gói Snapshot',

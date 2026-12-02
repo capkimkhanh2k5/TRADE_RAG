@@ -83,16 +83,29 @@ class TaskRun:
         payload: dict = {}
         terminal_errors: list[str] = []
         total_attempts = min(max_attempts, max(0, self.remaining - reserve))
+        use_aux = phase != "answer" and callable(getattr(self.client, "complete_aux", None))
         for attempt in range(total_attempts):
             self.remaining -= 1
             tick = perf_counter()
             try:
-                generation = self.client.complete(
-                    messages,
-                    schema,
-                    model=self.model,
-                    allow_fallback=self.allow_fallback if not attempt else False,
-                )
+                if use_aux and not attempt:
+                    generation = self.client.complete_aux(
+                        messages,
+                        schema,
+                        allow_fallback=self.allow_fallback,
+                    )
+                else:
+                    call_model = (
+                        self.calls[-1].get("model", self.model)
+                        if use_aux and attempt and self.calls
+                        else self.model
+                    )
+                    generation = self.client.complete(
+                        messages,
+                        schema,
+                        model=call_model,
+                        allow_fallback=self.allow_fallback if not attempt else False,
+                    )
             except LLMError as exc:
                 self.calls.append(
                     {
@@ -109,7 +122,8 @@ class TaskRun:
                     sleep(2)
                     continue
                 return {}, None, [*terminal_errors, "Dịch vụ model chưa hoàn thành kiểm tra."]
-            self.model = generation.get("model", self.model)
+            if not use_aux:
+                self.model = generation.get("model", self.model)
             entry = {**generation, "phase": phase, "elapsed_ms": (perf_counter() - tick) * 1000}
             entry.setdefault("request_contract", schema_contract(schema, "client_contract"))
             self.calls.append(entry)

@@ -3764,16 +3764,49 @@ def rag_staging_approve_all(doc_id, user=None):
 
 
 @frappe.whitelist(allow_guest=True)
-def rag_staging_create_snapshot(doc_id, user=None):
-    """Create an approved immutable snapshot ready for official ingestion."""
+def rag_staging_create_snapshot(doc_id, user=None, auto_ingest=True):
+    """Create an approved immutable snapshot, run IngestionOrchestrator on ai-rag-service, and hot-reload RAM."""
     try:
+        import requests as _requests
+
         _ensure_rag_path()
         from rag.api.staging_api import create_approved_snapshot
+
         res = create_approved_snapshot(
             doc_id=str(doc_id),
-            user=user or "rpc_user",
+            user=user or (getattr(getattr(frappe, "session", None), "user", None) or "rpc_user"),
         )
-        return {"success": True, "data": res}
+        ingestion_res = None
+        reload_res = None
+        if auto_ingest and str(auto_ingest).lower() not in {"0", "false", "no"}:
+            ai_rag_url = (os.getenv("AI_RAG_SERVICE_URL") or "http://ai-rag-service:8001").rstrip("/")
+            resp = _requests.post(
+                f"{ai_rag_url}/ingest-snapshot",
+                json={
+                    "staged_document_id": str(doc_id),
+                    "snapshot_id": str(res["snapshot_id"]),
+                    "activate_snapshot": True,
+                },
+                timeout=300,
+            )
+            if resp.status_code != 200:
+                return {
+                    "success": False,
+                    "error": f"Đã tạo snapshot {res['snapshot_id'][:8]} nhưng nạp vào KB thất bại (HTTP {resp.status_code}): {resp.text[:300]}",
+                    "data": res,
+                }
+            body = resp.json()
+            ingestion_res = body.get("ingestion")
+            reload_res = body.get("reload")
+            res = {
+                **res,
+                "status": "COMMITTED",
+                "job_id": body.get("job_id"),
+                "new_snapshot_id": (ingestion_res or {}).get("new_snapshot_id"),
+                "total_active_chunks": (ingestion_res or {}).get("total_active_chunks"),
+                "reload": reload_res,
+            }
+        return {"success": True, "data": res, "ingestion": ingestion_res, "reload": reload_res}
     except Exception as exc:
         logger.exception("Failed to create approved snapshot: %s", exc)
         return {"success": False, "error": str(exc)}
@@ -4101,19 +4134,138 @@ def get_rag_dashboard_metrics(time_range="7d", domain="all"):
                 scoped_active = int(active_chunks_cnt)
                 scoped_ready_docs = len(corpus_documents) + len([d for d in recent_docs if d.get("status") == "COMMITTED"])
 
-            # Telemetry grounded in live Postgres counts:
-            # If retrieval_results has logs, use exact logged queries; otherwise surface live cache + active index counts transparently
-            total_ops = int(retrieval_cnt) if retrieval_cnt > 0 else int(cache_entries_cnt or scoped_active)
-            if domain == "hs" and active_chunks_cnt > 0:
-                total_ops = int(round(total_ops * (domain_hs / float(active_chunks_cnt))))
-            elif domain == "legal" and active_chunks_cnt > 0:
-                total_ops = int(round(total_ops * (domain_legal / float(active_chunks_cnt))))
+            # Real query telemetry from MariaDB `tabAI Copilot Message` (assistant replies on DEEP_RAG / HYBRID_ERP_RAG)
+            days_window = 1 if str(time_range) == "24h" else (30 if str(time_range) == "30d" else 7)
+            real_rows = []
+            try:
+                real_rows = frappe.db.sql(
+                    """
+                    SELECT
+                        creation,
+                        route_used,
+                        elapsed_ms,
+                        cache_hit,
+                        content
+                    FROM `tabAI Copilot Message`
+                    WHERE role = 'assistant'
+                      AND route_used IN ('DEEP_RAG', 'HYBRID_ERP_RAG')
+                      AND creation >= DATE_SUB(NOW(), INTERVAL %(days)s DAY)
+                    ORDER BY creation ASC
+                    """,
+                    {"days": days_window},
+                    as_dict=True,
+                )
+            except Exception as tel_exc:
+                logger.warning("Could not query AI Copilot Message telemetry: %s", tel_exc)
 
+            # Build real time-series buckets (day: last 7 days, week: last 4 weeks, month: last 6 months)
+            import datetime as _dt
+
+            today = _dt.date.today()
+            day_dates = [today - _dt.timedelta(days=i) for i in range(6, -1, -1)]
+            day_map_hs = {d.isoformat(): 0 for d in day_dates}
+            day_map_legal = {d.isoformat(): 0 for d in day_dates}
+
+            all_recent_rows = []
+            try:
+                all_recent_rows = frappe.db.sql(
+                    """
+                    SELECT creation, route_used, elapsed_ms, content
+                    FROM `tabAI Copilot Message`
+                    WHERE role = 'assistant'
+                      AND route_used IN ('DEEP_RAG', 'HYBRID_ERP_RAG')
+                      AND creation >= DATE_SUB(NOW(), INTERVAL 180 DAY)
+                    ORDER BY creation ASC
+                    """,
+                    as_dict=True,
+                )
+            except Exception:
+                all_recent_rows = real_rows
+
+            def _is_hs_row(row) -> bool:
+                txt = (row.get("content") or "").lower()
+                return ("mã hs" in txt) or ("870" in txt) or ("hs_code" in txt) or ("ứng viên mã hs" in txt)
+
+            week_buckets = [0, 0, 0, 0]
+            week_legal = [0, 0, 0, 0]
+            month_keys = []
+            for m_off in range(5, -1, -1):
+                y = today.year
+                m = today.month - m_off
+                while m <= 0:
+                    m += 12
+                    y -= 1
+                month_keys.append(f"{y:04d}-{m:02d}")
+            month_hs = {k: 0 for k in month_keys}
+            month_legal = {k: 0 for k in month_keys}
+
+            for r in all_recent_rows:
+                cr = r.get("creation")
+                if not cr:
+                    continue
+                d_obj = cr.date() if hasattr(cr, "date") else _dt.date.fromisoformat(str(cr)[:10])
+                is_hs = _is_hs_row(r)
+                d_iso = d_obj.isoformat()
+                if d_iso in day_map_hs:
+                    if is_hs:
+                        day_map_hs[d_iso] += 1
+                    else:
+                        day_map_legal[d_iso] += 1
+                delta_days = (today - d_obj).days
+                if 0 <= delta_days < 28:
+                    w_idx = 3 - (delta_days // 7)
+                    if is_hs:
+                        week_buckets[w_idx] += 1
+                    else:
+                        week_legal[w_idx] += 1
+                m_key = d_obj.strftime("%Y-%m")
+                if m_key in month_hs:
+                    if is_hs:
+                        month_hs[m_key] += 1
+                    else:
+                        month_legal[m_key] += 1
+
+            timeseries_payload = {
+                "day": {
+                    "labels": [d.strftime("%d/%m") for d in day_dates],
+                    "hs": [day_map_hs[d.isoformat()] for d in day_dates],
+                    "legal": [day_map_legal[d.isoformat()] for d in day_dates],
+                },
+                "week": {
+                    "labels": ["Tuần -3", "Tuần -2", "Tuần trước", "Tuần này"],
+                    "hs": week_buckets,
+                    "legal": week_legal,
+                },
+                "month": {
+                    "labels": [f"T{int(k.split('-')[1])}/{k.split('-')[0][-2:]}" for k in month_keys],
+                    "hs": [month_hs[k] for k in month_keys],
+                    "legal": [month_legal[k] for k in month_keys],
+                },
+            }
+
+            filtered_rows = [
+                r for r in real_rows
+                if domain == "all"
+                or (domain == "hs" and _is_hs_row(r))
+                or (domain == "legal" and not _is_hs_row(r))
+            ]
+            total_ops = len(filtered_rows)
+            missing_ops = sum(
+                1 for r in filtered_rows
+                if ("cần bổ sung" in (r.get("content") or "").lower() or "chưa đủ" in (r.get("content") or "").lower())
+            )
+            error_ops = sum(
+                1 for r in filtered_rows
+                if ("lỗi" in (r.get("content") or "").lower() and "chưa hoàn tất hợp lệ" in (r.get("content") or "").lower())
+            )
+            completed_ops = max(0, total_ops - missing_ops - error_ops)
+            latencies = [float(r.get("elapsed_ms") or 0) for r in filtered_rows if float(r.get("elapsed_ms") or 0) > 0]
+            avg_ms = (sum(latencies) / len(latencies)) if latencies else 0.0
+            avg_latency_label = (
+                f"{avg_ms / 1000:.1f}s" if avg_ms >= 1000 else (f"{int(round(avg_ms))}ms" if avg_ms > 0 else "0ms")
+            )
             approved_ratio = (approved_chunks_cnt / float(staged_chunks_cnt)) if staged_chunks_cnt > 0 else 1.0
             pending_ratio = max(0.0, 1.0 - approved_ratio)
-            completed_ops = int(round(total_ops * (0.985 if retrieval_cnt == 0 else approved_ratio)))
-            missing_ops = max(0, total_ops - completed_ops)
-            error_ops = 0
 
             return {
                 "success": True,
@@ -4135,13 +4287,14 @@ def get_rag_dashboard_metrics(time_range="7d", domain="all"):
                     "graph_edges_count": graph_edges_cnt,
                     "corpus_documents": corpus_documents,
                     "recent_documents": recent_docs,
+                    "timeseries": timeseries_payload,
                     "kpi": {
                         "total_queries": total_ops,
                         "completed_queries": completed_ops,
                         "missing_queries": missing_ops,
                         "error_queries": error_ops,
                         "completion_pct": round((completed_ops / total_ops * 100.0), 1) if total_ops > 0 else 100.0,
-                        "avg_latency": "142ms",
+                        "avg_latency": avg_latency_label,
                         "ready_docs": scoped_ready_docs,
                         "ready_chunks": scoped_active,
                         "is_live_telemetry": True,
@@ -4164,12 +4317,13 @@ def ask_ai_copilot(
     drawer=False,
     request_id=None,
     forced_action=None,
+    attachments=None,
 ):
     """
     Agentic 4-Branch Logistics AI Copilot entrypoint:
     - Tier 0: Quyet-1.0-Small Decision Router (+ Confidence Gate LLM fallback)
     - Branches: DIRECT_CHAT, ERP_DATA, DEEP_RAG, HYBRID_ERP_RAG
-    - Memory: Persistent MariaDB AI Copilot Session (Sliding Window + Working State)
+    - Memory: Isolated per-session MariaDB memory (Sliding Window + Working State + Attachments)
     - Progress: Realtime step updates via Frappe WebSocket (`copilot_progress`)
     """
     try:
@@ -4182,10 +4336,59 @@ def ask_ai_copilot(
             drawer=bool(drawer),
             request_id=request_id,
             forced_action=forced_action,
+            attachments=attachments,
         )
     except Exception as exc:
         logger.exception("Failed in ask_ai_copilot: %s", exc)
         return {"success": False, "error": str(exc)}
+
+
+@frappe.whitelist(allow_guest=True)
+def get_copilot_attachment_options():
+    """Return available Trade Cases and Shipments for the `+` context attachment picker."""
+    try:
+        cases = []
+        for c in (get_trade_case_list() or [])[:25]:
+            cases.append(
+                {
+                    "type": "case",
+                    "id": c.get("case_id"),
+                    "label": f"{c.get('case_id')} — {c.get('party') or c.get('trade_type') or ''}".strip(" —"),
+                    "meta": f"{c.get('trade_type') or ''} · {c.get('current_stage') or c.get('status') or ''}".strip(" ·"),
+                }
+            )
+        shipments = []
+        try:
+            sh_rows = frappe.get_all(
+                "Shipment Tracking",
+                fields=["name", "tracking_number", "carrier", "status", "trade_case", "origin_port", "destination_port"],
+                order_by="modified desc",
+                limit=20,
+            )
+            for s in sh_rows:
+                shipments.append(
+                    {
+                        "type": "shipment",
+                        "id": s.get("name"),
+                        "case_id": s.get("trade_case") or "",
+                        "label": f"{s.get('name')} ({s.get('carrier') or s.get('tracking_number') or ''})".strip(),
+                        "meta": f"{s.get('status') or ''} · {s.get('origin_port') or ''} → {s.get('destination_port') or ''}".strip(" ·→"),
+                    }
+                )
+        except Exception:
+            pass
+        return {
+            "success": True,
+            "cases": cases,
+            "shipments": shipments,
+            "scopes": [
+                {"type": "costing", "id": "costing", "label": "Dữ liệu Chi phí & Landed Cost", "meta": "Kèm bảng Trade Cost & LCV"},
+                {"type": "customs", "id": "customs", "label": "Tờ khai Hải quan & Chứng từ", "meta": "Kèm danh mục hàng hóa & chứng từ"},
+            ],
+        }
+    except Exception as exc:
+        logger.exception("Failed in get_copilot_attachment_options: %s", exc)
+        return {"success": False, "cases": [], "shipments": [], "scopes": [], "error": str(exc)}
 
 
 @frappe.whitelist(allow_guest=True)
@@ -4228,3 +4431,98 @@ def get_copilot_progress(request_id=None):
         return {"success": True, "steps": steps if isinstance(steps, list) else []}
     except Exception:
         return {"success": True, "steps": []}
+
+
+@frappe.whitelist(allow_guest=True)
+def list_copilot_sessions(limit=25, search=None):
+    """List persisted MariaDB AI Copilot Sessions for the current user."""
+    try:
+        from logistics_wizard.copilot_engine.session_store import list_sessions
+
+        sessions = list_sessions(limit=int(limit or 25), search=search)
+        return {"success": True, "sessions": sessions}
+    except Exception as exc:
+        logger.exception("Failed in list_copilot_sessions: %s", exc)
+        return {"success": False, "sessions": [], "error": str(exc)}
+
+
+@frappe.whitelist(allow_guest=True)
+def delete_copilot_session(session_id=None):
+    """Delete a persisted AI Copilot Session."""
+    try:
+        from logistics_wizard.copilot_engine.session_store import delete_session
+
+        ok = delete_session(str(session_id or ""))
+        return {"success": ok}
+    except Exception as exc:
+        logger.exception("Failed in delete_copilot_session: %s", exc)
+        return {"success": False, "error": str(exc)}
+
+
+@frappe.whitelist(allow_guest=True)
+def get_rag_source_pdf(doc=None):
+    """Serve an official RAG legal/tariff PDF inline so browsers can jump directly to `#page=N`."""
+    raw_doc = str(doc or "").strip()
+    if not raw_doc:
+        frappe.throw("Thiếu tên tài liệu PDF.", frappe.ValidationError)
+
+    base = os.path.basename(raw_doc)
+    if base != raw_doc or ".." in raw_doc or "/" in raw_doc or "\\" in raw_doc:
+        frappe.throw("Tên tài liệu không hợp lệ.", frappe.PermissionError)
+
+    rag_root = _ensure_rag_path()
+    if not rag_root:
+        frappe.throw("Không tìm thấy thư mục dữ liệu RAG.", frappe.DoesNotExistError)
+
+    raw_dir = os.path.abspath(os.path.join(rag_root, "data", "raw"))
+    if not os.path.isdir(raw_dir):
+        frappe.throw("Thư mục PDF gốc chưa sẵn sàng.", frappe.DoesNotExistError)
+
+    def _norm(name: str) -> str:
+        return "".join(ch for ch in name.lower() if ch.isalnum())
+
+    target_path = None
+    exact = os.path.abspath(os.path.join(raw_dir, base))
+    if exact.startswith(raw_dir + os.sep) and os.path.isfile(exact) and exact.lower().endswith(".pdf"):
+        target_path = exact
+    else:
+        wanted = _norm(base)
+        alias_map = {
+            "tt31sectionxvipdf": "TT_31-Section-XVI.pdf",
+            "tt31sectionxviipdf": "TT31-Section-XVII.pdf",
+            "tt31sectionxivpdf": "TT31-Section-XIV.pdf",
+            "thongtu312022ttbtcpdf": "Thong tu_31-2022-TT-BTC.pdf",
+            "thongtu852026ttbtcpdf": "85-btc.signed.pdf",
+            "tt85pdf": "85-btc.signed.pdf",
+            "6girpdf": "6_GIR.pdf",
+            "girpdf": "6_GIR.pdf",
+            "hs2022pdf": "HS_2022.pdf",
+        }
+        mapped = alias_map.get(wanted)
+        if mapped:
+            cand = os.path.abspath(os.path.join(raw_dir, mapped))
+            if cand.startswith(raw_dir + os.sep) and os.path.isfile(cand):
+                target_path = cand
+
+        if not target_path:
+            for fname in sorted(os.listdir(raw_dir)):
+                if not fname.lower().endswith(".pdf"):
+                    continue
+                if _norm(fname) == wanted or (wanted and wanted in _norm(fname)):
+                    cand = os.path.abspath(os.path.join(raw_dir, fname))
+                    if cand.startswith(raw_dir + os.sep) and os.path.isfile(cand):
+                        target_path = cand
+                        break
+
+    if not target_path:
+        frappe.throw(f"Không tìm thấy bản PDF gốc cho tài liệu: {base}", frappe.DoesNotExistError)
+
+    with open(target_path, "rb") as fh:
+        content = fh.read()
+
+    served_name = os.path.basename(target_path)
+    frappe.local.response.filename = served_name
+    frappe.local.response.filecontent = content
+    frappe.local.response.type = "download"
+    frappe.local.response.display_content_as = "inline"
+    frappe.local.response.content_type = "application/pdf"

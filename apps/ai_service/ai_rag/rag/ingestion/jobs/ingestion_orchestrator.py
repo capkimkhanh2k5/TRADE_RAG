@@ -97,7 +97,12 @@ class IngestionOrchestrator:
             return job_id
 
     @classmethod
-    def execute_job(cls, job_id: str, activate_snapshot: bool = True) -> dict[str, Any]:
+    def execute_job(
+        cls,
+        job_id: str,
+        activate_snapshot: bool = True,
+        embedder: Optional[Embedder] = None,
+    ) -> dict[str, Any]:
         """Executes an ingestion job from approved snapshot to published Knowledge Base."""
         with connect() as conn:
             job = conn.execute(
@@ -277,7 +282,7 @@ class IngestionOrchestrator:
             new_snapshot_id = digest(snapshot_manifest)[:24]
 
             # 4. Generate Embeddings using BGE-M3 (Cache-First Pipeline)
-            embedder = Embedder()
+            embedder = embedder or Embedder()
             profile_id = embedder.profile_id
 
             cached_vectors: dict[str, np.ndarray] = {}

@@ -34,7 +34,7 @@ logger = logging.getLogger("ai_rag_service")
 REDIS_CACHE_URL = os.getenv("RAG_REDIS_CACHE_URL", "redis://redis-cache:6379/1")
 CACHE_TTL_SECONDS = int(os.getenv("RAG_CACHE_TTL_SECONDS", "21600"))
 PREWARM_CASCADE = os.getenv("RAG_PREWARM_CASCADE", "true").lower() in {"1", "true", "yes"}
-RAG_MODEL_PRESET = os.getenv("RAG_MODEL_PRESET", "3.8-high").strip() or None
+RAG_MODEL_PRESET = os.getenv("RAG_MODEL_PRESET", "").strip() or None
 
 _rag_lock = threading.Lock()
 _runtime: Dict[str, Any] = {
@@ -104,7 +104,7 @@ def _cache_key(full_query: str, model_preset: str) -> str:
     norm = " ".join(full_query.strip().lower().split())
     digest = hashlib.sha256(f"{norm}|{model_preset}".encode("utf-8")).hexdigest()[:32]
     snap = _runtime.get("snapshot") or "unknown"
-    return f"deeprag:v1:{snap}:{digest}"
+    return f"deeprag:v2:{snap}:{digest}"
 
 
 def _cache_get(key: str) -> Optional[Dict[str, Any]]:
@@ -230,19 +230,89 @@ def _extract_hs_candidates(result: Dict[str, Any]) -> List[Dict[str, Any]]:
         if not code or code in seen:
             continue
         seen.add(code)
+        heading = str(item.get("heading") or (code[:4] if len(code) >= 4 else "")).strip()
+        chapter = str(item.get("chapter") or (code[:2] if len(code) >= 2 else "")).strip()
+        breadcrumb = str(item.get("breadcrumb") or item.get("hierarchy") or "").strip()
+        locator = item.get("locator") or {}
+        pages = list(locator.get("physical_pages") or [])
+        if not pages and locator.get("physical_page") is not None:
+            pages = [locator.get("physical_page")]
         out.append(
             {
                 "id": str(item.get("id") or ""),
                 "hs_code": code,
                 "dataset": str(item.get("dataset") or "tt31"),
-                "chapter": str(item.get("chapter") or code[:2]),
+                "chapter": chapter,
+                "heading": heading,
+                "breadcrumb": breadcrumb[:260],
                 "description": str(item.get("source_text") or "")[:240],
+                "document": str(locator.get("document") or ""),
+                "page": pages[0] if pages else None,
                 "score": round(float(item.get("score") or item.get("rerank_score") or 0.0), 4),
             }
         )
         if len(out) >= 5:
             break
     return out
+
+
+def _group_formatted_sources(
+    raw_sources: List[Dict[str, Any]],
+    citations_map: Dict[str, str],
+) -> List[Dict[str, Any]]:
+    """Deduplicate & group citations sharing the same (document, page) while preserving all labels/quotes."""
+    grouped: Dict[str, Dict[str, Any]] = {}
+    order: List[str] = []
+    for s in raw_sources:
+        label = str(s.get("label") or "").strip()
+        locator = s.get("locator") or {}
+        doc_name = str(locator.get("document") or "").strip()
+        pages = [int(p) for p in (locator.get("physical_pages") or []) if str(p).isdigit()]
+        if not pages and locator.get("physical_page") is not None and str(locator.get("physical_page")).isdigit():
+            pages = [int(locator["physical_page"])]
+        first_page = pages[0] if pages else None
+        printed_page = locator.get("printed_page")
+        title = _source_location(s)
+        snippet = str(citations_map.get(label) or s.get("text") or "").strip()[:320]
+        code = str(s.get("code") or "").strip()
+        group_key = f"{doc_name}::p{first_page}" if doc_name else title
+
+        excerpt_item = {
+            "id": str(s.get("id") or ""),
+            "label": label,
+            "code": code,
+            "snippet": snippet,
+            "pages": pages,
+        }
+        if group_key not in grouped:
+            order.append(group_key)
+            grouped[group_key] = {
+                "id": str(s.get("id") or ""),
+                "label": label,
+                "labels": [label] if label else [],
+                "document": doc_name,
+                "page": first_page,
+                "pages": pages,
+                "printed_page": printed_page,
+                "code": code,
+                "title": title,
+                "snippet": snippet,
+                "excerpts": [excerpt_item],
+                "chunk_count": 1,
+            }
+        else:
+            entry = grouped[group_key]
+            if label and label not in entry["labels"]:
+                entry["labels"].append(label)
+            for p in pages:
+                if p not in entry["pages"]:
+                    entry["pages"].append(p)
+            entry["excerpts"].append(excerpt_item)
+            entry["chunk_count"] = len(entry["excerpts"])
+            if not entry["snippet"] and snippet:
+                entry["snippet"] = snippet
+
+    return [grouped[k] for k in order]
 
 
 def _execute_deep_rag(
@@ -353,25 +423,9 @@ def _execute_deep_rag(
 
     visible_sources = _visible_sources(context, generated)
     citations_map = {c.get("label"): c.get("quote", "") for c in (ans_obj.get("citations") or [])}
-    formatted_sources = [
-        {
-            "id": str(s.get("id") or ""),
-            "label": str(s.get("label") or ""),
-            "title": _source_location(s),
-            "snippet": str(citations_map.get(s.get("label")) or s.get("text") or "")[:260],
-        }
-        for s in visible_sources
-    ]
-    if not formatted_sources:
-        formatted_sources = [
-            {
-                "id": str(s.get("id") or ""),
-                "label": str(s.get("label") or ""),
-                "title": _source_location(s),
-                "snippet": str(s.get("text") or "")[:260],
-            }
-            for s in (context.get("sources") or [])[:4]
-        ]
+    raw_for_format = visible_sources if visible_sources else list((context.get("sources") or [])[:4])
+    formatted_sources = _group_formatted_sources(raw_for_format, citations_map)
+    raw_sources_count = len(visible_sources) if visible_sources else len(raw_for_format)
 
     status = str(ans_obj.get("status") or "REQUIRES_REVIEW")
     missing_info = list(ans_obj.get("missing_information") or [])
@@ -394,6 +448,7 @@ def _execute_deep_rag(
         "missing_legal_evidence": missing_legal,
         "diagnostics": diagnostics,
         "sources": formatted_sources,
+        "raw_sources_count": raw_sources_count,
         "citations": list(ans_obj.get("citations") or []),
         "snapshot": _runtime["snapshot"],
         "model": gen_meta.get("model") or getattr(client.config, "model", None),
@@ -411,6 +466,113 @@ def _execute_deep_rag(
         _cache_set(ckey, payload)
 
     return payload
+
+
+class IngestSnapshotRequest(BaseModel):
+    staged_document_id: str = Field(..., min_length=1)
+    snapshot_id: str = Field(..., min_length=1)
+    activate_snapshot: bool = True
+
+
+def _reload_runtime_locked() -> Dict[str, Any]:
+    """Hot-reload PostgreSQL retriever, Apache AGE graph, and snapshot metadata in RAM."""
+    t0 = time.perf_counter()
+    old_conn = _runtime.get("conn")
+    if old_conn is not None:
+        try:
+            old_conn.close()
+        except Exception:
+            pass
+    conn = connect()
+    conn.execute("SET default_transaction_read_only = on")
+    embedder = _runtime.get("embedder") or Embedder()
+    client = _runtime.get("client") or RAGClient(model_preset=RAG_MODEL_PRESET, allow_fallback=True)
+    planner = _runtime.get("planner") or QueryPlanner(client)
+    retriever = Retriever(conn, embedder, query_planner=planner)
+    if not getattr(retriever, "unified_policy", None):
+        raise RuntimeError("No active unified retrieval policy loaded after reload.")
+    graph = load_generation_graph(retriever)
+
+    # Preserve already-warmed cross-encoder instances from previous unified retrieval if present
+    old_retriever = _runtime.get("retriever")
+    old_unified = getattr(old_retriever, "_unified_retrieval", None) if old_retriever is not None else None
+    if PREWARM_CASCADE and getattr(retriever, "unified_policy", None):
+        from rag.retrieval.unified import UnifiedRetrieval
+
+        unified = UnifiedRetrieval(retriever, retriever.unified_policy)
+        if old_unified is not None and getattr(old_unified, "encoders", None):
+            unified.encoders.update(old_unified.encoders)
+        else:
+            unified.encoder("m3")
+            if retriever.unified_policy.get("model") == "cascade":
+                unified.encoder("qwen")
+        retriever._unified_retrieval = unified
+
+    _runtime.update(
+        {
+            "ready": True,
+            "conn": conn,
+            "embedder": embedder,
+            "retriever": retriever,
+            "graph": graph,
+            "client": client,
+            "planner": planner,
+            "snapshot": getattr(retriever, "snapshot", None),
+            "profile": getattr(retriever, "profile", None),
+            "load_error": None,
+        }
+    )
+
+    # Invalidate stale Redis DeepRAG query cache
+    r = _runtime.get("redis")
+    flushed = 0
+    if r is not None:
+        try:
+            keys = list(r.scan_iter(match="deeprag:*", count=200))
+            if keys:
+                flushed = int(r.delete(*keys) or 0)
+        except Exception as exc:
+            logger.debug("Redis cache flush skipped: %s", exc)
+
+    elapsed = round(time.perf_counter() - t0, 2)
+    logger.info("Hot-reloaded DeepRAG runtime in %.2fs | snapshot=%s | flushed_cache=%d", elapsed, _runtime["snapshot"], flushed)
+    return {
+        "success": True,
+        "snapshot": _runtime["snapshot"],
+        "profile": _runtime["profile"],
+        "flushed_cache": flushed,
+        "reload_seconds": elapsed,
+    }
+
+
+@app.post("/reload")
+def reload_runtime() -> Dict[str, Any]:
+    with _rag_lock:
+        return _reload_runtime_locked()
+
+
+@app.post("/ingest-snapshot")
+def ingest_snapshot(req: IngestSnapshotRequest) -> Dict[str, Any]:
+    """Run IngestionOrchestrator with the warm BGE-M3 Embedder and hot-reload the active snapshot."""
+    from rag.ingestion.jobs.ingestion_orchestrator import IngestionOrchestrator
+
+    with _rag_lock:
+        job_id = IngestionOrchestrator.queue_ingestion_job(
+            staged_document_id=req.staged_document_id,
+            snapshot_id=req.snapshot_id,
+        )
+        result = IngestionOrchestrator.execute_job(
+            job_id=job_id,
+            activate_snapshot=req.activate_snapshot,
+            embedder=_runtime.get("embedder"),
+        )
+        reload_info = _reload_runtime_locked() if req.activate_snapshot else None
+        return {
+            "success": True,
+            "job_id": job_id,
+            "ingestion": result,
+            "reload": reload_info,
+        }
 
 
 @app.post("/deep-rag")

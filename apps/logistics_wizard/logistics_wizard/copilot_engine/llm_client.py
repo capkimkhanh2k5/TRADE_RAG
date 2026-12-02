@@ -44,8 +44,8 @@ def _resolve_cliproxy_credentials(fast: bool = False) -> Tuple[str, str, List[st
             api_key = _read_key_from_env_file(p, "CLIPROXYAPI_CLIENT_API_KEY")
             if api_key:
                 break
-    primary_model = (os.getenv("CLIPROXYAPI_MODEL") or "gemini-3.5-flash-lite").strip()
-    fallback_model = (os.getenv("CLIPROXYAPI_FALLBACK_MODEL") or "gpt-oss-120b-medium").strip()
+    primary_model = (os.getenv("CLIPROXYAPI_MODEL") or "gemini-4-hydrogen-xhigh").strip()
+    fallback_model = (os.getenv("CLIPROXYAPI_FALLBACK_MODEL") or "gemini-3.8-flash-tiered").strip()
     if fast:
         fast_primary = (os.getenv("COPILOT_FAST_LLM_MODEL") or "gemini-3.1-flash-lite").strip()
         fast_secondary = (os.getenv("COPILOT_FAST_LLM_FALLBACK_MODEL") or os.getenv("COPILOT_FAST_LLM_FALLBACK") or "gemini-3-flash").strip()

@@ -643,12 +643,12 @@ class TradeCaseOverviewController {
                     let opts = r.message.map(c => 
                         `<option value="${c.case_id}">${c.label || (c.case_id + " - " + c.party)}</option>`
                     ).join("");
-                    $("#tc-case-selector").html(opts);
+                    self.$el("#tc-case-selector").html(opts);
                     const hasCurrent = self.currentCaseId && r.message.some(c => c.case_id === self.currentCaseId);
                     if (!hasCurrent) {
                         self.currentCaseId = r.message[0].case_id;
                     }
-                    $("#tc-case-selector").val(self.currentCaseId);
+                    self.$el("#tc-case-selector").val(self.currentCaseId);
                     self.load_case(self.currentCaseId);
                 } else {
                     self.load_case(self.currentCaseId || "");
@@ -657,10 +657,20 @@ class TradeCaseOverviewController {
         });
     }
 
+    $root() {
+        return this.wrapper ? $(this.wrapper) : $(document);
+    }
+
+    $el(selector) {
+        return this.wrapper ? $(this.wrapper).find(selector) : $(selector);
+    }
+
     bind_events() {
         const self = this;
+        const $root = this.$root();
+        const ns = '.lwOverview';
         // Case Selector inside Tab
-        $(document).on('change', '#tc-case-selector', function () {
+        $root.off('change' + ns, '#tc-case-selector').on('change' + ns, '#tc-case-selector', function () {
             let selectedId = $(this).val();
             if (selectedId) {
                 self.load_case(selectedId);
@@ -668,33 +678,35 @@ class TradeCaseOverviewController {
         });
 
         // Refresh Case button inside Tab
-        $(document).on('click', '#tc-btn-refresh-case', function () {
-            $(this).find('i').addClass('fa-spin');
+        $root.off('click' + ns, '#tc-btn-refresh-case').on('click' + ns, '#tc-btn-refresh-case', function () {
+            const $btn = $(this);
+            $btn.find('i').addClass('fa-spin');
             self.load_case(self.currentCaseId);
             setTimeout(() => {
-                $('#tc-btn-refresh-case').find('i').removeClass('fa-spin');
+                $btn.find('i').removeClass('fa-spin');
             }, 600);
         });
 
 
         // Refresh overview
-        $(document).on('click', '#tc-btn-refresh', function () {
-            $(this).find('i').addClass('fa-spin');
+        $root.off('click' + ns, '#tc-btn-refresh').on('click' + ns, '#tc-btn-refresh', function () {
+            const $btn = $(this);
+            $btn.find('i').addClass('fa-spin');
             self.load_case(self.currentCaseId);
             setTimeout(() => {
-                $('#tc-btn-refresh').find('i').removeClass('fa-spin');
+                $btn.find('i').removeClass('fa-spin');
             }, 600);
         });
 
         // Edit Case form
-        $(document).on('click', '#tc-btn-edit-case', function () {
+        $root.off('click' + ns, '#tc-btn-edit-case').on('click' + ns, '#tc-btn-edit-case', function () {
             if (self.currentData && self.currentData.case_id) {
                 frappe.set_route('Form', 'Trade Case', self.currentData.case_id);
             }
         });
 
         // Drilldown to shipment tracking
-        $(document).on('click', '#tc-btn-goto-shipment, #tc-drill-down-shipment', function () {
+        $root.off('click' + ns, '#tc-btn-goto-shipment, #tc-drill-down-shipment').on('click' + ns, '#tc-btn-goto-shipment, #tc-drill-down-shipment', function () {
             let shpId = null;
             if (self.currentData && self.currentData.shipment_summary) {
                 shpId = self.currentData.shipment_summary.shipment_id;
@@ -710,12 +722,12 @@ class TradeCaseOverviewController {
         });
 
         // Quick action: Close Case with Stage-Gate validation
-        $(document).on('click', '#tc-btn-close-case', function () {
+        $root.off('click' + ns, '#tc-btn-close-case').on('click' + ns, '#tc-btn-close-case', function () {
             self.attempt_close_case();
         });
 
         // Quick actions: Wired to real Phase 2-5 Backend APIs
-        $(document).on('click', '#btn-upload-doc', function () {
+        $root.off('click' + ns, '#btn-upload-doc').on('click' + ns, '#btn-upload-doc', function () {
             const caseId = (self.currentData && self.currentData.case_id) || self.currentCaseId;
             frappe.prompt([
                 {
@@ -757,7 +769,7 @@ class TradeCaseOverviewController {
             }, __('Tải lên Chứng từ Xuất Nhập Khẩu'), __('Lưu chứng từ'));
         });
 
-        $(document).on('click', '#btn-update-customs', function () {
+        $root.off('click' + ns, '#btn-update-customs').on('click' + ns, '#btn-update-customs', function () {
             const caseId = (self.currentData && self.currentData.case_id) || self.currentCaseId;
             const declName = (self.currentData && self.currentData.customs_readiness && self.currentData.customs_readiness.declaration_name) || '';
             if (!declName) {
@@ -895,7 +907,7 @@ class TradeCaseOverviewController {
             }, __(`Thao tác Hải quan & AI/RAG — ${declName}`), __('Thực hiện'));
         });
 
-        $(document).on('click', '#btn-add-cost', function () {
+        $root.off('click' + ns, '#btn-add-cost').on('click' + ns, '#btn-add-cost', function () {
             const caseId = (self.currentData && self.currentData.case_id) || self.currentCaseId;
             frappe.prompt([
                 {
@@ -936,7 +948,7 @@ class TradeCaseOverviewController {
             }, __('Ghi nhận Hóa đơn Chi phí (Trade Cost)'), __('Lưu chi phí'));
         });
 
-        $(document).on('click', '#btn-create-exception', function () {
+        $root.off('click' + ns, '#btn-create-exception').on('click' + ns, '#btn-create-exception', function () {
             const caseId = (self.currentData && self.currentData.case_id) || self.currentCaseId;
             frappe.prompt([
                 {
@@ -979,7 +991,7 @@ class TradeCaseOverviewController {
             }, __('Khai báo Sự cố Vận hành Mới'), __('Tạo sự cố'));
         });
 
-        $(document).on('click', '#btn-add-action', function () {
+        $root.off('click' + ns, '#btn-add-action').on('click' + ns, '#btn-add-action', function () {
             const caseId = (self.currentData && self.currentData.case_id) || self.currentCaseId;
             frappe.prompt([
                 { fieldname: 'action', fieldtype: 'Data', label: 'Nội dung hành động', reqd: 1 },
@@ -2954,6 +2966,14 @@ class EmbeddedTradeCostDashboardController {
         };
     }
 
+    $root() {
+        return this.wrapper ? $(this.wrapper) : $(document);
+    }
+
+    $el(selector) {
+        return this.wrapper ? $(this.wrapper).find(selector) : $(selector);
+    }
+
     load_data(caseId, tradeTypeFilter) {
         const self = this;
         const requestedCase = caseId !== undefined ? caseId : (this.currentCaseId || '');
@@ -2976,27 +2996,27 @@ class EmbeddedTradeCostDashboardController {
                     } else {
                         self.liveData = null;
                         self.currentCaseId = requestedCase || '';
-                        $('#tcd-case-selector').val(self.currentCaseId);
+                        self.$el('#tcd-case-selector').val(self.currentCaseId);
                         self.render_dashboard();
                     }
                 },
                 error: function () {
                     self.liveData = null;
                     self.currentCaseId = requestedCase || '';
-                    $('#tcd-case-selector').val(self.currentCaseId);
+                    self.$el('#tcd-case-selector').val(self.currentCaseId);
                     self.render_dashboard();
                 }
             });
         } else {
             this.currentCaseId = requestedCase || Object.keys(this.caseData)[0] || '';
-            $('#tcd-case-selector').val(this.currentCaseId);
+            this.$el('#tcd-case-selector').val(this.currentCaseId);
             this.render_dashboard();
         }
     }
 
     populate_case_selector(cases, selectedId) {
         if (!cases || !cases.length) return;
-        const $sel = $('#tcd-case-selector');
+        const $sel = this.$el('#tcd-case-selector');
         if (!$sel.length) return;
         let opts = '';
         cases.forEach(c => {
@@ -3009,26 +3029,28 @@ class EmbeddedTradeCostDashboardController {
 
     bind_events() {
         const self = this;
+        const $root = this.$root();
+        const ns = '.lwCost';
 
-        $(document).on('change', '#tcd-case-selector', function () {
+        $root.off('change' + ns, '#tcd-case-selector').on('change' + ns, '#tcd-case-selector', function () {
             self.load_data($(this).val());
         });
 
-        $(document).on('click', '.tcd-type-btn', function () {
-            $('.tcd-type-btn').removeClass('active');
+        $root.off('click' + ns, '.tcd-type-btn').on('click' + ns, '.tcd-type-btn', function () {
+            self.$el('.tcd-type-btn').removeClass('active');
             $(this).addClass('active');
             self.currentCaseType = $(this).data('type');
             self.apply_type_filter();
         });
 
-        $(document).on('click', '.tcd-alloc-btn', function () {
-            $('.tcd-alloc-btn').removeClass('active');
+        $root.off('click' + ns, '.tcd-alloc-btn').on('click' + ns, '.tcd-alloc-btn', function () {
+            self.$el('.tcd-alloc-btn').removeClass('active');
             $(this).addClass('active');
             self.currentRule = $(this).data('rule');
             self.render_allocation_table();
         });
 
-        $(document).on('click', '#tcd-btn-refresh', function () {
+        $root.off('click' + ns, '#tcd-btn-refresh').on('click' + ns, '#tcd-btn-refresh', function () {
             const $icon = $(this).find('i');
             $icon.addClass('fa-spin');
             self.load_data(self.currentCaseId);
@@ -3038,7 +3060,7 @@ class EmbeddedTradeCostDashboardController {
             }, 400);
         });
 
-        $(document).on('click', '#tcd-btn-new-sheet', function () {
+        $root.off('click' + ns, '#tcd-btn-new-sheet').on('click' + ns, '#tcd-btn-new-sheet', function () {
             if (typeof frappe !== 'undefined' && frappe.new_doc) {
                 frappe.new_doc('Trade Cost Sheet', {
                     trade_case: self.currentCaseId
@@ -3046,7 +3068,7 @@ class EmbeddedTradeCostDashboardController {
             }
         });
 
-        $(document).on('click', '#tcd-btn-sync-lcv, #tcd-btn-apply-lcv', function () {
+        $root.off('click' + ns, '#tcd-btn-sync-lcv, #tcd-btn-apply-lcv').on('click' + ns, '#tcd-btn-sync-lcv, #tcd-btn-apply-lcv', function () {
             const c = self.get_active_case_data();
             const sheetName = c && c.cost_sheet_name;
             if (!sheetName) {
@@ -3102,25 +3124,25 @@ class EmbeddedTradeCostDashboardController {
         const varAmt = Number(c.variance_amount || 0);
         const varPct = Number(c.variance_pct || 0);
 
-        $('#tcd-kpi-po-val').text('$' + poVal.toLocaleString('en-US', { minimumFractionDigits: 2 }));
-        $('#tcd-kpi-est-val').text('$' + estVal.toLocaleString('en-US', { minimumFractionDigits: 2 }));
-        $('#tcd-kpi-act-val').text('$' + actVal.toLocaleString('en-US', { minimumFractionDigits: 2 }));
+        this.$el('#tcd-kpi-po-val').text('$' + poVal.toLocaleString('en-US', { minimumFractionDigits: 2 }));
+        this.$el('#tcd-kpi-est-val').text('$' + estVal.toLocaleString('en-US', { minimumFractionDigits: 2 }));
+        this.$el('#tcd-kpi-act-val').text('$' + actVal.toLocaleString('en-US', { minimumFractionDigits: 2 }));
 
         const varSign = varAmt > 0 ? '+' : '';
         const varPctSign = varPct > 0 ? '+' : '';
         const varText = `${varSign}$${varAmt.toLocaleString('en-US', { minimumFractionDigits: 2 })} (${varPctSign}${varPct}%)`;
-        $('#tcd-kpi-var-val').text(varText);
+        this.$el('#tcd-kpi-var-val').text(varText);
 
         if (varAmt > 0) {
-            $('#tcd-kpi-var-val').css('color', '#dc2626');
+            this.$el('#tcd-kpi-var-val').css('color', '#dc2626');
         } else if (varAmt < 0) {
-            $('#tcd-kpi-var-val').css('color', '#059669');
+            this.$el('#tcd-kpi-var-val').css('color', '#059669');
         } else {
-            $('#tcd-kpi-var-val').css('color', '#64748b');
+            this.$el('#tcd-kpi-var-val').css('color', '#64748b');
         }
 
-        $('#tcd-status-badge').attr('class', 'badge-status ' + (c.status_class || 'badge-in-transit')).text(c.status || 'DRAFT');
-        $('#tcd-lcv-badge').text(c.lcv_id || 'Chưa liên kết');
+        this.$el('#tcd-status-badge').attr('class', 'badge-status ' + (c.status_class || 'badge-in-transit')).text(c.status || 'DRAFT');
+        this.$el('#tcd-lcv-badge').text(c.lcv_id || 'Chưa liên kết');
 
         this.render_cost_items(c.cost_items || []);
         this.render_allocation_table();
@@ -3130,7 +3152,7 @@ class EmbeddedTradeCostDashboardController {
 
     render_export_profitability(c) {
         if ((c.case_type || '').toLowerCase() !== 'export') {
-            $('#tcd-export-profitability-box').hide();
+            this.$el('#tcd-export-profitability-box').hide();
             return;
         }
         const ep = c.export_profitability || {};
@@ -3139,7 +3161,7 @@ class EmbeddedTradeCostDashboardController {
         const logCost = Number(ep.export_logistics_cost ?? c.export_logistics ?? c.actual_cost ?? 0);
         const netProfit = Number(ep.export_net_profit ?? (rev - cogs - logCost));
         const marginPct = Number(ep.export_net_margin_pct ?? (rev > 0 ? ((netProfit / rev) * 100).toFixed(1) : 0));
-        $('#tcd-export-profitability-box').html(`
+        this.$el('#tcd-export-profitability-box').html(`
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                 <span style="font-size: 12.5px; font-weight: 700; color: #0f172a;"><i class="fa fa-bar-chart" style="color: #059669;"></i> Hiệu Quả Lô Xuất Khẩu (Export Margin)</span>
                 <span class="delay-tag-ontime">${marginPct >= 0 ? '+' : ''}${marginPct}% Biên Lợi Nhuận</span>
@@ -3158,7 +3180,7 @@ class EmbeddedTradeCostDashboardController {
 
     render_cost_items(items) {
         if (!items || !items.length) {
-            $('#tcd-cost-items-tbody').html('<tr><td colspan="7" class="text-center" style="color:#64748b; padding:16px;">Chưa có dòng chi phí nào được ghi nhận cho hồ sơ này.</td></tr>');
+            this.$el('#tcd-cost-items-tbody').html('<tr><td colspan="7" class="text-center" style="color:#64748b; padding:16px;">Chưa có dòng chi phí nào được ghi nhận cho hồ sơ này.</td></tr>');
             return;
         }
         let html = '';
@@ -3182,13 +3204,13 @@ class EmbeddedTradeCostDashboardController {
                 </tr>
             `;
         });
-        $('#tcd-cost-items-tbody').html(html);
+        this.$el('#tcd-cost-items-tbody').html(html);
     }
 
     render_allocation_table() {
         const c = this.get_active_case_data();
         if (!c || !c.items_to_allocate || !c.items_to_allocate.length) {
-            $('#tcd-allocation-tbody').html('<tr><td colspan="7" class="text-center" style="color:#64748b; padding:16px;">Chưa có danh mục hàng hóa (PO/PR/SO) để mô phỏng phân bổ Landed Cost.</td></tr>');
+            this.$el('#tcd-allocation-tbody').html('<tr><td colspan="7" class="text-center" style="color:#64748b; padding:16px;">Chưa có danh mục hàng hóa (PO/PR/SO) để mô phỏng phân bổ Landed Cost.</td></tr>');
             return;
         }
 
@@ -3209,7 +3231,7 @@ class EmbeddedTradeCostDashboardController {
                 </tr>
             `;
         });
-        $('#tcd-allocation-tbody').html(html);
+        this.$el('#tcd-allocation-tbody').html(html);
     }
 
     calculate_allocation(items, totalCost, rule) {
@@ -3271,7 +3293,7 @@ class EmbeddedTradeCostDashboardController {
                 </div>
             `;
         });
-        $('#tcd-audit-list').html(html);
+        this.$el('#tcd-audit-list').html(html);
     }
 }
 
@@ -3282,13 +3304,418 @@ class EmbeddedLogisticsAICopilot {
         this.sessionId = null;
         this.activeRequestId = null;
         this.activeMsgId = null;
+        this.activePollTimer = null;
+        this.activeElapsedTimer = null;
+        this.forceNextNewQuestion = false;
         this.realtimeBound = false;
+        this.sessionsCache = [];
+        this.attachments = [];
+        this.attachmentOptions = { cases: [], shipments: [], scopes: [] };
+        this.attachTab = 'cases';
+        this.attachSearch = '';
+        this.pendingQuestions = [];
+        this.activeQuestion = '';
+    }
+
+    $root() {
+        return this.wrapper ? $(this.wrapper) : $(document);
+    }
+
+    $el(selector) {
+        return this.wrapper ? $(this.wrapper).find(selector) : $(selector);
+    }
+
+    get_user_initial() {
+        try {
+            const name = (typeof frappe !== 'undefined' && frappe.session && (frappe.session.user_fullname || frappe.session.user)) || 'U';
+            return String(name).trim().charAt(0).toUpperCase() || 'U';
+        } catch (e) {
+            return 'U';
+        }
     }
 
     init() {
+        this.enhance_layout_dom();
         this.bind_events();
         this.bind_realtime_progress();
         this.load_copilot_context();
+    }
+
+    enhance_layout_dom() {
+        // 1. Add sidebar collapse toggle button in chat header if missing
+        const $titleGroup = this.$el('.lw-copilot-title-group');
+        if ($titleGroup.length && !this.$el('#copilot-btn-toggle-sidebar').length) {
+            $titleGroup.prepend(`
+                <button type="button" id="copilot-btn-toggle-sidebar" class="lw-btn-sidebar-toggle" title="Ẩn / Hiện danh sách hội thoại">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="9" y1="3" x2="9" y2="21"></line>
+                    </svg>
+                </button>
+            `);
+        }
+
+        // 2. Remove fixed "Hồ sơ:" dropdown from header (replaced by + attachment popover in chat input bar)
+        const $actions = this.$el('.lw-copilot-actions');
+        if ($actions.length) {
+            $actions.find('.tc-select-case-group').remove();
+            if (!this.$el('#copilot-session-mem-badge').length) {
+                $actions.prepend(`
+                    <span id="copilot-session-mem-badge" class="lw-session-mem-badge" title="Mỗi đoạn hội thoại có bộ nhớ ngữ cảnh và tệp đính kèm tách biệt">
+                        <span class="lw-mem-dot"></span>
+                        <span class="lw-mem-text">Bộ nhớ phiên riêng</span>
+                    </span>
+                `);
+            }
+            const $clearBtn = this.$el('#copilot-btn-clear');
+            if ($clearBtn.length) {
+                $clearBtn.html(`
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                    <span>Làm mới</span>
+                `);
+            }
+        }
+
+        // 3. Fix RAG Knowledge Base link route to Frappe v16 /desk/ path
+        this.$el('.lw-kb-status-link').attr('href', '/desk/logistics-wizard/rag-knowledge-base#knowledge');
+
+        // 4. Inject Antigravity-style Clarification Dock + Attachments Chip Bar above input box
+        const $inputArea = this.$el('.lw-copilot-input-area');
+        if ($inputArea.length) {
+            $inputArea.find('#copilot-followup-banner').remove();
+            if (!this.$el('#copilot-clarify-dock').length) {
+                $inputArea.prepend(`
+                    <div id="copilot-clarify-dock" class="lw-clarify-dock" style="display:none;">
+                        <div class="lw-clarify-dock-head">
+                            <div class="lw-clarify-dock-title-wrap">
+                                <span class="lw-clarify-pulse"></span>
+                                <span class="lw-clarify-dock-title">AI cần bổ sung thông tin để đối chiếu chính xác</span>
+                                <span id="copilot-clarify-count" class="lw-clarify-count">0 câu hỏi</span>
+                            </div>
+                            <button type="button" id="copilot-btn-force-new-q" class="lw-clarify-dismiss-btn" title="Bỏ qua và hỏi chủ đề khác">
+                                Hỏi chủ đề mới
+                            </button>
+                        </div>
+                        <div class="lw-clarify-dock-context">
+                            Câu hỏi gốc: <strong id="copilot-clarify-orig-q"></strong>
+                        </div>
+                        <div id="copilot-clarify-questions" class="lw-clarify-dock-body"></div>
+                        <div class="lw-clarify-dock-foot">
+                            <span class="lw-clarify-hint">Điền trực tiếp vào ô trống bên trên rồi nhấn Enter hoặc bấm Gửi</span>
+                            <button type="button" id="copilot-btn-submit-clarify" class="lw-clarify-submit-btn">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                                <span>Gửi câu trả lời bổ sung</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="copilot-attachments-bar" class="lw-attachments-bar" style="display:none;"></div>
+                `);
+            }
+        }
+
+        // 5. Inject "+" Attachment button & floating popover inside .lw-copilot-input-box
+        const $inputBox = this.$el('.lw-copilot-input-box');
+        if ($inputBox.length && !this.$el('#copilot-btn-attach').length) {
+            $inputBox.prepend(`
+                <div class="lw-attach-wrap">
+                    <button type="button" id="copilot-btn-attach" class="lw-btn-attach" title="Đính kèm Hồ sơ, Vận đơn (Shipment), Chi phí cho AI Agent">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+                    <div id="copilot-attach-popover" class="lw-attach-popover" style="display:none;">
+                        <div class="lw-attach-pop-head">
+                            <div class="lw-attach-pop-title">Đính kèm dữ liệu cho AI Agent</div>
+                            <input type="text" id="copilot-attach-search" class="lw-attach-search" placeholder="Tìm mã hồ sơ, số vận đơn, hãng tàu...">
+                        </div>
+                        <div class="lw-attach-tabs">
+                            <button type="button" class="lw-attach-tab active" data-tab="cases">Hồ sơ</button>
+                            <button type="button" class="lw-attach-tab" data-tab="shipments">Vận đơn</button>
+                            <button type="button" class="lw-attach-tab" data-tab="scopes">Phạm vi</button>
+                        </div>
+                        <div id="copilot-attach-list" class="lw-attach-list">
+                            <div class="lw-attach-empty">Đang tải dữ liệu...</div>
+                        </div>
+                    </div>
+                </div>
+            `);
+        }
+
+        // 6. Update starter prompt cards with live-friendly realistic examples
+        const $cardsGrid = this.$el('.lw-starter-cards-grid');
+        if ($cardsGrid.length) {
+            $cardsGrid.html(`
+                <div class="lw-starter-card" data-prompt="ô tô Vinfast VF9 có mã HS bao nhiêu?">
+                    <div class="lw-card-icon icon-blue">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    </div>
+                    <div class="lw-card-title">Tra cứu Mã HS & Đối chiếu Top 3</div>
+                    <div class="lw-card-desc">Phân loại ô tô điện VinFast VF9 theo Thông tư 31/2022/TT-BTC, bổ sung thông số và so sánh Khớp / Chưa khớp.</div>
+                </div>
+                <div class="lw-starter-card" data-prompt="Phân tích sai lệch chi phí thực tế của hồ sơ hiện tại">
+                    <div class="lw-card-icon icon-emerald">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                    </div>
+                    <div class="lw-card-title">Phân tích sai lệch Landed Cost</div>
+                    <div class="lw-card-desc">Bấm nút + để đính kèm Hồ sơ hoặc Vận đơn, đối chiếu chi phí dự toán và thực tế trực tiếp từ MariaDB.</div>
+                </div>
+                <div class="lw-starter-card" data-prompt="Theo Thông tư 85/2026/TT-BTC, máy móc thiết bị tháo rời hoặc chưa lắp ráp được phân loại theo quy tắc nào?">
+                    <div class="lw-card-icon icon-cyan">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+                    </div>
+                    <div class="lw-card-title">Thông tư 85/2026/TT-BTC & GIR 2(a)</div>
+                    <div class="lw-card-desc">Quy tắc phân loại máy móc tháo rời (CKD/SKD) và quy trình trừ lùi hải quan.</div>
+                </div>
+                <div class="lw-starter-card" data-prompt="Giải thích Chú giải 4 và 5 Phần XVI về phân loại tổ hợp thiết bị máy móc liên kết chức năng">
+                    <div class="lw-card-icon icon-amber">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                    </div>
+                    <div class="lw-card-title">Chú giải Phần XVI & Biểu thuế</div>
+                    <div class="lw-card-desc">Chú giải 4 & 5 Phần XVI về tổ hợp thiết bị liên kết chức năng và căn cứ pháp lý.</div>
+                </div>
+            `);
+        }
+    }
+
+    update_session_badge() {
+        const $badge = this.$el('#copilot-session-mem-badge .lw-mem-text');
+        if (!$badge.length) return;
+        const shortId = this.sessionId ? String(this.sessionId).slice(-5) : 'Mới';
+        const attCnt = this.attachments.length;
+        $badge.text(attCnt > 0 ? `Phiên #${shortId} · ${attCnt} ngữ cảnh` : `Bộ nhớ riêng · #${shortId}`);
+    }
+
+    load_attachment_options(cb) {
+        const self = this;
+        if (typeof frappe === 'undefined' || !frappe.call) return;
+        frappe.call({
+            method: 'logistics_wizard.api.get_copilot_attachment_options',
+            silent: true,
+            callback: function (r) {
+                if (r && r.message && r.message.success) {
+                    self.attachmentOptions = {
+                        cases: Array.isArray(r.message.cases) ? r.message.cases : [],
+                        shipments: Array.isArray(r.message.shipments) ? r.message.shipments : [],
+                        scopes: Array.isArray(r.message.scopes) ? r.message.scopes : [],
+                    };
+                    self.render_attach_popover();
+                    if (typeof cb === 'function') cb(self.attachmentOptions);
+                }
+            }
+        });
+    }
+
+    is_attached(type, id) {
+        return this.attachments.some(a => a.type === type && a.id === id);
+    }
+
+    toggle_attachment(item) {
+        if (!item || !item.type || !item.id) return;
+        const idx = this.attachments.findIndex(a => a.type === item.type && a.id === item.id);
+        if (idx >= 0) {
+            this.attachments.splice(idx, 1);
+        } else {
+            // Only keep one active Trade Case chip at a time so ERP context stays unambiguous
+            if (item.type === 'case') {
+                this.attachments = this.attachments.filter(a => a.type !== 'case');
+            }
+            this.attachments.push({
+                type: item.type,
+                id: item.id,
+                label: item.label || item.id,
+                case_id: item.case_id || (item.type === 'case' ? item.id : ''),
+            });
+        }
+        const caseAtt = this.attachments.find(a => a.type === 'case') || this.attachments.find(a => a.case_id);
+        this.currentCaseId = caseAtt ? (caseAtt.case_id || caseAtt.id) : '';
+        this.render_attachments_bar();
+        this.render_attach_popover();
+        this.update_session_badge();
+    }
+
+    render_attachments_bar() {
+        const $bar = this.$el('#copilot-attachments-bar');
+        if (!$bar.length) return;
+        if (!this.attachments.length) {
+            $bar.hide().empty();
+            return;
+        }
+        const typeMeta = {
+            case: { tag: 'Hồ sơ', cls: 'chip-case' },
+            shipment: { tag: 'Vận đơn', cls: 'chip-shipment' },
+            scope: { tag: 'Phạm vi', cls: 'chip-scope' },
+        };
+        const chipsHtml = this.attachments.map(a => {
+            const tm = typeMeta[a.type] || { tag: 'Ngữ cảnh', cls: 'chip-scope' };
+            return `
+                <span class="lw-attach-chip ${tm.cls}">
+                    <span class="lw-attach-chip-tag">${tm.tag}</span>
+                    <span class="lw-attach-chip-lbl" title="${frappe.utils.escape_html(a.label)}">${frappe.utils.escape_html(a.label)}</span>
+                    <button type="button" class="lw-attach-chip-rm" data-type="${frappe.utils.escape_html(a.type)}" data-id="${frappe.utils.escape_html(a.id)}" title="Gỡ đính kèm">&times;</button>
+                </span>
+            `;
+        }).join('');
+        const clearAll = this.attachments.length > 1
+            ? `<button type="button" id="copilot-btn-clear-attachments" class="lw-attach-clear-all">Gỡ tất cả</button>`
+            : '';
+        $bar.html(`<span class="lw-attach-bar-prefix">Đính kèm gửi Agent:</span>${chipsHtml}${clearAll}`).show();
+    }
+
+    render_attach_popover() {
+        const $list = this.$el('#copilot-attach-list');
+        if (!$list.length) return;
+        const tab = this.attachTab || 'cases';
+        const q = (this.attachSearch || '').toLowerCase().trim();
+        const items = (this.attachmentOptions && this.attachmentOptions[tab]) || [];
+        const filtered = q
+            ? items.filter(it => `${it.id || ''} ${it.label || ''} ${it.sublabel || it.meta || ''}`.toLowerCase().includes(q))
+            : items;
+
+        if (!filtered.length) {
+            $list.html(`<div class="lw-attach-empty">Không tìm thấy mục phù hợp.</div>`);
+            return;
+        }
+
+        const html = filtered.map(it => {
+            const selected = this.is_attached(it.type, it.id);
+            const sub = it.sublabel || it.meta || '';
+            const payload = frappe.utils.escape_html(JSON.stringify({
+                type: it.type,
+                id: it.id,
+                label: it.label || it.id,
+                case_id: it.case_id || (it.type === 'case' ? it.id : ''),
+            }));
+            return `
+                <button type="button" class="lw-attach-option${selected ? ' is-selected' : ''}" data-item="${payload}">
+                    <div class="lw-attach-opt-main">
+                        <span class="lw-attach-opt-title">${frappe.utils.escape_html(it.label || it.id)}</span>
+                        ${sub ? `<span class="lw-attach-opt-sub">${frappe.utils.escape_html(sub)}</span>` : ''}
+                    </div>
+                    <span class="lw-attach-opt-check">${selected ? '✓' : '+'}</span>
+                </button>
+            `;
+        }).join('');
+        $list.html(html);
+    }
+
+    suggest_chips_for_question(qText) {
+        const lower = String(qText || '').toLowerCase();
+        const chips = [];
+        if (lower.includes('nguyên chiếc') || lower.includes('khung gầm') || lower.includes('rời') || lower.includes('lắp ráp') || lower.includes('trạng thái')) {
+            chips.push('Xe nguyên chiếc hoàn chỉnh (CBU)', 'Khung gầm lắp động cơ', 'Bộ linh kiện tháo rời (CKD)');
+        }
+        if (lower.includes('chỗ') || lower.includes('người') || lower.includes('hành khách')) {
+            chips.push('7 chỗ ngồi (kể cả lái xe)', '5 chỗ ngồi (kể cả lái xe)', 'Từ 10 chỗ ngồi trở lên');
+        }
+        if (lower.includes('động cơ') || lower.includes('điện') || lower.includes('nhiên liệu') || lower.includes('hybrid') || lower.includes('xăng')) {
+            chips.push('Chạy thuần điện (BEV)', 'Hybrid xăng-điện (PHEV/HEV)', 'Động cơ đốt trong (xăng/diesel)');
+        }
+        if (lower.includes('mới') || lower.includes('qua sử dụng') || lower.includes('tình trạng')) {
+            chips.push('Mới 100%', 'Đã qua sử dụng');
+        }
+        if (lower.includes('công suất') || lower.includes('dung tích') || lower.includes('xi lanh')) {
+            chips.push('Động cơ điện thuần (không có dung tích xi-lanh)', 'Dung tích dưới 1.500 cc', 'Dung tích trên 2.000 cc');
+        }
+        return chips.slice(0, 3);
+    }
+
+    update_followup_banner(workingState) {
+        this.update_clarification_dock(workingState);
+    }
+
+    update_clarification_dock(workingState) {
+        const $dock = this.$el('#copilot-clarify-dock');
+        if (!$dock.length) return;
+        const activeQ = (workingState && workingState.active_question) || '';
+        const pending = (workingState && Array.isArray(workingState.pending_questions))
+            ? workingState.pending_questions.filter(Boolean)
+            : [];
+
+        this.activeQuestion = activeQ;
+        this.pendingQuestions = pending;
+
+        if (pending.length > 0 && !this.forceNextNewQuestion) {
+            this.$el('#copilot-clarify-count').text(`${pending.length} câu hỏi`);
+            this.$el('#copilot-clarify-orig-q').text(activeQ.length > 90 ? activeQ.slice(0, 90) + '…' : (activeQ || 'Yêu cầu đang phân tích'));
+            const rowsHtml = pending.map((qText, idx) => {
+                const chips = this.suggest_chips_for_question(qText);
+                const chipsHtml = chips.length
+                    ? `<div class="lw-clarify-chips">${chips.map(c => `<button type="button" class="lw-clarify-quick-chip" data-q-idx="${idx}" data-val="${frappe.utils.escape_html(c)}">${frappe.utils.escape_html(c)}</button>`).join('')}</div>`
+                    : '';
+                return `
+                    <div class="lw-clarify-item">
+                        <label class="lw-clarify-q-label" for="copilot-clarify-ans-${idx}">
+                            <span class="lw-clarify-q-num">${idx + 1}</span>
+                            <span>${frappe.utils.escape_html(String(qText))}</span>
+                        </label>
+                        <input
+                            type="text"
+                            id="copilot-clarify-ans-${idx}"
+                            class="lw-clarify-answer-input"
+                            data-q-idx="${idx}"
+                            data-question="${frappe.utils.escape_html(String(qText))}"
+                            placeholder="Nhập câu trả lời bổ sung cho câu hỏi ${idx + 1}..."
+                            autocomplete="off"
+                        />
+                        ${chipsHtml}
+                    </div>
+                `;
+            }).join('');
+            this.$el('#copilot-clarify-questions').html(rowsHtml);
+            $dock.slideDown(160, () => {
+                this.$el('#copilot-clarify-ans-0').focus();
+                this.scroll_to_bottom();
+            });
+            this.$el('#copilot-input-textarea').attr('placeholder', 'Hoặc nhập nhanh bổ sung tại đây (Enter gửi)...');
+        } else {
+            $dock.slideUp(130);
+            this.$el('#copilot-clarify-questions').empty();
+            this.$el('#copilot-input-textarea').attr('placeholder', 'Hỏi AI Copilot về mã HS, Thông tư 85, Landed Cost... Bấm + để đính kèm Hồ sơ / Vận đơn (Enter gửi)');
+        }
+    }
+
+    submit_clarification_dock() {
+        const $inputs = this.$el('.lw-clarify-answer-input');
+        if (!$inputs.length) return;
+        const pairs = [];
+        $inputs.each(function () {
+            const ans = String($(this).val() || '').trim();
+            const q = String($(this).data('question') || '').trim();
+            if (ans) {
+                pairs.push({ q, ans });
+            }
+        });
+        if (!pairs.length) {
+            const $first = $inputs.first();
+            $first.addClass('is-error').focus();
+            setTimeout(() => $first.removeClass('is-error'), 1200);
+            if (typeof frappe !== 'undefined' && frappe.show_alert) {
+                frappe.show_alert({ message: 'Vui lòng nhập ít nhất 1 câu trả lời bổ sung vào ô trống.', indicator: 'orange' });
+            }
+            return;
+        }
+        const combined = pairs.length === 1
+            ? pairs[0].ans
+            : pairs.map(p => `- ${p.q}: ${p.ans}`).join('\n');
+        this.$el('#copilot-clarify-dock').slideUp(120);
+        this.send_message(combined);
+    }
+
+    update_live_stepper($msg, stepText) {
+        if (!$msg || !$msg.length || !stepText) return;
+        const lower = stepText.toLowerCase();
+        let activeIdx = 0;
+        if (lower.includes('proof contract') || lower.includes('tổng hợp') || lower.includes('hoàn tất')) {
+            activeIdx = 3;
+        } else if (lower.includes('cascade') || lower.includes('đóng gói') || lower.includes('đồ thị')) {
+            activeIdx = 2;
+        } else if (lower.includes('truy xuất') || lower.includes('lập kế hoạch') || lower.includes('mariadb') || lower.includes('cache')) {
+            activeIdx = 1;
+        }
+        $msg.find('.lw-step-node').each(function (idx) {
+            $(this).toggleClass('done', idx < activeIdx).toggleClass('active', idx === activeIdx);
+        });
     }
 
     bind_realtime_progress() {
@@ -3300,13 +3727,15 @@ class EmbeddedLogisticsAICopilot {
             if (!data || !self.activeRequestId || data.request_id !== self.activeRequestId || !self.activeMsgId) {
                 return;
             }
-            const $msg = $(`#${self.activeMsgId}`);
+            const $msg = self.$el(`#${self.activeMsgId}`);
             if (!$msg.length) return;
-            const stepText = frappe.utils.escape_html(data.step || '');
+            const rawStep = data.step || '';
+            const stepText = frappe.utils.escape_html(rawStep);
             if (stepText) {
-                $msg.find('.lw-thinking-header span').text(data.step);
+                $msg.find('.lw-thinking-header span.lw-thinking-title-txt').text(rawStep);
+                self.update_live_stepper($msg, rawStep);
                 const $log = $msg.find('.lw-live-progress-log');
-                if ($log.length) {
+                if ($log.length && !$log.text().includes(rawStep)) {
                     $log.append(`<div>• ${stepText}</div>`);
                     self.scroll_to_bottom();
                 }
@@ -3315,32 +3744,133 @@ class EmbeddedLogisticsAICopilot {
         this.realtimeBound = true;
     }
 
-    load_session_history(caseId) {
+    format_relative_time(isoStr) {
+        if (!isoStr) return '';
+        try {
+            const dt = new Date(String(isoStr).replace(' ', 'T'));
+            if (isNaN(dt.getTime())) return '';
+            const diffMin = Math.floor((Date.now() - dt.getTime()) / 60000);
+            if (diffMin < 1) return 'Vừa xong';
+            if (diffMin < 60) return `${diffMin}p trước`;
+            const diffHr = Math.floor(diffMin / 60);
+            if (diffHr < 24) return `${diffHr}g trước`;
+            return dt.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+        } catch (e) {
+            return '';
+        }
+    }
+
+    load_sessions_list(searchQuery, onLoaded) {
+        const self = this;
+        if (typeof frappe === 'undefined' || !frappe.call) return;
+        frappe.call({
+            method: 'logistics_wizard.api.list_copilot_sessions',
+            args: { limit: 25, search: searchQuery || undefined },
+            silent: true,
+            callback: function (r) {
+                const $list = self.$el('#copilot-sessions-list');
+                const sessions = (r && r.message && Array.isArray(r.message.sessions)) ? r.message.sessions : [];
+                self.sessionsCache = sessions;
+                if ($list.length) {
+                    if (!sessions.length) {
+                        $list.html(`
+                            <div class="lw-session-group-title">Lịch sử hội thoại</div>
+                            <div class="lw-session-empty">Chưa có phiên hội thoại nào.<br/>Bắt đầu câu hỏi đầu tiên ở khung bên phải.</div>
+                        `);
+                    } else {
+                        const routeIcons = {
+                            DEEP_RAG: '<span class="lw-sess-tag tag-rag">RAG</span>',
+                            ERP_DATA: '<span class="lw-sess-tag tag-erp">ERP</span>',
+                            HYBRID_ERP_RAG: '<span class="lw-sess-tag tag-hybrid">Hybrid</span>',
+                            DIRECT_CHAT: '<span class="lw-sess-tag tag-chat">Chat</span>',
+                        };
+                        const rowsHtml = sessions.map(s => {
+                            const isActive = self.sessionId && s.session_id === self.sessionId;
+                            const title = frappe.utils.escape_html(s.session_title || s.session_id);
+                            const timeStr = frappe.utils.escape_html(self.format_relative_time(s.last_active_at));
+                            const tagHtml = routeIcons[s.last_route] || '';
+                            const cnt = Number(s.message_count || 0);
+                            return `
+                                <div class="lw-session-item${isActive ? ' active' : ''}" data-session-id="${frappe.utils.escape_html(s.session_id)}" data-case-id="${frappe.utils.escape_html(s.case_id || '')}">
+                                    <div class="lw-session-info">
+                                        <span class="lw-session-title" title="${title}">${title}</span>
+                                        <div class="lw-session-meta">
+                                            ${tagHtml}
+                                            <span class="lw-session-time">${timeStr}${cnt ? ' · ' + cnt + ' tin' : ''}</span>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="lw-session-del-btn" data-session-id="${frappe.utils.escape_html(s.session_id)}" title="Xóa phiên này">&times;</button>
+                                </div>
+                            `;
+                        }).join('');
+                        $list.html(`<div class="lw-session-group-title">Hội thoại gần đây (${sessions.length})</div>${rowsHtml}`);
+                    }
+                }
+                if (typeof onLoaded === 'function') onLoaded(sessions);
+            }
+        });
+    }
+
+    load_session_history(caseId, sessionId) {
         const self = this;
         if (typeof frappe === 'undefined' || !frappe.call) return;
         frappe.call({
             method: 'logistics_wizard.api.get_copilot_session',
-            args: { case_id: caseId || undefined },
+            args: {
+                case_id: sessionId ? undefined : (caseId || undefined),
+                session_id: sessionId || undefined
+            },
             callback: function (r) {
                 if (r && r.message && r.message.success) {
                     self.sessionId = r.message.session_id || null;
+                    self.forceNextNewQuestion = false;
+
+                    // Restore ONLY this session's isolated attachments & working state
+                    const ws = r.message.working_state || {};
+                    const lastFacts = (ws && ws.last_facts) || {};
+                    if (Array.isArray(lastFacts.attachments)) {
+                        self.attachments = lastFacts.attachments.map(a => ({
+                            type: a.type,
+                            id: a.id,
+                            label: a.label || a.id,
+                            case_id: a.case_id || '',
+                        }));
+                    } else if (r.message.case_id) {
+                        self.attachments = [{
+                            type: 'case',
+                            id: r.message.case_id,
+                            label: r.message.case_id,
+                            case_id: r.message.case_id,
+                        }];
+                    } else {
+                        self.attachments = [];
+                    }
+                    const caseAtt = self.attachments.find(a => a.type === 'case') || self.attachments.find(a => a.case_id);
+                    self.currentCaseId = caseAtt ? (caseAtt.case_id || caseAtt.id) : (r.message.case_id || '');
+                    self.render_attachments_bar();
+                    self.render_attach_popover();
+                    self.update_session_badge();
+                    self.update_clarification_dock(ws);
+
                     const msgs = Array.isArray(r.message.messages) ? r.message.messages : [];
-                    $('#copilot-chat-history').empty();
+                    const $history = self.$el('#copilot-chat-history');
+                    $history.empty();
+                    const userInit = frappe.utils.escape_html(self.get_user_initial());
                     if (msgs.length > 0) {
-                        $('.lw-copilot-welcome-box').hide();
+                        self.$el('.lw-copilot-welcome-box').hide();
                         msgs.forEach((m, idx) => {
                             if (m.role === 'user') {
-                                $('#copilot-chat-history').append(`
+                                $history.append(`
                                     <div class="lw-chat-message lw-chat-user">
-                                        <div class="lw-chat-avatar"><i class="fa fa-user"></i></div>
+                                        <div class="lw-chat-avatar" title="Người dùng">${userInit}</div>
                                         <div class="lw-chat-bubble">
-                                            <div class="lw-chat-text">${frappe.utils.escape_html(m.content || '')}</div>
+                                            <div class="lw-chat-text">${frappe.utils.escape_html(m.content || '').replace(/\n/g, '<br>')}</div>
                                         </div>
                                     </div>
                                 `);
                             } else {
-                                const msgId = 'ai-hist-' + idx + '-' + Date.now();
-                                $('#copilot-chat-history').append(`
+                                const msgId = 'ai-hist-' + idx + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+                                $history.append(`
                                     <div class="lw-chat-message lw-chat-assistant" id="${msgId}">
                                         <div class="lw-chat-avatar">
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -3364,7 +3894,11 @@ class EmbeddedLogisticsAICopilot {
                         });
                         self.scroll_to_bottom();
                     } else {
-                        $('.lw-copilot-welcome-box').show();
+                        self.$el('.lw-copilot-welcome-box').show();
+                    }
+                    self.$el('.lw-session-item').removeClass('active');
+                    if (self.sessionId) {
+                        self.$el(`.lw-session-item[data-session-id="${self.sessionId}"]`).addClass('active');
                     }
                 }
             }
@@ -3375,24 +3909,23 @@ class EmbeddedLogisticsAICopilot {
         const self = this;
         if (typeof frappe === 'undefined' || !frappe.call) return;
 
-        frappe.call({
-            method: 'logistics_wizard.api.get_trade_case_list',
-            callback: function (r) {
-                if (r && Array.isArray(r.message) && r.message.length > 0) {
-                    const $sel = $('#copilot-context-case');
-                    if ($sel.length) {
-                        const opts = r.message.map(c =>
-                            `<option value="${frappe.utils.escape_html(c.case_id)}">${frappe.utils.escape_html(c.case_id)}${c.party ? ' - ' + frappe.utils.escape_html(c.party) : ''}</option>`
-                        ).join('');
-                        $sel.html(opts);
-                        const exists = self.currentCaseId && r.message.some(c => c.case_id === self.currentCaseId);
-                        if (!exists) {
-                            self.currentCaseId = r.message[0].case_id;
-                        }
-                        $sel.val(self.currentCaseId);
-                        self.load_session_history(self.currentCaseId);
-                    }
-                }
+        self.load_attachment_options();
+        self.update_session_badge();
+
+        // Load isolated sessions list; restore latest session if exists, NEVER force a default Trade Case
+        self.load_sessions_list(null, function (sessions) {
+            if (self.sessionId) {
+                self.load_session_history(null, self.sessionId);
+            } else if (Array.isArray(sessions) && sessions.length > 0 && Number(sessions[0].message_count || 0) > 0) {
+                self.sessionId = sessions[0].session_id;
+                self.load_session_history(null, self.sessionId);
+            } else {
+                self.sessionId = null;
+                self.currentCaseId = '';
+                self.attachments = [];
+                self.render_attachments_bar();
+                self.update_session_badge();
+                self.update_clarification_dock(null);
             }
         });
 
@@ -3404,7 +3937,7 @@ class EmbeddedLogisticsAICopilot {
                     const d = r.message.data;
                     const chunks = Number(d.active_chunks_count || d.live_chunks_count || 0).toLocaleString('vi-VN');
                     const docs = Number(d.corpus_docs_count || d.committed_docs_count || 0).toLocaleString('vi-VN');
-                    $('#copilot-rag-status-text').html(`<strong>RAG Corpus:</strong> ${chunks} Chunks (${docs} văn bản)`);
+                    self.$el('#copilot-rag-status-text, .lw-kb-status-link .lw-status-text').html(`<strong>RAG Corpus:</strong> ${chunks} Chunks (${docs} văn bản)`);
                 }
             }
         });
@@ -3412,46 +3945,209 @@ class EmbeddedLogisticsAICopilot {
 
     on_tab_shown(options) {
         if (options && options.case_id) {
-            this.currentCaseId = options.case_id;
-            $('#copilot-context-case').val(this.currentCaseId);
-            this.load_session_history(this.currentCaseId);
+            this.toggle_attachment({
+                type: 'case',
+                id: options.case_id,
+                label: options.case_id,
+                case_id: options.case_id,
+            });
         }
-        $('#copilot-input-textarea').focus();
+        this.load_sessions_list();
+        this.$el('#copilot-input-textarea').focus();
+    }
+
+    clear_active_timers() {
+        if (this.activePollTimer) {
+            clearInterval(this.activePollTimer);
+            this.activePollTimer = null;
+        }
+        if (this.activeElapsedTimer) {
+            clearInterval(this.activeElapsedTimer);
+            this.activeElapsedTimer = null;
+        }
     }
 
     bind_events() {
         const self = this;
+        const $root = this.$root();
+        const ns = '.lwCopilot';
 
-        // Context case change -> restore MariaDB session for selected Trade Case
-        $(document).on('change', '#copilot-context-case', function () {
-            self.currentCaseId = $(this).val();
-            self.sessionId = null;
-            self.load_session_history(self.currentCaseId);
+        // Sidebar collapse toggle
+        $root.off('click' + ns, '#copilot-btn-toggle-sidebar').on('click' + ns, '#copilot-btn-toggle-sidebar', function () {
+            self.$el('.lw-copilot-container').toggleClass('sidebar-collapsed');
         });
 
-        // Starter Cards Click (Claude/ChatGPT style)
-        $(document).on('click', '.lw-starter-card', function () {
-            const prompt = $(this).data('prompt') || $(this).find('.lw-card-title').text().trim();
-            $('#copilot-input-textarea').val(prompt);
+        // "+" Attachment Popover Toggle
+        $root.off('click' + ns, '#copilot-btn-attach').on('click' + ns, '#copilot-btn-attach', function (e) {
+            e.stopPropagation();
+            const $pop = self.$el('#copilot-attach-popover');
+            const willOpen = !$pop.is(':visible');
+            if (willOpen) {
+                if (!self.attachmentOptions || (!self.attachmentOptions.cases.length && !self.attachmentOptions.shipments.length)) {
+                    self.load_attachment_options();
+                } else {
+                    self.render_attach_popover();
+                }
+                $pop.fadeIn(120, () => self.$el('#copilot-attach-search').focus());
+                $(this).addClass('active');
+            } else {
+                $pop.fadeOut(100);
+                $(this).removeClass('active');
+            }
+        });
+
+        // Prevent clicks inside popover from closing it
+        $root.off('click' + ns, '#copilot-attach-popover').on('click' + ns, '#copilot-attach-popover', function (e) {
+            e.stopPropagation();
+        });
+
+        // Close attachment popover on outside click
+        $(document).off('click' + ns).on('click' + ns, function () {
+            self.$el('#copilot-attach-popover').fadeOut(100);
+            self.$el('#copilot-btn-attach').removeClass('active');
+        });
+
+        // Attachment Popover Tab Switch
+        $root.off('click' + ns, '.lw-attach-tab').on('click' + ns, '.lw-attach-tab', function () {
+            self.attachTab = $(this).data('tab') || 'cases';
+            self.$el('.lw-attach-tab').removeClass('active');
+            $(this).addClass('active');
+            self.render_attach_popover();
+        });
+
+        // Attachment Popover Search
+        $root.off('input' + ns, '#copilot-attach-search').on('input' + ns, '#copilot-attach-search', function () {
+            self.attachSearch = $(this).val() || '';
+            self.render_attach_popover();
+        });
+
+        // Attachment Option Toggle
+        $root.off('click' + ns, '.lw-attach-option').on('click' + ns, '.lw-attach-option', function () {
+            try {
+                const raw = $(this).attr('data-item');
+                const item = JSON.parse(raw);
+                self.toggle_attachment(item);
+            } catch (e) {}
+        });
+
+        // Remove individual attachment chip
+        $root.off('click' + ns, '.lw-attach-chip-rm').on('click' + ns, '.lw-attach-chip-rm', function () {
+            const type = String($(this).data('type') || '');
+            const id = String($(this).data('id') || '');
+            self.toggle_attachment({ type, id });
+        });
+
+        // Clear all attachments
+        $root.off('click' + ns, '#copilot-btn-clear-attachments').on('click' + ns, '#copilot-btn-clear-attachments', function () {
+            self.attachments = [];
+            self.currentCaseId = '';
+            self.render_attachments_bar();
+            self.render_attach_popover();
+            self.update_session_badge();
+        });
+
+        // Antigravity Clarification Dock: Quick-fill chip fills that specific blank input box
+        $root.off('click' + ns, '.lw-clarify-quick-chip').on('click' + ns, '.lw-clarify-quick-chip', function () {
+            const idx = $(this).data('q-idx');
+            const val = String($(this).data('val') || '').trim();
+            if (!val) return;
+            const $inp = self.$el(`#copilot-clarify-ans-${idx}`);
+            if ($inp.length) {
+                $inp.val(val).focus();
+                $(this).siblings('.lw-clarify-quick-chip').removeClass('selected');
+                $(this).addClass('selected');
+            }
+        });
+
+        // Antigravity Clarification Dock: Enter advances to next blank input or submits all answers
+        $root.off('keydown' + ns, '.lw-clarify-answer-input').on('keydown' + ns, '.lw-clarify-answer-input', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const $all = self.$el('.lw-clarify-answer-input');
+                const curIdx = $all.index(this);
+                const $nextEmpty = $all.slice(curIdx + 1).filter(function () { return !String($(this).val() || '').trim(); }).first();
+                if ($nextEmpty.length) {
+                    $nextEmpty.focus();
+                } else {
+                    self.submit_clarification_dock();
+                }
+            }
+        });
+
+        // Antigravity Clarification Dock: Submit button
+        $root.off('click' + ns, '#copilot-btn-submit-clarify').on('click' + ns, '#copilot-btn-submit-clarify', function () {
+            self.submit_clarification_dock();
+        });
+
+        // Force new question in Clarification Dock
+        $root.off('click' + ns, '#copilot-btn-force-new-q').on('click' + ns, '#copilot-btn-force-new-q', function () {
+            self.forceNextNewQuestion = true;
+            self.update_clarification_dock(null);
+            self.$el('#copilot-input-textarea').focus();
+        });
+
+        // Cancel in-flight request UI unlock
+        $root.off('click' + ns, '.lw-btn-cancel-req').on('click' + ns, '.lw-btn-cancel-req', function () {
+            const $msg = $(this).closest('.lw-chat-message');
+            self.clear_active_timers();
+            self.activeRequestId = null;
+            self.activeMsgId = null;
+            $msg.find('.lw-chat-bubble').html(
+                '<div class="lw-cancelled-note">Đã hủy chờ phản hồi trên giao diện. Bạn có thể gửi câu hỏi khác ngay bây giờ.</div>'
+            );
+            self.$el('#copilot-input-textarea').focus();
+        });
+
+        // Expand/collapse source excerpts drawer inside a message
+        $root.off('click' + ns, '.lw-btn-toggle-excerpts, .lw-inline-cite-more').on('click' + ns, '.lw-btn-toggle-excerpts, .lw-inline-cite-more', function () {
+            const $bubble = $(this).closest('.lw-chat-bubble');
+            const $drawer = $bubble.find('.lw-sources-excerpts-panel');
+            if ($drawer.length) {
+                $drawer.slideToggle(180);
+                const $btn = $bubble.find('.lw-btn-toggle-excerpts');
+                const expanded = $btn.attr('data-expanded') === '1';
+                $btn.attr('data-expanded', expanded ? '0' : '1');
+                $btn.toggleClass('is-open', !expanded);
+            }
+        });
+
+        // Open Knowledge Graph from HS candidate card or toolbar
+        $root.off('click' + ns, '.lw-btn-open-graph, .btn-copilot-view-graph').on('click' + ns, '.lw-btn-open-graph, .btn-copilot-view-graph', function () {
+            window.location.href = '/desk/logistics-wizard/rag-knowledge-base#graph';
+        });
+
+        // Open RAG Knowledge Base from toolbar
+        $root.off('click' + ns, '.btn-copilot-view-kb').on('click' + ns, '.btn-copilot-view-kb', function () {
+            window.location.href = '/desk/logistics-wizard/rag-knowledge-base#knowledge';
+        });
+
+        // Starter Cards Click
+        $root.off('click' + ns, '.lw-starter-card').on('click' + ns, '.lw-starter-card', function () {
+            let prompt = String($(this).data('prompt') || $(this).find('.lw-card-title').text().trim());
+            const cid = self.currentCaseId;
+            if (cid && prompt.includes('hồ sơ hiện tại')) {
+                prompt = `Phân tích sai lệch chi phí thực tế của ${cid}`;
+            }
+            self.$el('#copilot-input-textarea').val(prompt);
             self.send_message(prompt);
         });
 
         // Send Button Click
-        $(document).on('click', '#copilot-btn-send', function () {
-            const txt = $('#copilot-input-textarea').val().trim();
+        $root.off('click' + ns, '#copilot-btn-send').on('click' + ns, '#copilot-btn-send', function () {
+            const txt = (self.$el('#copilot-input-textarea').val() || '').trim();
             if (txt) {
                 self.send_message(txt);
             }
         });
 
         // Auto-expanding textarea & Enter key to send (Shift+Enter newline)
-        $(document).on('input', '#copilot-input-textarea', function () {
+        $root.off('input' + ns, '#copilot-input-textarea').on('input' + ns, '#copilot-input-textarea', function () {
             this.style.height = 'auto';
             this.style.height = Math.min(this.scrollHeight, 160) + 'px';
-            $('#copilot-btn-send').prop('disabled', $(this).val().trim().length === 0);
+            self.$el('#copilot-btn-send').prop('disabled', $(this).val().trim().length === 0);
         });
 
-        $(document).on('keydown', '#copilot-input-textarea', function (e) {
+        $root.off('keydown' + ns, '#copilot-input-textarea').on('keydown' + ns, '#copilot-input-textarea', function (e) {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 const txt = $(this).val().trim();
@@ -3461,54 +4157,96 @@ class EmbeddedLogisticsAICopilot {
             }
         });
 
-        // New Chat / Reset Persistent Session Button
-        $(document).on('click', '#copilot-btn-new-chat, #copilot-btn-clear', function () {
-            $('#copilot-chat-history').empty();
-            $('.lw-copilot-welcome-box').show();
-            $('#copilot-input-textarea').val('').css('height', 'auto').focus();
-            $('#copilot-btn-send').prop('disabled', true);
-            $('.lw-session-item').removeClass('active');
+        // New Chat / Isolated Fresh Session Button (clean memory + clean attachments!)
+        $root.off('click' + ns, '#copilot-btn-new-chat, #copilot-btn-clear').on('click' + ns, '#copilot-btn-new-chat, #copilot-btn-clear', function () {
+            self.clear_active_timers();
+            self.activeRequestId = null;
+            self.activeMsgId = null;
+            self.forceNextNewQuestion = false;
+            self.currentCaseId = '';
+            self.attachments = [];
+            self.render_attachments_bar();
+            self.render_attach_popover();
+            self.update_clarification_dock(null);
+            self.$el('#copilot-chat-history').empty();
+            self.$el('.lw-copilot-welcome-box').show();
+            self.$el('#copilot-input-textarea').val('').css('height', 'auto').focus();
+            self.$el('#copilot-btn-send').prop('disabled', true);
+            self.$el('.lw-session-item').removeClass('active');
             if (typeof frappe !== 'undefined' && frappe.call) {
                 frappe.call({
                     method: 'logistics_wizard.api.reset_copilot_session',
                     args: {
-                        case_id: self.currentCaseId || $('#copilot-context-case').val() || undefined,
                         session_id: self.sessionId || undefined
                     },
                     callback: function (r) {
                         if (r && r.message && r.message.success) {
                             self.sessionId = r.message.session_id || null;
+                            self.update_session_badge();
+                            self.load_sessions_list();
                         }
                     }
                 });
             }
         });
 
-        // Session Selection
-        $(document).on('click', '.lw-session-item', function () {
-            $('.lw-session-item').removeClass('active');
+        // Real Session Selection (loads persisted isolated session from MariaDB)
+        $root.off('click' + ns, '.lw-session-item').on('click' + ns, '.lw-session-item', function (e) {
+            if ($(e.target).closest('.lw-session-del-btn').length) return;
+            const sid = $(this).data('session-id');
+            self.$el('.lw-session-item').removeClass('active');
             $(this).addClass('active');
-            const prompt = $(this).data('prompt') || $(this).find('.lw-session-title').text().trim();
-            self.load_session_sample(prompt);
+            if (sid) {
+                self.sessionId = sid;
+                self.load_session_history(null, sid);
+            } else {
+                const prompt = $(this).data('prompt') || $(this).find('.lw-session-title').text().trim();
+                self.load_session_sample(prompt);
+            }
         });
 
-        // Session Search Filter
-        $(document).on('input', '#copilot-session-search', function () {
-            const q = $(this).val().toLowerCase().trim();
-            $('.lw-session-item').each(function () {
-                const title = $(this).find('.lw-session-title').text().toLowerCase();
-                $(this).toggle(title.includes(q));
+        // Delete persisted session
+        $root.off('click' + ns, '.lw-session-del-btn').on('click' + ns, '.lw-session-del-btn', function (e) {
+            e.stopPropagation();
+            const sid = $(this).data('session-id');
+            if (!sid) return;
+            frappe.call({
+                method: 'logistics_wizard.api.delete_copilot_session',
+                args: { session_id: sid },
+                callback: function (r) {
+                    if (r && r.message && r.message.success) {
+                        if (self.sessionId === sid) {
+                            self.sessionId = null;
+                            self.currentCaseId = '';
+                            self.attachments = [];
+                            self.render_attachments_bar();
+                            self.update_clarification_dock(null);
+                            self.update_session_badge();
+                            self.$el('#copilot-chat-history').empty();
+                            self.$el('.lw-copilot-welcome-box').show();
+                        }
+                        self.load_sessions_list();
+                    }
+                }
             });
         });
 
+        // Session Search Filter (debounced server/local search)
+        let searchTimer = null;
+        $root.off('input' + ns, '#copilot-session-search').on('input' + ns, '#copilot-session-search', function () {
+            const q = $(this).val().trim();
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => self.load_sessions_list(q), 240);
+        });
+
         // Toggle Thinking Block Accordion
-        $(document).on('click', '.lw-thinking-header', function () {
+        $root.off('click' + ns, '.lw-thinking-header').on('click' + ns, '.lw-thinking-header', function () {
             $(this).next('.lw-thinking-content').slideToggle(180);
-            $(this).find('.fa-chevron-down, .fa-chevron-up').toggleClass('fa-chevron-down fa-chevron-up');
+            $(this).toggleClass('is-open');
         });
 
         // Copy Message
-        $(document).on('click', '.btn-copilot-copy', function () {
+        $root.off('click' + ns, '.btn-copilot-copy').on('click' + ns, '.btn-copilot-copy', function () {
             const text = $(this).closest('.lw-chat-bubble').find('.lw-chat-text').text();
             if (navigator.clipboard) {
                 navigator.clipboard.writeText(text);
@@ -3517,7 +4255,7 @@ class EmbeddedLogisticsAICopilot {
         });
 
         // Navigate to Cost Dashboard
-        $(document).on('click', '.btn-copilot-view-cost', function () {
+        $root.off('click' + ns, '.btn-copilot-view-cost').on('click' + ns, '.btn-copilot-view-cost', function () {
             if (typeof frappe !== 'undefined' && frappe.set_route) {
                 frappe.set_route('trade-cost-dashboard');
             } else if (self.wrapper && self.wrapper.unifiedHub) {
@@ -3526,7 +4264,7 @@ class EmbeddedLogisticsAICopilot {
         });
 
         // Navigate to Tracking Hub
-        $(document).on('click', '.btn-copilot-view-tracking', function () {
+        $root.off('click' + ns, '.btn-copilot-view-tracking').on('click' + ns, '.btn-copilot-view-tracking', function () {
             if (typeof frappe !== 'undefined' && frappe.set_route) {
                 frappe.set_route('shipment-tracking-hub');
             } else if (self.wrapper && self.wrapper.unifiedHub) {
@@ -3536,28 +4274,42 @@ class EmbeddedLogisticsAICopilot {
     }
 
     send_message(prompt) {
-        $('.lw-copilot-welcome-box').hide();
-        $('#copilot-input-textarea').val('').css('height', 'auto');
-        $('#copilot-btn-send').prop('disabled', true);
+        if (!prompt || this.activeRequestId) return;
 
-        // 1. Render User Message
+        this.$el('.lw-copilot-welcome-box').hide();
+        this.$el('#copilot-attach-popover').hide();
+        this.$el('#copilot-btn-attach').removeClass('active');
+        this.$el('#copilot-input-textarea').val('').css('height', 'auto');
+        this.$el('#copilot-btn-send').prop('disabled', true);
+
+        const forcedAction = this.forceNextNewQuestion ? 'NEW_QUESTION' : undefined;
+        this.forceNextNewQuestion = false;
+
+        // 1. Render User Message with crisp user initial avatar + attached context badges
+        const userInit = frappe.utils.escape_html(this.get_user_initial());
+        const attPillsHtml = this.attachments.length
+            ? `<div class="lw-user-attach-row">${this.attachments.map(a => `<span class="lw-user-attach-pill">${frappe.utils.escape_html(a.label)}</span>`).join('')}</div>`
+            : '';
         const userHtml = `
             <div class="lw-chat-message lw-chat-user">
-                <div class="lw-chat-avatar"><i class="fa fa-user"></i></div>
+                <div class="lw-chat-avatar" title="Người dùng">${userInit}</div>
                 <div class="lw-chat-bubble">
-                    <div class="lw-chat-text">${frappe.utils.escape_html(prompt)}</div>
+                    ${attPillsHtml}
+                    <div class="lw-chat-text">${frappe.utils.escape_html(prompt).replace(/\n/g, '<br>')}</div>
                 </div>
             </div>
         `;
-        $('#copilot-chat-history').append(userHtml);
+        const $history = this.$el('#copilot-chat-history');
+        $history.append(userHtml);
         this.scroll_to_bottom();
 
-        // 2. Render Assistant Placeholder with Live Realtime Progress Log
+        // 2. Render Assistant Placeholder with 4-Step Progress Stepper + Elapsed Timer + Cancel Button
         const self = this;
-        const msgId = 'ai-msg-' + Date.now();
+        const msgId = 'ai-msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
         const requestId = 'req-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
         self.activeRequestId = requestId;
         self.activeMsgId = msgId;
+        const startedAt = Date.now();
 
         const placeholderHtml = `
             <div class="lw-chat-message lw-chat-assistant" id="${msgId}">
@@ -3567,29 +4319,45 @@ class EmbeddedLogisticsAICopilot {
                     </svg>
                 </div>
                 <div class="lw-chat-bubble">
+                    <div class="lw-live-stepper">
+                        <div class="lw-step-node active"><span class="lw-step-dot">1</span><span>Định tuyến</span></div>
+                        <div class="lw-step-line"></div>
+                        <div class="lw-step-node"><span class="lw-step-dot">2</span><span>Truy xuất</span></div>
+                        <div class="lw-step-line"></div>
+                        <div class="lw-step-node"><span class="lw-step-dot">3</span><span>Rerank 2 tầng</span></div>
+                        <div class="lw-step-line"></div>
+                        <div class="lw-step-node"><span class="lw-step-dot">4</span><span>Tổng hợp</span></div>
+                    </div>
                     <div class="lw-thinking-block">
                         <div class="lw-thinking-header">
-                            <i class="fa fa-circle-o-notch fa-spin" style="color: #0284c7;"></i>
-                            <span>Đang gửi tới Tầng 0 (Quyet-1.0-Small) để phân tích ý định...</span>
+                            <span class="lw-spin-dot"></span>
+                            <span class="lw-thinking-title-txt">Đang phân tích ý định & định tuyến...</span>
+                            <span class="lw-elapsed-badge" style="margin-left:auto;">00:00</span>
+                            <button type="button" class="lw-btn-cancel-req" title="Hủy chờ">Hủy</button>
                         </div>
-                        <div class="lw-live-progress-log" style="font-size: 11.5px; color: #475569; margin-top: 6px; padding-left: 4px; line-height: 1.5;"></div>
-                    </div>
-                    <div class="lw-chat-text" style="color: #64748b; font-size: 13px;">
-                        <i class="fa fa-circle-o-notch fa-spin"></i> Đang xử lý theo nhánh định tuyến tối ưu...
+                        <div class="lw-live-progress-log" style="font-size: 11.5px; color: #475569; padding: 6px 12px 8px; line-height: 1.55;"></div>
                     </div>
                 </div>
             </div>
         `;
-        $('#copilot-chat-history').append(placeholderHtml);
+        $history.append(placeholderHtml);
         self.scroll_to_bottom();
 
-        // 3. Call backend API (with Redis progress poll fallback if WebSocket is blocked)
+        self.clear_active_timers();
+        self.activeElapsedTimer = setInterval(function () {
+            if (self.activeRequestId !== requestId) return;
+            const sec = Math.floor((Date.now() - startedAt) / 1000);
+            const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+            const ss = String(sec % 60).padStart(2, '0');
+            self.$el(`#${msgId} .lw-elapsed-badge`).text(`${mm}:${ss}`);
+        }, 1000);
+
+        // 3. Call backend API with Redis progress polling fallback
         let renderedSteps = 0;
-        let pollTimer = null;
         if (typeof frappe !== 'undefined' && frappe.call) {
-            pollTimer = setInterval(function () {
+            self.activePollTimer = setInterval(function () {
                 if (self.activeRequestId !== requestId) {
-                    clearInterval(pollTimer);
+                    self.clear_active_timers();
                     return;
                 }
                 frappe.call({
@@ -3600,12 +4368,13 @@ class EmbeddedLogisticsAICopilot {
                         if (self.activeRequestId !== requestId) return;
                         const steps = (pr && pr.message && Array.isArray(pr.message.steps)) ? pr.message.steps : [];
                         if (steps.length > renderedSteps) {
-                            const $msg = $(`#${msgId}`);
+                            const $msg = self.$el(`#${msgId}`);
                             const $log = $msg.find('.lw-live-progress-log');
                             for (let i = renderedSteps; i < steps.length; i++) {
                                 const st = steps[i].step || '';
                                 if (st) {
-                                    $msg.find('.lw-thinking-header span').text(st);
+                                    $msg.find('.lw-thinking-header span.lw-thinking-title-txt').text(st);
+                                    self.update_live_stepper($msg, st);
                                     if ($log.length && !$log.text().includes(st)) {
                                         $log.append(`<div>• ${frappe.utils.escape_html(st)}</div>`);
                                     }
@@ -3622,46 +4391,115 @@ class EmbeddedLogisticsAICopilot {
                 method: 'logistics_wizard.api.ask_ai_copilot',
                 args: {
                     query: prompt,
-                    case_id: self.currentCaseId || $('#copilot-context-case').val() || undefined,
+                    case_id: self.currentCaseId || undefined,
                     session_id: self.sessionId || undefined,
-                    request_id: requestId
+                    request_id: requestId,
+                    forced_action: forcedAction,
+                    attachments: self.attachments.length ? JSON.stringify(self.attachments) : undefined
                 },
                 callback: function (r) {
-                    if (pollTimer) clearInterval(pollTimer);
-                    if (self.activeRequestId === requestId) {
-                        self.activeRequestId = null;
-                        self.activeMsgId = null;
-                    }
+                    if (self.activeRequestId !== requestId) return;
+                    self.clear_active_timers();
+                    self.activeRequestId = null;
+                    self.activeMsgId = null;
                     if (r && r.message && r.message.success) {
                         if (r.message.session_id) {
                             self.sessionId = r.message.session_id;
                         }
                         if (r.message.case_id) {
                             self.currentCaseId = r.message.case_id;
-                            $('#copilot-context-case').val(r.message.case_id);
                         }
+                        self.update_session_badge();
                         self.render_assistant_response(msgId, r.message);
+                        self.update_clarification_dock({
+                            active_question: r.message.active_question || prompt,
+                            pending_questions: r.message.pending_questions || []
+                        });
+                        self.load_sessions_list();
                     } else {
                         const err = (r && r.message && r.message.error) || 'Lỗi xử lý câu hỏi từ hệ thống';
-                        $(`#${msgId} .lw-chat-bubble`).html(`<span style="color:#ef4444;"><i class="fa fa-exclamation-triangle"></i> Lỗi: ${frappe.utils.escape_html(err)}</span>`);
+                        self.$el(`#${msgId} .lw-chat-bubble`).html(`<span style="color:#ef4444;">Lỗi: ${frappe.utils.escape_html(err)}</span>`);
                     }
                     self.scroll_to_bottom();
                 },
-                error: function (err) {
-                    if (pollTimer) clearInterval(pollTimer);
-                    if (self.activeRequestId === requestId) {
-                        self.activeRequestId = null;
-                        self.activeMsgId = null;
-                    }
-                    $(`#${msgId} .lw-chat-bubble`).html(`<span style="color:#ef4444;"><i class="fa fa-exclamation-triangle"></i> Lỗi kết nối API</span>`);
+                error: function () {
+                    if (self.activeRequestId !== requestId) return;
+                    self.clear_active_timers();
+                    self.activeRequestId = null;
+                    self.activeMsgId = null;
+                    self.$el(`#${msgId} .lw-chat-bubble`).html(`<span style="color:#ef4444;">Lỗi kết nối API</span>`);
                     self.scroll_to_bottom();
                 }
             });
         } else {
+            self.clear_active_timers();
+            self.activeRequestId = null;
+            self.activeMsgId = null;
             setTimeout(() => {
                 self.generate_fallback_response(msgId, prompt);
             }, 500);
         }
+    }
+
+    normalize_sources_for_ui(rawSources) {
+        if (!Array.isArray(rawSources) || !rawSources.length) return [];
+        const grouped = {};
+        const order = [];
+        rawSources.forEach((s, idx) => {
+            if (!s || typeof s !== 'object') return;
+            const title = String(s.title || '').trim();
+            let docName = String(s.document || '').trim();
+            if (!docName && title) {
+                const mDoc = title.match(/([A-Za-z0-9._\-\s]+\.pdf)/i);
+                if (mDoc) docName = mDoc[1].trim();
+            }
+            let page = s.page !== undefined && s.page !== null ? Number(s.page) : null;
+            if (!page && title) {
+                const mPg = title.match(/trang\s*(?:PDF)?\s*(\d+)/i);
+                if (mPg) page = Number(mPg[1]);
+            }
+            const pdfUrl = s.pdf_url || (docName && docName.toLowerCase().endsWith('.pdf')
+                ? `/api/method/logistics_wizard.api.get_rag_source_pdf?doc=${encodeURIComponent(docName)}${page ? '#page=' + page : ''}`
+                : '');
+            const key = docName ? `${docName}::p${page || 0}` : (title || `src-${idx}`);
+            const labels = Array.isArray(s.labels) ? [...s.labels] : (s.label ? [String(s.label)] : []);
+            const excerpts = Array.isArray(s.excerpts) && s.excerpts.length
+                ? s.excerpts
+                : (s.snippet ? [{ label: s.label || '', code: s.code || '', snippet: s.snippet }] : []);
+
+            if (!grouped[key]) {
+                order.push(key);
+                grouped[key] = {
+                    title: docName && page ? `${docName} · Tr. ${page}` : (docName || title || 'Nguồn tham chiếu'),
+                    document: docName,
+                    page: page,
+                    pdf_url: pdfUrl,
+                    labels: labels,
+                    excerpts: [...excerpts],
+                    snippet: s.snippet || (excerpts[0] && excerpts[0].snippet) || ''
+                };
+            } else {
+                const cur = grouped[key];
+                labels.forEach(lb => { if (lb && !cur.labels.includes(lb)) cur.labels.push(lb); });
+                excerpts.forEach(ex => {
+                    if (!cur.excerpts.some(e => e.label === ex.label && e.snippet === ex.snippet)) {
+                        cur.excerpts.push(ex);
+                    }
+                });
+                if (!cur.pdf_url && pdfUrl) cur.pdf_url = pdfUrl;
+            }
+        });
+        return order.map(k => grouped[k]);
+    }
+
+    format_model_label(llmObj) {
+        if (!llmObj || !llmObj.model) return '';
+        const m = String(llmObj.model);
+        if (m.includes('gemini-4-hydrogen')) return 'Gemini 4 Hydrogen';
+        if (m.includes('gemini-4-neon')) return 'Gemini 4 Neon';
+        if (m.includes('gemini-3.5-flash-lite')) return 'Gemini 3.5 Flash Lite';
+        if (m.includes('gemini-3.8')) return 'Gemini 3.8 Flash';
+        return m;
     }
 
     render_assistant_response(msgId, data) {
@@ -3671,19 +4509,39 @@ class EmbeddedLogisticsAICopilot {
             DEEP_RAG: { bg: '#fef3c7', color: '#b45309', label: 'DeepRAG + Apache AGE' },
             HYBRID_ERP_RAG: { bg: '#dbeafe', color: '#1d4ed8', label: 'Hybrid ERP + DeepRAG' },
         };
+        const groupedSources = this.normalize_sources_for_ui(data.sources || []);
+        const totalChunks = groupedSources.reduce((acc, s) => acc + Math.max(1, (s.excerpts || []).length), 0);
+
+        const icoPdf = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
+        const icoDb = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>';
+        const icoChev = '<svg class="lw-chev-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+
         let metaBarHtml = '';
         if (data.route) {
             const st = routeStyles[data.route] || { bg: '#f1f5f9', color: '#334155', label: data.route };
             const confTxt = data.route_confidence ? ` • ${Math.round(Number(data.route_confidence) * 100)}%` : '';
-            const turnTxt = data.turn_action === 'FOLLOW_UP' ? ' • Nối tiếp ngữ cảnh' : '';
-            const cacheTxt = data.cache_hit ? ' • Redis Cache' : '';
-            const timeTxt = data.elapsed_ms ? ` • ${data.elapsed_ms < 1000 ? Math.round(data.elapsed_ms) + 'ms' : (data.elapsed_ms / 1000).toFixed(1) + 's'}` : '';
+            const metaParts = [];
+            if (data.turn_action === 'FOLLOW_UP') metaParts.push('Nối tiếp ngữ cảnh');
+            if (data.route === 'DEEP_RAG' || data.route === 'HYBRID_ERP_RAG') {
+                if (data.cache_hit) {
+                    metaParts.push(`Đã truy xuất RAG (${groupedSources.length} trang PDF · Cache)`);
+                } else if (groupedSources.length > 0) {
+                    metaParts.push(`Đã truy xuất RAG (${groupedSources.length} trang PDF)`);
+                }
+            } else if (data.cache_hit) {
+                metaParts.push('Redis Cache');
+            }
+            const modelLbl = this.format_model_label(data.llm);
+            if (modelLbl) metaParts.push(modelLbl);
+            if (data.elapsed_ms) {
+                metaParts.push(data.elapsed_ms < 1000 ? `${Math.round(data.elapsed_ms)}ms` : `${(data.elapsed_ms / 1000).toFixed(1)}s`);
+            }
             metaBarHtml = `
-                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;font-size:11.5px;">
-                    <span style="background:${st.bg};color:${st.color};padding:2px 8px;border-radius:999px;font-weight:600;">
+                <div class="lw-meta-bar">
+                    <span class="lw-route-pill" style="background:${st.bg};color:${st.color};">
                         ${frappe.utils.escape_html(st.label)}${frappe.utils.escape_html(confTxt)}
                     </span>
-                    <span style="color:#64748b;">${frappe.utils.escape_html((turnTxt + cacheTxt + timeTxt).replace(/^ • /, ''))}</span>
+                    <span class="lw-meta-details">${frappe.utils.escape_html(metaParts.join(' · '))}</span>
                 </div>
             `;
         }
@@ -3693,9 +4551,9 @@ class EmbeddedLogisticsAICopilot {
             thinkingHtml = `
                 <div class="lw-thinking-block">
                     <div class="lw-thinking-header">
-                        <i class="fa fa-lightbulb-o" style="color: #0284c7;"></i>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                         <span>Quá trình suy luận & định tuyến (Hoàn tất)</span>
-                        <i class="fa fa-chevron-down" style="margin-left: auto; font-size: 10px;"></i>
+                        <span style="margin-left:auto;display:inline-flex;">${icoChev}</span>
                     </div>
                     <div class="lw-thinking-content" style="display: none;">
                         <pre style="margin: 0; background: transparent; border: none; font-size: 11.5px; color: #475569; padding: 0; white-space: pre-wrap; font-family: monospace;">${frappe.utils.escape_html(data.thinking)}</pre>
@@ -3705,22 +4563,81 @@ class EmbeddedLogisticsAICopilot {
         }
 
         let sourcesHtml = '';
-        if (Array.isArray(data.sources) && data.sources.length) {
+        if (groupedSources.length) {
+            const topPills = groupedSources.slice(0, 4).map(s => {
+                const countBadge = s.excerpts.length > 1 ? ` <span class="lw-src-cnt">${s.excerpts.length}</span>` : '';
+                const tip = frappe.utils.escape_html(s.snippet || s.title);
+                if (s.pdf_url) {
+                    return `<a class="lw-source-pill lw-source-pill-pdf" href="${frappe.utils.escape_html(s.pdf_url)}" target="_blank" rel="noopener" title="Mở PDF gốc đúng trang · ${tip}">${icoPdf} ${frappe.utils.escape_html(s.title)}${countBadge} <span class="lw-src-ext">↗</span></a>`;
+                }
+                return `<span class="lw-source-pill" title="${tip}">${icoDb} ${frappe.utils.escape_html(s.title)}${countBadge}</span>`;
+            }).join('');
+
+            const moreCount = groupedSources.length - 4;
+            const toggleLabel = moreCount > 0
+                ? `+${moreCount} trang khác & trích đoạn`
+                : `Xem trích đoạn (${totalChunks})`;
+
+            const excerptRows = groupedSources.map(s => {
+                const pdfBtn = s.pdf_url
+                    ? `<a class="lw-excerpt-pdf-btn" href="${frappe.utils.escape_html(s.pdf_url)}" target="_blank" rel="noopener">${icoPdf} Mở PDF${s.page ? ' trang ' + s.page : ''} ↗</a>`
+                    : '';
+                const quotesHtml = (s.excerpts && s.excerpts.length ? s.excerpts : [{ label: '', snippet: s.snippet }]).map(ex => `
+                    <div class="lw-excerpt-quote">
+                        ${ex.label ? `<span class="lw-excerpt-lbl">[${frappe.utils.escape_html(ex.label)}]</span>` : ''}
+                        ${ex.code ? `<code class="lw-excerpt-code">${frappe.utils.escape_html(ex.code)}</code>` : ''}
+                        <span>${frappe.utils.escape_html(ex.snippet || 'Trích dẫn từ tài liệu pháp lý gốc.')}</span>
+                    </div>
+                `).join('');
+                return `
+                    <div class="lw-excerpt-item">
+                        <div class="lw-excerpt-head">
+                            <span class="lw-excerpt-title">${frappe.utils.escape_html(s.title)}</span>
+                            ${pdfBtn}
+                        </div>
+                        ${quotesHtml}
+                    </div>
+                `;
+            }).join('');
+
             sourcesHtml = `
-                <div class="lw-chat-sources">
-                    <span class="lw-sources-label"><i class="fa fa-bookmark-o"></i> Nguồn tham chiếu:</span>
-                    ${data.sources.map(s => `<span class="lw-source-pill" title="${frappe.utils.escape_html(s.snippet || '')}"><i class="fa fa-file-text-o"></i> ${frappe.utils.escape_html(s.title)}</span>`).join('')}
+                <div class="lw-chat-sources-wrap">
+                    <div class="lw-chat-sources">
+                        <span class="lw-sources-label">Căn cứ (${groupedSources.length} trang):</span>
+                        ${topPills}
+                        <button type="button" class="lw-btn-toggle-excerpts" data-expanded="0">
+                            <span>${frappe.utils.escape_html(toggleLabel)}</span> ${icoChev}
+                        </button>
+                    </div>
+                    <div class="lw-sources-excerpts-panel" style="display:none;">
+                        ${excerptRows}
+                    </div>
                 </div>
             `;
         }
 
-        const actionsHtml = `
-            <div class="lw-chat-actions">
-                <button class="lw-chat-action-btn btn-copilot-copy"><i class="fa fa-copy"></i> Sao chép</button>
-                <button class="lw-chat-action-btn btn-copilot-view-cost"><i class="fa fa-calculator"></i> Bảng chi phí</button>
-                <button class="lw-chat-action-btn btn-copilot-view-tracking"><i class="fa fa-ship"></i> Tra cứu hành trình</button>
-            </div>
-        `;
+        // Contextual Action Buttons based on route (crisp inline SVGs)
+        const icoCopy = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+        const icoGraph = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>';
+        const icoCost = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>';
+        const icoShip = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"></path><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"></path></svg>';
+
+        const actionBtns = [
+            `<button type="button" class="lw-chat-action-btn btn-copilot-copy">${icoCopy} Sao chép</button>`
+        ];
+        if (data.route === 'DEEP_RAG') {
+            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-graph">${icoGraph} Sơ đồ Tri thức</button>`);
+            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-kb">${icoDb} Kho tri thức RAG</button>`);
+        } else if (data.route === 'ERP_DATA') {
+            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-cost">${icoCost} Bảng chi phí</button>`);
+            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-tracking">${icoShip} Tra cứu hành trình</button>`);
+        } else if (data.route === 'HYBRID_ERP_RAG') {
+            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-graph">${icoGraph} Sơ đồ Tri thức</button>`);
+            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-cost">${icoCost} Bảng chi phí</button>`);
+            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-tracking">${icoShip} Tra cứu hành trình</button>`);
+        }
+
+        const actionsHtml = `<div class="lw-chat-actions">${actionBtns.join('')}</div>`;
 
         const finalBubbleHtml = `
             ${metaBarHtml}
@@ -3730,31 +4647,31 @@ class EmbeddedLogisticsAICopilot {
             ${actionsHtml}
         `;
 
-        $(`#${msgId} .lw-chat-bubble`).html(finalBubbleHtml);
+        this.$el(`#${msgId} .lw-chat-bubble`).html(finalBubbleHtml);
         this.scroll_to_bottom();
     }
 
     generate_fallback_response(msgId, prompt) {
-        const caseId = this.currentCaseId || 'IMP-2026-001';
+        const caseId = this.currentCaseId || 'TC-2026-00010';
         const finalHtml = `
             <div class="lw-chat-text">
-                <p>Hệ thống Logistics Wizard đã kết nối với hồ sơ <strong>${caseId}</strong> và cơ sở tri thức RAG.</p>
+                <p>Hệ thống Logistics Wizard đã kết nối với hồ sơ <strong>${frappe.utils.escape_html(caseId)}</strong> và cơ sở tri thức RAG.</p>
             </div>
         `;
-        $(`#${msgId} .lw-chat-bubble`).html(finalHtml);
+        this.$el(`#${msgId} .lw-chat-bubble`).html(finalHtml);
         this.scroll_to_bottom();
     }
 
     scroll_to_bottom() {
-        const $thread = $('#copilot-messages-thread');
+        const $thread = this.$el('#copilot-messages-thread');
         if ($thread.length) {
             $thread.stop().animate({ scrollTop: $thread[0].scrollHeight }, 150);
         }
     }
 
     load_session_sample(title) {
-        $('#copilot-chat-history').empty();
-        $('.lw-copilot-welcome-box').hide();
+        this.$el('#copilot-chat-history').empty();
+        this.$el('.lw-copilot-welcome-box').hide();
         this.send_message(title);
     }
 }
@@ -3923,15 +4840,16 @@ if (typeof global !== 'undefined') {
         });
 
         // Navigate to RAG Admin Center
-        $(document).on('click', '#btn-drawer-rag-admin, .btn-open-rag-admin-center', function (e) {
-            e.preventDefault();
-            $drawer.fadeOut(150);
-            if (typeof frappe !== 'undefined' && frappe.set_route) {
-                frappe.set_route('rag-knowledge-base');
-            } else {
-                window.location.href = '/app/rag-knowledge-base';
-            }
-        });
+        $(document).off('click.lwDrawerRag', '#btn-drawer-rag-admin, .btn-open-rag-admin-center')
+            .on('click.lwDrawerRag', '#btn-drawer-rag-admin, .btn-open-rag-admin-center', function (e) {
+                e.preventDefault();
+                $drawer.fadeOut(150);
+                if (typeof frappe !== 'undefined' && frappe.set_route) {
+                    frappe.set_route('rag-knowledge-base');
+                } else {
+                    window.location.href = '/app/rag-knowledge-base';
+                }
+            });
 
         // Fullscreen action -> Navigate to Logistics AI Copilot Page
         $('#btn-drawer-fullscreen').on('click', function () {
@@ -3973,9 +4891,11 @@ if (typeof global !== 'undefined') {
             }
         });
 
+        let activeDrawerReqId = null;
+
         function sendMessage() {
             const text = $textarea.val().trim();
-            if (!text) return;
+            if (!text || activeDrawerReqId) return;
 
             $welcome.hide();
             $textarea.val('').css('height', 'auto');
@@ -3987,12 +4907,23 @@ if (typeof global !== 'undefined') {
             // 2. Append Assistant Placeholder
             const $assistantRow = appendMessage('assistant', '<span class="typing-dots"><i class="fa fa-circle-o-notch fa-spin"></i> Đang suy luận...</span>');
 
-            // 3. Call backend API with live WebSocket progress
-            const activeCaseId = $('#tc-case-selector').val() || $('#tcd-case-selector').val() || $('#copilot-context-case').val() || undefined;
+            // 3. Call backend API with live WebSocket progress + Redis polling fallback
+            const activeCaseId =
+                $('#tc-case-selector:visible').val() ||
+                $('#tcd-case-selector:visible').val() ||
+                $('#copilot-context-case:visible').val() ||
+                $('#tc-case-selector').val() ||
+                $('#tcd-case-selector').val() ||
+                $('#copilot-context-case').val() ||
+                undefined;
             const requestId = 'dreq-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+            activeDrawerReqId = requestId;
+            let lastStepText = '';
+
             if (typeof frappe !== 'undefined' && frappe.realtime && frappe.realtime.on) {
                 frappe.realtime.on('copilot_progress', function (evt) {
-                    if (evt && evt.request_id === requestId && evt.step) {
+                    if (evt && evt.request_id === requestId && activeDrawerReqId === requestId && evt.step && evt.step !== lastStepText) {
+                        lastStepText = evt.step;
                         $assistantRow.find('.drawer-msg-bubble').html(
                             `<span class="typing-dots"><i class="fa fa-circle-o-notch fa-spin"></i> ${frappe.utils.escape_html(evt.step)}</span>`
                         );
@@ -4001,6 +4932,32 @@ if (typeof global !== 'undefined') {
                 });
             }
             if (typeof frappe !== 'undefined' && frappe.call) {
+                const pollTimer = setInterval(function () {
+                    if (activeDrawerReqId !== requestId) {
+                        clearInterval(pollTimer);
+                        return;
+                    }
+                    frappe.call({
+                        method: 'logistics_wizard.api.get_copilot_progress',
+                        args: { request_id: requestId },
+                        silent: true,
+                        callback: function (pr) {
+                            if (activeDrawerReqId !== requestId) return;
+                            const steps = (pr && pr.message && Array.isArray(pr.message.steps)) ? pr.message.steps : [];
+                            if (steps.length) {
+                                const latest = steps[steps.length - 1].step || '';
+                                if (latest && latest !== lastStepText) {
+                                    lastStepText = latest;
+                                    $assistantRow.find('.drawer-msg-bubble').html(
+                                        `<span class="typing-dots"><i class="fa fa-circle-o-notch fa-spin"></i> ${frappe.utils.escape_html(latest)}</span>`
+                                    );
+                                    scrollToBottom();
+                                }
+                            }
+                        }
+                    });
+                }, 1200);
+
                 frappe.call({
                     method: 'logistics_wizard.api.ask_ai_copilot',
                     args: {
@@ -4010,6 +4967,8 @@ if (typeof global !== 'undefined') {
                         drawer: true
                     },
                     callback: function (r) {
+                        clearInterval(pollTimer);
+                        if (activeDrawerReqId === requestId) activeDrawerReqId = null;
                         if (r && r.message && r.message.success) {
                             const data = r.message;
                             let html = '';
@@ -4032,11 +4991,14 @@ if (typeof global !== 'undefined') {
                         scrollToBottom();
                     },
                     error: function () {
+                        clearInterval(pollTimer);
+                        if (activeDrawerReqId === requestId) activeDrawerReqId = null;
                         $assistantRow.find('.drawer-msg-bubble').html(`<span style="color:#ef4444;"><i class="fa fa-exclamation-triangle"></i> Lỗi kết nối API</span>`);
                         scrollToBottom();
                     }
                 });
             } else {
+                activeDrawerReqId = null;
                 setTimeout(() => {
                     $assistantRow.find('.drawer-msg-bubble').html('Hệ thống AI Copilot đang trực tuyến.');
                     scrollToBottom();

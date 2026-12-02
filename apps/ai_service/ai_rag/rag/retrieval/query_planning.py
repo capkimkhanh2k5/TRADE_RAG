@@ -83,15 +83,18 @@ class QueryPlanner:
             }
         result = {**raw_query_plan(query), "fingerprint": fingerprint}
         try:
-            generation = self.client.complete(
-                [
-                    {"role": "system", "content": QUERY_PLANNING_PROMPT},
-                    {
-                        "role": "user",
-                        "content": json.dumps({"question": query}, ensure_ascii=False),
-                    },
-                ],
-                QUERY_PLAN_SCHEMA,
+            caller = getattr(self.client, "complete_aux", None)
+            plan_messages = [
+                {"role": "system", "content": QUERY_PLANNING_PROMPT},
+                {
+                    "role": "user",
+                    "content": json.dumps({"question": query}, ensure_ascii=False),
+                },
+            ]
+            generation = (
+                caller(plan_messages, QUERY_PLAN_SCHEMA)
+                if callable(caller)
+                else self.client.complete(plan_messages, QUERY_PLAN_SCHEMA)
             )
             if not isinstance(generation, dict):
                 raise ValueError("invalid_query_response")
@@ -148,12 +151,15 @@ class QueryPlanner:
             routing.update(method="CLARIFY", error_code="routing_context_too_long")
             return self._unresolved(routing, tick)
         try:
-            generation = self.client.complete(
-                [
-                    {"role": "system", "content": TURN_PLANNING_PROMPT},
-                    {"role": "user", "content": content},
-                ],
-                TURN_PLAN_SCHEMA,
+            caller = getattr(self.client, "complete_aux", None)
+            turn_messages = [
+                {"role": "system", "content": TURN_PLANNING_PROMPT},
+                {"role": "user", "content": content},
+            ]
+            generation = (
+                caller(turn_messages, TURN_PLAN_SCHEMA)
+                if callable(caller)
+                else self.client.complete(turn_messages, TURN_PLAN_SCHEMA)
             )
             if not isinstance(generation, dict):
                 raise ValueError("invalid_turn_response")

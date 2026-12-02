@@ -205,12 +205,20 @@ def review_decision(
     for index in range(2):
         call_started = perf_counter()
         try:
-            generation = client.complete(
-                messages,
-                review_schema,
-                model=model if index == 0 else attempts[0].get("model", model),
-                allow_fallback=allow_fallback if index == 0 else False,
-            )
+            use_aux = index == 0 and callable(getattr(client, "complete_aux", None))
+            if use_aux:
+                generation = client.complete_aux(
+                    messages,
+                    review_schema,
+                    allow_fallback=allow_fallback,
+                )
+            else:
+                generation = client.complete(
+                    messages,
+                    review_schema,
+                    model=model if index == 0 else attempts[0].get("model", model),
+                    allow_fallback=allow_fallback if index == 0 else False,
+                )
         except LLMError as exc:
             elapsed = (perf_counter() - call_started) * 1000
             timings["llm_ms"] += elapsed

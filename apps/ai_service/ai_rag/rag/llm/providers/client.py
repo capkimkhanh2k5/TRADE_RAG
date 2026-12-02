@@ -30,7 +30,9 @@ class RAGClient:
 
     def _set_primary_config(self, config: CLIProxyConfig) -> None:
         groq = self.fallback.config
-        cli_models = (config.model, config.fallback_model)
+        cli_models = tuple(
+            dict.fromkeys(m for m in (config.model, config.aux_model, config.fallback_model) if m)
+        )
         if set(cli_models) & {groq.model, groq.fallback_model}:
             raise ValueError("CLIProxyAPI and Groq must use distinct model aliases")
         self.primary = CLIProxyClient(config)
@@ -48,6 +50,27 @@ class RAGClient:
             allow_fallback=self.allow_fallback,
         )
 
+    @property
+    def aux_model(self) -> str | None:
+        m = getattr(self.primary.config, "aux_model", "") or ""
+        return m.strip() or None
+
+    def complete_aux(
+        self,
+        messages: list[dict],
+        schema: dict,
+        *,
+        allow_fallback: bool = True,
+    ) -> dict:
+        target = self.aux_model or self.config.model
+        return self.complete(
+            messages,
+            schema,
+            model=target,
+            allow_fallback=allow_fallback,
+            _allow_aux=True,
+        )
+
     def select_model(self, preset: str) -> None:
         self._set_primary_config(self.primary.config.with_model_preset(preset))
         self.model_preset = preset
@@ -59,9 +82,12 @@ class RAGClient:
         *,
         model: str | None = None,
         allow_fallback: bool = True,
+        _allow_aux: bool = False,
     ) -> dict:
         requested = model or self.config.model
-        if not self.allow_fallback and requested != self.config.model:
+        if not self.allow_fallback and requested != self.config.model and not (
+            _allow_aux and requested == self.aux_model
+        ):
             raise ValueError("This session only permits the configured primary model")
         allow_fallback = self.allow_fallback and allow_fallback
         groq_models = {self.fallback.config.model, self.fallback.config.fallback_model}
@@ -73,8 +99,14 @@ class RAGClient:
         if requested not in self._cli_models:
             raise ValueError("Model must be the configured CLIProxyAPI model or Groq fallback")
         candidates = [requested]
-        if allow_fallback and requested == self.config.model:
-            candidates.append(self.primary.config.fallback_model)
+        if allow_fallback:
+            if requested == self.config.model:
+                if self.primary.config.fallback_model not in candidates:
+                    candidates.append(self.primary.config.fallback_model)
+            elif _allow_aux and requested == self.aux_model:
+                for fb in (self.config.model, self.primary.config.fallback_model):
+                    if fb and fb not in candidates:
+                        candidates.append(fb)
         started = time.perf_counter()
         failures: list[dict] = []
         for candidate in candidates:

@@ -43,7 +43,7 @@ class CLIProxyClient:
                 )
                 return result
             except LLMError as exc:
-                retryable = exc.status == 503
+                retryable = exc.status == 503 and exc.error_code != "transport_timeout"
                 delay = (2, 5)[attempt] if retryable and attempt < retries else 0
                 self._transport_attempts.append(
                     {
@@ -125,14 +125,18 @@ class CLIProxyClient:
         if output_limit is None and get_model_limits(requested) is None:
             output_limit = 8192
         budget = check_request_budget(messages, schema, requested, output_limit)
+        if self.config.aux_model and requested == self.config.aux_model:
+            effort = self.config.aux_reasoning_effort
+        elif requested == self.config.fallback_model:
+            effort = self.config.fallback_reasoning_effort
+        else:
+            effort = self.config.reasoning_effort
         payload = {
             "model": requested,
             "messages": build_request_messages(messages, schema, requested),
             "temperature": self.config.temperature,
             "max_tokens": budget["output_tokens"],
-            "reasoning_effort": self.config.fallback_reasoning_effort
-            if requested == self.config.fallback_model
-            else self.config.reasoning_effort,
+            "reasoning_effort": effort,
             "stream": False,
             "response_format": {
                 "type": "json_schema",

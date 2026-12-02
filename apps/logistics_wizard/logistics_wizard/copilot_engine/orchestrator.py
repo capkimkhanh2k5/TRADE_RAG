@@ -6,15 +6,17 @@ import html
 import json
 import logging
 import os
+import re
 import time
 import uuid
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote
 
 import frappe
 import requests
 
 from .erp_tools import collect_erp_context, resolve_case_id_from_query
-from .llm_client import chat_completion, markdown_to_safe_html
+from .llm_client import chat_completion, markdown_to_safe_html, parse_json_object
 from .router_client import route_query
 from .session_store import (
     get_or_create_session,
@@ -112,45 +114,389 @@ def _call_deep_rag_stream(
         return {"success": False, "error": str(exc)}
 
 
-def _format_deep_rag_html(rag_res: Dict[str, Any]) -> str:
-    """Format validated DeepRAG answer, HS recommendation, and clarification prompts into clean HTML."""
+_TITLE_PDF_RE = re.compile(r"([A-Za-z0-9._\-\s]+\.pdf)", re.IGNORECASE)
+_TITLE_PAGE_RE = re.compile(r"trang\s+PDF\s+(\d+)", re.IGNORECASE)
+_INLINE_CITE_RUN_RE = re.compile(r"(?:\s*\[S\d+\])+")
+_SINGLE_CITE_RE = re.compile(r"\[(S\d+)\]")
+
+
+def _build_pdf_url(document: str, page: Optional[int] = None) -> str:
+    doc = str(document or "").strip()
+    if not doc or not doc.lower().endswith(".pdf"):
+        return ""
+    base_url = f"/api/method/logistics_wizard.api.get_rag_source_pdf?doc={quote(doc)}"
+    if page is not None and str(page).isdigit() and int(page) > 0:
+        return f"{base_url}#page={int(page)}"
+    return base_url
+
+
+def _enrich_rag_sources(raw_sources: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Attach PDF deep-link URLs and deduplicate sources sharing the same (document, page)."""
+    grouped: Dict[str, Dict[str, Any]] = {}
+    order: List[str] = []
+
+    for src in raw_sources or []:
+        if not isinstance(src, dict):
+            continue
+        title = str(src.get("title") or "").strip()
+        doc_name = str(src.get("document") or "").strip()
+        if not doc_name and title:
+            m_doc = _TITLE_PDF_RE.search(title)
+            if m_doc:
+                doc_name = m_doc.group(1).strip()
+        page = src.get("page")
+        pages = [int(p) for p in (src.get("pages") or []) if str(p).isdigit()]
+        if page is None and pages:
+            page = pages[0]
+        if page is None and title:
+            m_pg = _TITLE_PAGE_RE.search(title)
+            if m_pg:
+                page = int(m_pg.group(1))
+        if page is not None and str(page).isdigit():
+            page = int(page)
+            if page not in pages:
+                pages.insert(0, page)
+        else:
+            page = None
+
+        labels = list(src.get("labels") or ([] if not src.get("label") else [str(src.get("label"))]))
+        excerpts = list(src.get("excerpts") or [])
+        if not excerpts and (src.get("snippet") or src.get("label")):
+            excerpts = [
+                {
+                    "id": str(src.get("id") or ""),
+                    "label": str(src.get("label") or ""),
+                    "code": str(src.get("code") or ""),
+                    "snippet": str(src.get("snippet") or ""),
+                    "pages": pages,
+                }
+            ]
+
+        pdf_url = _build_pdf_url(doc_name, page)
+        key = f"{doc_name}::p{page}" if doc_name else (title or str(src.get("id") or len(order)))
+        if key not in grouped:
+            order.append(key)
+            clean_title = (
+                f"{doc_name} · Trang {page}"
+                if doc_name and page is not None
+                else (doc_name or title or "Nguồn pháp lý")
+            )
+            grouped[key] = {
+                "id": str(src.get("id") or ""),
+                "label": labels[0] if labels else str(src.get("label") or ""),
+                "labels": labels,
+                "document": doc_name,
+                "page": page,
+                "pages": pages,
+                "title": clean_title,
+                "raw_title": title,
+                "snippet": str(src.get("snippet") or (excerpts[0]["snippet"] if excerpts else "")),
+                "excerpts": excerpts,
+                "chunk_count": max(1, len(excerpts)),
+                "pdf_url": pdf_url,
+            }
+        else:
+            entry = grouped[key]
+            for lb in labels:
+                if lb and lb not in entry["labels"]:
+                    entry["labels"].append(lb)
+            for p in pages:
+                if p not in entry["pages"]:
+                    entry["pages"].append(p)
+            existing_ids = {(e.get("label"), e.get("snippet")) for e in entry["excerpts"]}
+            for ex in excerpts:
+                sig = (ex.get("label"), ex.get("snippet"))
+                if sig not in existing_ids:
+                    entry["excerpts"].append(ex)
+                    existing_ids.add(sig)
+            entry["chunk_count"] = max(1, len(entry["excerpts"]))
+            if not entry["pdf_url"] and pdf_url:
+                entry["pdf_url"] = pdf_url
+
+    return [grouped[k] for k in order]
+
+
+def _additional_items(answer: str, items: List[str]) -> List[str]:
+    """Mirror cli.py deduplication so questions already printed in answer_text are not repeated."""
+    normalized = " ".join((answer or "").casefold().split())
+    out: List[str] = []
+    seen = set()
+    for item in items or []:
+        text = str(item or "").strip()
+        if not text:
+            continue
+        key = " ".join(text.casefold().split()).rstrip(".?!;:")
+        if key in seen or key in normalized:
+            continue
+        seen.add(key)
+        out.append(text)
+    return out
+
+
+def _suggest_quick_replies(missing_info: List[str]) -> List[str]:
+    """Generate contextual 1-click follow-up chips for common HS clarification questions."""
+    joined = " ".join(str(m or "").lower() for m in (missing_info or []))
+    chips: List[str] = []
+    if any(k in joined for k in ["nguyên chiếc", "khung gầm", "cabin", "ckd", "skd", "tháo rời"]):
+        chips.extend(["Xe nguyên chiếc hoàn chỉnh (CBU)", "Dạng tháo rời / khung gầm lắp động cơ"])
+    if any(k in joined for k in ["số chỗ", "chở người", "10 người"]):
+        chips.extend(["Xe 7 chỗ (dưới 10 người kể cả lái xe)", "Xe từ 10 chỗ trở lên"])
+    if any(k in joined for k in ["động cơ", "điện", "nhiên liệu", "xi-lanh", "dung tích"]):
+        chips.extend(["Chạy thuần điện (chỉ dùng động cơ điện)", "Động cơ xăng / Hybrid"])
+    if any(k in joined for k in ["mới", "đã qua sử dụng", "tình trạng"]):
+        chips.extend(["Hàng mới 100%", "Đã qua sử dụng"])
+    return list(dict.fromkeys(chips))[:4]
+
+
+def _linkify_inline_citations(rendered_html: str, enriched_sources: List[Dict[str, Any]]) -> str:
+    """Turn raw `[S17] [S22] ...` citation walls into compact, clickable PDF page badges."""
+    label_meta: Dict[str, Dict[str, Any]] = {}
+    for s in enriched_sources:
+        for lb in s.get("labels") or ([s.get("label")] if s.get("label") else []):
+            if lb and lb not in label_meta:
+                label_meta[lb] = s
+
+    def _replace_run(match: re.Match) -> str:
+        labels = _SINGLE_CITE_RE.findall(match.group(0))
+        if not labels:
+            return match.group(0)
+        badges: List[str] = []
+        shown = labels[:3]
+        for lb in shown:
+            meta = label_meta.get(lb)
+            if meta and meta.get("pdf_url"):
+                tip = html.escape(f"{meta.get('title') or lb} — Mở PDF đúng trang")
+                href = html.escape(meta["pdf_url"])
+                badges.append(
+                    f'<a class="lw-inline-cite" href="{href}" target="_blank" rel="noopener" '
+                    f'data-cite="{html.escape(lb)}" title="{tip}">{html.escape(lb)}</a>'
+                )
+            else:
+                badges.append(f'<span class="lw-inline-cite" data-cite="{html.escape(lb)}">{html.escape(lb)}</span>')
+        if len(labels) > 3:
+            extra = len(labels) - 3
+            all_list = html.escape(", ".join(labels))
+            badges.append(
+                f'<span class="lw-inline-cite lw-inline-cite-more" data-action="expand-sources" '
+                f'title="Tổng {len(labels)} trích dẫn: {all_list}">+{extra} nguồn</span>'
+            )
+        return " " + "".join(badges)
+
+    return _INLINE_CITE_RUN_RE.sub(_replace_run, rendered_html)
+
+
+def _compare_top3_hs_candidates(
+    *,
+    query: str,
+    supplements: List[str],
+    answer_text: str,
+    top3: List[Dict[str, Any]],
+    recommended_hs: Optional[str],
+) -> Dict[str, Dict[str, str]]:
+    """Use fast LLM (gemini-3.5-flash-lite) to explain what matches and what does NOT match for Top 3 HS codes."""
+    if not top3:
+        return {}
+    full_desc = " | ".join([query, *(supplements or [])]).strip()
+    cand_input = [
+        {
+            "hs_code": c.get("hs_code"),
+            "chapter": c.get("chapter"),
+            "heading": c.get("heading"),
+            "breadcrumb": c.get("breadcrumb") or "",
+            "description": c.get("description") or "",
+        }
+        for c in top3
+    ]
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "Bạn là chuyên gia phân loại mã HS Hải quan Việt Nam. "
+                "Cho mô tả hàng hóa và danh sách tối đa 3 mã HS ứng viên, hãy trả về DUY NHẤT 1 JSON object có dạng:\n"
+                '{"items": [{"hs_code": "87038018", "verdict": "Phù hợp nhất" | "Cần kiểm tra thêm" | "Chưa khớp", '
+                '"matched": "1 câu ngắn nêu rõ yếu tố nào của hàng hóa KHỚP với mã HS này", '
+                '"unmatched": "1 câu ngắn nêu rõ điểm nào CHƯA KHỚP hoặc điều kiện pháp lý nào còn thiếu/bị loại trừ"}]}\n'
+                "Quy tắc: Bám sát mô tả Biểu thuế và câu trả lời pháp lý đi kèm, tuyệt đối không bịa đặt thông số không có."
+            ),
+        },
+        {
+            "role": "user",
+            "content": json.dumps(
+                {
+                    "product_query": full_desc,
+                    "recommended_hs_code": recommended_hs or "",
+                    "legal_summary": (answer_text or "")[:1200],
+                    "candidates": cand_input,
+                },
+                ensure_ascii=False,
+            ),
+        },
+    ]
+    try:
+        res = chat_completion(messages, temperature=0.1, max_tokens=700, fast=True)
+        if res.get("success") and res.get("content"):
+            parsed = parse_json_object(res["content"])
+            if isinstance(parsed, dict) and isinstance(parsed.get("items"), list):
+                out: Dict[str, Dict[str, str]] = {}
+                for it in parsed["items"]:
+                    code = str(it.get("hs_code") or "").strip()
+                    if code:
+                        out[code] = {
+                            "verdict": str(it.get("verdict") or "").strip(),
+                            "matched": str(it.get("matched") or "").strip(),
+                            "unmatched": str(it.get("unmatched") or "").strip(),
+                        }
+                return out
+    except Exception as exc:
+        logger.debug("HS top-3 comparison skipped: %s", exc)
+    return {}
+
+
+def _format_deep_rag_html(
+    rag_res: Dict[str, Any],
+    enriched_sources: Optional[List[Dict[str, Any]]] = None,
+    *,
+    query: str = "",
+    supplements: Optional[List[str]] = None,
+) -> str:
+    """Format validated DeepRAG answer: hide HS cards while MISSING_PRODUCT_INFO; otherwise show Top 3 HS with matched/unmatched comparison."""
     parts: List[str] = []
     status = str(rag_res.get("status") or "")
     hs_code = rag_res.get("recommended_hs_code")
     answer_text = str(rag_res.get("answer_text") or "").strip()
+    sources_list = enriched_sources if enriched_sources is not None else _enrich_rag_sources(rag_res.get("sources") or [])
 
     if status == "RECOMMENDATION" and hs_code:
         parts.append(
-            f'<p><strong>Mã HS đề xuất tham khảo:</strong> <code>{html.escape(str(hs_code))}</code> '
-            f'<span style="color:#64748b;font-size:12px;">(Cần cán bộ XNK kiểm tra & phê duyệt)</span></p>'
+            f'<div class="lw-rag-banner lw-rag-banner-ok">'
+            f'<span class="lw-rag-banner-icon" aria-hidden="true">'
+            f'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>'
+            f'</span>'
+            f'<div><strong>Mã HS đề xuất tham khảo:</strong> <code class="lw-hs-code-hero">{html.escape(str(hs_code))}</code>'
+            f'<div class="lw-rag-banner-sub">Đã kiểm chứng Proof Contract · Cần cán bộ XNK xác nhận trước khi khai báo.</div></div>'
+            f'</div>'
         )
     elif status == "MISSING_PRODUCT_INFO":
         parts.append(
-            '<p><strong style="color:#d97706;">Cần bổ sung thông số kỹ thuật trước khi chốt mã HS:</strong></p>'
+            '<div class="lw-rag-banner lw-rag-banner-warn">'
+            '<span class="lw-rag-banner-icon" aria-hidden="true">'
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>'
+            '</span>'
+            '<div><strong>Đã truy xuất Biểu thuế — Cần bổ sung thông tin trước khi đối chiếu mã HS</strong>'
+            '<div class="lw-rag-banner-sub">Hệ thống chưa hiển thị mã HS để tránh phán đoán sai. Vui lòng điền vào thanh bổ sung ngay phía trên ô chat để chốt Top 3 mã HS.</div></div>'
+            '</div>'
         )
 
     if answer_text:
-        parts.append(markdown_to_safe_html(answer_text))
+        rendered = markdown_to_safe_html(answer_text)
+        parts.append(_linkify_inline_citations(rendered, sources_list))
 
-    missing_info = rag_res.get("missing_information") or []
-    if missing_info:
-        items_html = "".join(f"<li>{html.escape(str(m))}</li>" for m in missing_info)
+    missing_info = list(rag_res.get("missing_information") or [])
+    if missing_info and status == "MISSING_PRODUCT_INFO":
+        extra_questions = _additional_items(answer_text, missing_info)
+        display_questions = extra_questions if extra_questions else missing_info
+        q_items = "".join(
+            f'<li><span class="lw-clarify-q">{html.escape(str(m))}</span></li>'
+            for m in display_questions
+        )
         parts.append(
-            f"<p><strong>Thông tin cần bạn bổ sung ở lượt tiếp theo:</strong></p><ul>{items_html}</ul>"
+            f'<div class="lw-clarify-card">'
+            f'<div class="lw-clarify-title">'
+            f'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>'
+            f' Câu hỏi cần làm rõ (nhập trực tiếp ở thanh bổ sung bên dưới)</div>'
+            f'<ul class="lw-clarify-list">{q_items}</ul>'
+            f'</div>'
         )
 
-    missing_legal = rag_res.get("missing_legal_evidence") or []
+    missing_legal = _additional_items(answer_text, rag_res.get("missing_legal_evidence") or [])
     if missing_legal:
         items_html = "".join(f"<li>{html.escape(str(m))}</li>" for m in missing_legal)
         parts.append(f"<p><strong>Lưu ý phạm vi căn cứ pháp lý:</strong></p><ul>{items_html}</ul>")
 
-    hs_cands = rag_res.get("hs_candidates") or []
-    if hs_cands and status != "ANSWERED":
-        cand_rows = "".join(
-            f"<li><code>{html.escape(str(c.get('hs_code')))}</code> — {html.escape(str(c.get('description') or ''))}</li>"
-            for c in hs_cands[:3]
+    # ONLY show Top 3 HS comparison cards AFTER product info is sufficient (NOT during MISSING_PRODUCT_INFO!)
+    hs_cands = list(rag_res.get("hs_candidates") or [])
+    if hs_cands and status not in {"ANSWERED", "MISSING_PRODUCT_INFO"}:
+        # Ensure recommended_hs_code is first if present
+        ordered_cands: List[Dict[str, Any]] = []
+        if hs_code:
+            for c in hs_cands:
+                if str(c.get("hs_code") or "").strip() == str(hs_code).strip():
+                    ordered_cands.append(c)
+                    break
+        for c in hs_cands:
+            if c not in ordered_cands:
+                ordered_cands.append(c)
+            if len(ordered_cands) >= 3:
+                break
+        top3 = ordered_cands[:3]
+
+        comp_map = _compare_top3_hs_candidates(
+            query=query,
+            supplements=supplements or [],
+            answer_text=answer_text,
+            top3=top3,
+            recommended_hs=str(hs_code or ""),
         )
-        parts.append(f"<p><strong>Ứng viên mã HS liên quan trong Biểu thuế:</strong></p><ul>{cand_rows}</ul>")
+
+        card_items: List[str] = []
+        for idx, c in enumerate(top3):
+            code = str(c.get("hs_code") or "")
+            chapter = str(c.get("chapter") or code[:2])
+            heading = str(c.get("heading") or code[:4])
+            sub_group = f"{code[:4]}.{code[4:6]}" if len(code) >= 6 else heading
+            desc = str(c.get("description") or "").strip()
+            bc = str(c.get("breadcrumb") or "").strip()
+            meta_line = bc if bc else f"Chương {chapter} → Nhóm {heading} → Phân nhóm {sub_group}"
+            cand_pdf = _build_pdf_url(c.get("document") or "", c.get("page"))
+
+            cmp = comp_map.get(code) or {}
+            is_best = bool(hs_code and code == str(hs_code).strip()) or (cmp.get("verdict") == "Phù hợp nhất")
+            verdict = cmp.get("verdict") or ("Phù hợp nhất" if is_best else "Cần kiểm tra thêm")
+            verdict_cls = "verdict-best" if verdict == "Phù hợp nhất" else ("verdict-no" if "chưa" in verdict.lower() or "không" in verdict.lower() else "verdict-check")
+            matched_txt = cmp.get("matched") or (
+                "Phù hợp mô tả nhóm hàng và các tiêu chí phân loại đã xác nhận." if is_best else "Thuộc cùng nhóm/chương liên quan trong Biểu thuế."
+            )
+            unmatched_txt = cmp.get("unmatched") or (
+                "Cần cán bộ XNK đối chiếu chứng từ kỹ thuật thực tế trước khi khai báo." if is_best else "Chưa khớp đầy đủ điều kiện phân nhóm hoặc thuộc tiêu chí khác so với mô tả hàng hóa."
+            )
+
+            pdf_btn = (
+                f'<a class="lw-hs-card-link" href="{html.escape(cand_pdf)}" target="_blank" rel="noopener">'
+                f'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>'
+                f' PDF trang {int(c["page"])} ↗</a>'
+                if cand_pdf and c.get("page")
+                else ""
+            )
+            graph_btn = (
+                f'<button type="button" class="lw-hs-card-link lw-btn-open-graph" data-chapter="{html.escape(chapter)}" data-code="{html.escape(code)}">'
+                f'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>'
+                f' Đồ thị Chương {html.escape(chapter)}</button>'
+            )
+            card_items.append(
+                f'<div class="lw-hs-card lw-hs-compare-card{" is-best" if is_best else ""}">'
+                f'<div class="lw-hs-card-head">'
+                f'<div class="lw-hs-card-toprow">'
+                f'<code class="lw-hs-card-code">#{idx + 1} · {html.escape(code)}</code>'
+                f'<span class="lw-hs-verdict {verdict_cls}">{html.escape(verdict)}</span>'
+                f'</div>'
+                f'<span class="lw-hs-card-path">{html.escape(meta_line)}</span>'
+                f'</div>'
+                f'<div class="lw-hs-card-desc">{html.escape(desc)}</div>'
+                f'<div class="lw-hs-compare-rows">'
+                f'<div class="lw-hs-match-row"><span class="lw-match-tag">✓ Khớp:</span> <span>{html.escape(matched_txt)}</span></div>'
+                f'<div class="lw-hs-unmatch-row"><span class="lw-unmatch-tag">✗ Chưa khớp:</span> <span>{html.escape(unmatched_txt)}</span></div>'
+                f'</div>'
+                f'<div class="lw-hs-card-actions">{pdf_btn}{graph_btn}</div>'
+                f'</div>'
+            )
+        parts.append(
+            f'<div class="lw-hs-section">'
+            f'<div class="lw-hs-section-title">'
+            f'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>'
+            f' Đối chiếu Top {len(top3)} mã HS tương ứng (Khớp / Chưa khớp)</div>'
+            f'<div class="lw-hs-compare-list">{"".join(card_items)}</div>'
+            f'</div>'
+        )
 
     return "".join(parts) or "<p>Không có nội dung phản hồi từ DeepRAG.</p>"
 
@@ -231,6 +577,34 @@ def _fallback_hs_advisor(query: str) -> Dict[str, Any]:
     }
 
 
+def _parse_attachments(raw: Any) -> List[Dict[str, Any]]:
+    if not raw:
+        return []
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except Exception:
+            return []
+    if not isinstance(raw, list):
+        return []
+    out: List[Dict[str, Any]] = []
+    for item in raw[:8]:
+        if not isinstance(item, dict):
+            continue
+        atype = str(item.get("type") or "").strip().lower()
+        aid = str(item.get("id") or "").strip()
+        if atype and aid:
+            out.append(
+                {
+                    "type": atype,
+                    "id": aid,
+                    "label": str(item.get("label") or aid)[:120],
+                    "case_id": str(item.get("case_id") or "").strip(),
+                }
+            )
+    return out
+
+
 def handle_copilot_query(
     *,
     query: str,
@@ -239,8 +613,9 @@ def handle_copilot_query(
     drawer: bool = False,
     request_id: Optional[str] = None,
     forced_action: Optional[str] = None,
+    attachments: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """Main 4-branch Agentic Copilot entrypoint."""
+    """Main 4-branch Agentic Copilot entrypoint with isolated per-session memory and optional attachments."""
     started = time.perf_counter()
     q = (query or "").strip()
     if not q:
@@ -248,11 +623,35 @@ def handle_copilot_query(
 
     user = getattr(frappe.session, "user", None) or "Administrator"
     req_id = request_id or str(uuid.uuid4())
-    resolved_case_id = resolve_case_id_from_query(q, case_id)
+    parsed_attachments = _parse_attachments(attachments)
     thinking_steps: List[str] = []
 
-    # 1. Load persistent session memory from MariaDB
-    _emit_progress(req_id, "Đang nạp bộ nhớ hội thoại từ MariaDB...", "memory", resolved_case_id, user)
+    # Resolve case_id from attachments first, then explicit case_id, then regex in query (no forced default!)
+    attached_case = None
+    attached_shipment_ids: List[str] = []
+    attached_scopes = set()
+    for att in parsed_attachments:
+        if att["type"] == "case" and not attached_case:
+            attached_case = att["id"]
+        elif att["type"] == "shipment":
+            attached_shipment_ids.append(att["id"])
+            if not attached_case and att.get("case_id"):
+                attached_case = att["case_id"]
+            elif not attached_case and frappe.db.exists("Shipment Tracking", att["id"]):
+                attached_case = frappe.db.get_value("Shipment Tracking", att["id"], "trade_case")
+        elif att["type"] in {"costing", "customs"}:
+            attached_scopes.add(att["type"])
+
+    explicit_case_hint = attached_case or (str(case_id).strip() if case_id else None)
+    case_in_q = re.search(r"\b(?:IMP|EXP|TC)-\d{4}-\d{3,5}\b", q, re.IGNORECASE)
+    resolved_case_id = (
+        case_in_q.group(0).upper()
+        if case_in_q
+        else (explicit_case_hint if explicit_case_hint else None)
+    )
+
+    # 1. Load isolated persistent session memory from MariaDB (strictly scoped by session_id!)
+    _emit_progress(req_id, "Đang nạp bộ nhớ riêng của cuộc hội thoại từ MariaDB...", "memory", resolved_case_id, user)
     session_doc = get_or_create_session(case_id=resolved_case_id, session_id=session_id, user=user)
     working_state = get_working_state(session_doc)
     sliding_window = get_sliding_window(session_doc)
@@ -260,6 +659,18 @@ def handle_copilot_query(
         frappe.db.commit()
     except Exception:
         pass
+
+    # If user didn't pass attachments on this turn, keep session's saved attachments only if attachments is None
+    saved_attachments = (working_state.get("last_facts") or {}).get("attachments") or []
+    active_attachments = parsed_attachments if attachments is not None else saved_attachments
+    if not resolved_case_id:
+        for att in active_attachments:
+            if att.get("type") == "case" and att.get("id"):
+                resolved_case_id = att["id"]
+                break
+            if att.get("type") == "shipment" and att.get("case_id"):
+                resolved_case_id = att["case_id"]
+                break
 
     # 2. Tier-0 Decision Routing via Quyet-1.0-Small (+ Confidence Gate LLM fallback)
     _emit_progress(
@@ -279,12 +690,24 @@ def handle_copilot_query(
     route = routing["route"]
     turn_action = routing["turn_action"]
     route_conf = float(routing.get("route_confidence") or 0.0)
-    sub_tools = routing.get("sub_tools") or {}
+    sub_tools = dict(routing.get("sub_tools") or {})
     router_engine = routing.get("router_engine", "Quyet-1.0-Small")
 
+    # Apply user-attached context hints cleanly
+    if attached_shipment_ids or any(a.get("type") == "shipment" for a in active_attachments):
+        sub_tools["need_tracking"] = True
+    if "costing" in attached_scopes or any(a.get("type") == "costing" for a in active_attachments):
+        sub_tools["need_costing"] = True
+    if "customs" in attached_scopes or any(a.get("type") == "customs" for a in active_attachments):
+        sub_tools["need_docs_customs"] = True
+
+    if route in {"ERP_DATA", "HYBRID_ERP_RAG"} and not resolved_case_id:
+        resolved_case_id = resolve_case_id_from_query(q, None)
+
+    att_note = f" | đính kèm={len(active_attachments)}" if active_attachments else ""
     thinking_steps.append(
         f"1. Tầng 0 ({router_engine}, {routing.get('elapsed_ms', 0)}ms): "
-        f"route={route} ({route_conf:.0%}) | turn={turn_action}"
+        f"route={route} ({route_conf:.0%}) | turn={turn_action}{att_note}"
         + (" [LLM Confidence Gate]" if routing.get("fallback_used") else "")
     )
 
@@ -300,8 +723,10 @@ def handle_copilot_query(
     sources: List[Dict[str, str]] = []
     answer_html = ""
     cache_hit = False
+    rag_status = ""
     new_pending_questions: List[str] = []
     last_facts: Dict[str, Any] = dict(working_state.get("last_facts") or {})
+    last_facts["attachments"] = active_attachments
     llm_meta: Dict[str, Any] = {}
 
     # 4. Dispatch strictly across the 4 branches
@@ -413,16 +838,27 @@ def handle_copilot_query(
             rag_res = _fallback_hs_advisor(active_question + (" " + " ".join(supplements) if supplements else ""))
 
         cache_hit = bool(rag_res.get("cache_hit"))
+        enriched_rag_sources = _enrich_rag_sources(rag_res.get("sources") or [])
+        raw_cnt = int(rag_res.get("raw_sources_count") or len(rag_res.get("sources") or []))
         if cache_hit:
-            thinking_steps.append("3. Redis Query Cache HIT — trả kết quả tức thì (< 50ms).")
+            thinking_steps.append(
+                f"3. Redis Query Cache HIT — trả kết quả đã truy xuất RAG trước đó "
+                f"({len(enriched_rag_sources)} trang PDF / {raw_cnt} đoạn trích dẫn, model={rag_res.get('model')})."
+            )
         else:
             thinking_steps.append(
                 f"3. Hoàn tất DeepRAG (status={rag_res.get('status')}, model={rag_res.get('model')}, "
-                f"{rag_res.get('elapsed_ms', 0)}ms)."
+                f"{len(enriched_rag_sources)} trang PDF / {raw_cnt} đoạn, {rag_res.get('elapsed_ms', 0)}ms)."
             )
 
-        sources.extend(rag_res.get("sources") or [])
-        answer_html = _format_deep_rag_html(rag_res)
+        sources.extend(enriched_rag_sources)
+        rag_status = str(rag_res.get("status") or "")
+        answer_html = _format_deep_rag_html(
+            rag_res,
+            enriched_sources=enriched_rag_sources,
+            query=active_question,
+            supplements=supplements,
+        )
         if rag_res.get("status") == "MISSING_PRODUCT_INFO":
             new_pending_questions = list(rag_res.get("missing_information") or [])
         last_facts["deep_rag"] = {
@@ -475,7 +911,8 @@ def handle_copilot_query(
             rag_res = _fallback_hs_advisor(f"{active_question} {' '.join(item_lines)}")
 
         cache_hit = bool(rag_res.get("cache_hit"))
-        sources.extend(rag_res.get("sources") or [])
+        enriched_rag_sources = _enrich_rag_sources(rag_res.get("sources") or [])
+        sources.extend(enriched_rag_sources)
         if rag_res.get("status") == "MISSING_PRODUCT_INFO":
             new_pending_questions = list(rag_res.get("missing_information") or [])
 
@@ -584,6 +1021,9 @@ def handle_copilot_query(
         "cache_hit": cache_hit,
         "elapsed_ms": elapsed_ms,
         "llm": llm_meta,
+        "rag_status": rag_status,
+        "active_question": active_question,
+        "attachments": active_attachments,
         "pending_questions": new_pending_questions,
         "answer": answer_html,
         "thinking": thinking_text,

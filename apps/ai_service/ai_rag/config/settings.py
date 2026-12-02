@@ -39,9 +39,10 @@ class ModelPreset:
     reasoning_effort: str
 
 
-DEFAULT_MODEL_PRESET = "3.5-lite-high"
+DEFAULT_MODEL_PRESET = "4-xhigh"
 MODEL_PRESETS = {
-    "3.8-high": ModelPreset("Gemini 3.8 High", "gemini-3.8-flash-high", "high"),
+    "4-xhigh": ModelPreset("Gemini 4 Hydrogen xHigh", "gemini-4-hydrogen-xhigh", "xhigh"),
+    "3.8-high": ModelPreset("Gemini 3.8 Tiered High", "gemini-3.8-flash-tiered", "high"),
     "3.5-lite-high": ModelPreset("Gemini 3.5 Lite High", "gemini-3.5-flash-lite", "high"),
     "120b": ModelPreset("GPT-OSS 120B", "gpt-oss-120b-medium", "medium"),
 }
@@ -51,7 +52,7 @@ def _model_preset_overrides(key: str) -> dict[str, str]:
     if key not in MODEL_PRESETS:
         raise ValueError("Unknown model preset; choose " + ", ".join(MODEL_PRESETS))
     preset = MODEL_PRESETS[key]
-    fallback = MODEL_PRESETS[DEFAULT_MODEL_PRESET if key == "120b" else "120b"]
+    fallback = MODEL_PRESETS[DEFAULT_MODEL_PRESET if key == "3.5-lite-high" else "3.5-lite-high"]
     return {
         "model": preset.model,
         "reasoning_effort": preset.reasoning_effort,
@@ -132,10 +133,12 @@ class CLIProxyConfig:
     api_key: str = field(repr=False)
     base_url: str = "http://127.0.0.1:8317/v1"
     model: str = MODEL_PRESETS[DEFAULT_MODEL_PRESET].model
-    fallback_model: str = "gpt-oss-120b-medium"
-    fallback_reasoning_effort: str = "medium"
+    aux_model: str = ""
+    aux_reasoning_effort: str = "low"
+    fallback_model: str = "gemini-3.8-flash-tiered"
+    fallback_reasoning_effort: str = "high"
     max_output_tokens: int | None = None
-    reasoning_effort: str = "high"
+    reasoning_effort: str = "xhigh"
     timeout_seconds: float = 90.0
     transport_retries: int = 2
     temperature: float = 0.2
@@ -162,10 +165,14 @@ class CLIProxyConfig:
         if not self.fallback_model.strip() or self.fallback_model == self.model:
             raise ValueError("CLIProxyAPI fallback model must be nonempty and distinct")
         if any(
-            value not in {"low", "medium", "high"}
-            for value in (self.reasoning_effort, self.fallback_reasoning_effort)
+            value not in {"low", "medium", "high", "xhigh"}
+            for value in (
+                self.reasoning_effort,
+                self.fallback_reasoning_effort,
+                self.aux_reasoning_effort,
+            )
         ):
-            raise ValueError("CLIPROXYAPI_REASONING_EFFORT must be low, medium or high")
+            raise ValueError("CLIPROXYAPI_REASONING_EFFORT must be low, medium, high or xhigh")
         if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0:
             raise ValueError("CLIPROXYAPI_TIMEOUT_SECONDS must be finite and positive")
         if (
@@ -198,6 +205,10 @@ class CLIProxyConfig:
             ).strip(),
             base_url=os.getenv("CLIPROXYAPI_BASE_URL", cls.base_url).strip().rstrip("/"),
             model=os.getenv("CLIPROXYAPI_MODEL", cls.model).strip(),
+            aux_model=os.getenv("CLIPROXYAPI_AUX_MODEL", cls.aux_model).strip(),
+            aux_reasoning_effort=os.getenv(
+                "CLIPROXYAPI_AUX_REASONING_EFFORT", cls.aux_reasoning_effort
+            ).strip(),
             fallback_model=os.getenv("CLIPROXYAPI_FALLBACK_MODEL", cls.fallback_model).strip(),
             fallback_reasoning_effort=os.getenv(
                 "CLIPROXYAPI_FALLBACK_REASONING_EFFORT", cls.fallback_reasoning_effort
