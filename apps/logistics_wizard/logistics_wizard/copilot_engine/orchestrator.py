@@ -323,16 +323,66 @@ def _sanitize_unmatched_text(text: str) -> str:
     return t
 
 
-def _compare_top3_hs_candidates(
+HS_COMPARISON_SYSTEM_PROMPT = (
+    "Bạn là chuyên gia phân loại hàng hóa theo Biểu thuế Xuất nhập khẩu Việt Nam "
+    "(AHTN / Thông tư 31/2022/TT-BTC) và Quy tắc Tổng quát Giải thích (GRI 1–GRI 6).\n"
+    "Nhiệm vụ: Nhận mô tả hàng hóa (`product_query`), kết luận pháp lý (`recommended_hs_code`, `legal_summary`) "
+    "và danh sách các ứng viên MÃ HS 8 CHỮ SỐ CUỐI CÙNG (`candidates_8_digit`), hãy đối chiếu từng ứng viên "
+    "và trả về DUY NHẤT 1 JSON object theo đúng cấu trúc:\n"
+    '{"items": [{"hs_code": "<mã 8 chữ số ASCII nguyên gốc từ đầu vào>", '
+    '"verdict": "Phù hợp nhất" | "Cần kiểm tra thêm" | "Chưa khớp", '
+    '"matched": "1 câu ngắn nêu rõ thuộc tính thực tế của hàng hóa KHỚP yếu tố nào ở nhóm/phân nhóm/nhánh/mã 8 số này", '
+    '"exclusion_reason": "CHỈ ĐIỀN KHI `is_residual=true` VÀ `verdict` khác `Chưa khớp`: giải thích ngắn gọn (1–2 câu) theo PHÂN TẦNG TỪ TRÊN XUỐNG DƯỚI tại sao hàng hóa rơi vào mã phần dư (\'Loại khác\'): (1) loại trừ các nhánh cấp trên cạnh tranh trong `other_branch_contexts`, và (2) gom nhóm loại trừ các chủng loại đặc thù cùng nhánh thay vì liệt kê dài dòng từng mã khi bảng có nhiều mã (nêu gọn nhóm/dải mã tiêu biểu từ `sibling_specific_codes` và `sibling_total_count`). Nếu `is_residual=false` hoặc mã đã bị loại (`verdict=Chưa khớp`), BẮT BUỘC trả chuỗi rỗng \\"\\".", '
+    '"unmatched": "CHỈ nêu điểm MÂU THUẪN trực tiếp hoặc TIÊU CHÍ BIỂU THUẾ BẮT BUỘC CÒN THIẾU giữa mô tả hàng hóa và cấu trúc phân cấp của mã HS này (mâu thuẫn về bản chất hàng hóa, vật liệu, công năng, thông số kỹ thuật, trạng thái trình bày/lắp ráp, hoặc ngưỡng định lượng). TUYỆT ĐỐI KHÔNG viết lời nhắc quy trình nghiệp vụ chung chung (như nhắc đối chiếu chứng từ trước khi khai báo). Nếu hàng hóa khớp hoàn toàn các điều kiện hiện có của mã này, BẮT BUỘC trả chuỗi rỗng \\"\\"."}]}\n'
+    "NGUYÊN TẮC BẮT BUỘC:\n"
+    "1. Context Primacy (Chỉ dùng dữ kiện đầu vào): Chỉ căn cứ vào dữ kiện có thật trong `product_query`, `legal_summary` và dữ liệu phân cấp từng ứng viên (`heading_text`, `subheading_text`, `branch_context`, `other_branch_contexts`, `sibling_total_count`, `sibling_specific_codes`, `leaf_description`). Tuyệt đối không suy diễn hoặc bịa thuộc tính kỹ thuật không có trong đầu vào.\n"
+    "2. Anti-Drift (Nhất quán với lõi pháp lý): Nếu `recommended_hs_code` đã được xác định, ứng viên trùng mã này phải giữ `verdict=\"Phù hợp nhất\"` và nhất quán với `legal_summary`; không tự đảo kết luận của hệ thống.\n"
+    "3. Đối chiếu phân tầng (GRI 1 & GRI 6): Kiểm tra tuần tự từ Nhóm 4 số -> Phân nhóm 6 số -> Nhánh biểu thuế (`branch_context`) -> Mô tả dòng 8 số (`leaf_description`). Chỉ cần không khớp ở cấp trên hoặc nhánh là đủ kết luận `Chưa khớp`."
+)
+
+
+def _select_hs_comparison_candidates(
+    hs8_cands: List[Dict[str, Any]],
+    recommended_hs_digits: str,
+    *,
+    max_related: int = 3,
+) -> List[Dict[str, Any]]:
+    """Select 1 recommended HS code (when available) plus up to `max_related` unique 8-digit HS candidates."""
+    selected: List[Dict[str, Any]] = []
+    seen: set[str] = set()
+    has_rec = False
+
+    if len(recommended_hs_digits) == 8:
+        for cand in hs8_cands:
+            digits = _hs_digits_only(cand.get("hs_code"))
+            if digits == recommended_hs_digits and digits not in seen:
+                selected.append(cand)
+                seen.add(digits)
+                has_rec = True
+                break
+
+    target_total = (1 + max_related) if has_rec else max_related
+    for cand in hs8_cands:
+        digits = _hs_digits_only(cand.get("hs_code"))
+        if not digits or digits in seen:
+            continue
+        selected.append(cand)
+        seen.add(digits)
+        if len(selected) >= target_total:
+            break
+    return selected
+
+
+def _compare_hs_candidates(
     *,
     query: str,
     supplements: List[str],
     answer_text: str,
-    top3: List[Dict[str, Any]],
+    candidates: List[Dict[str, Any]],
     recommended_hs: Optional[str],
 ) -> Dict[str, Dict[str, str]]:
     """Use fast LLM (gemini-3.5-flash-lite) to compare strictly 8-digit leaf HS codes using full hierarchy, branch_context, and sibling exclusions."""
-    if not top3:
+    if not candidates:
         return {}
     full_desc = " | ".join([query, *(supplements or [])]).strip()
     cand_input = [
@@ -351,22 +401,10 @@ def _compare_top3_hs_candidates(
             "breadcrumb": c.get("breadcrumb") or "",
             "leaf_description": c.get("description") or "",
         }
-        for c in top3
+        for c in candidates
     ]
     messages = [
-        {
-            "role": "system",
-            "content": (
-                "Bạn là chuyên gia phân loại mã HS 8 chữ số Hải quan Việt Nam (AHTN / TT31/2022/TT-BTC). "
-                "Cho mô tả hàng hóa và tối đa 3 MÃ HS 8 CHỮ SỐ CUỐI CÙNG, hãy đối chiếu chính xác từng mã 8 số dựa trên Nhóm 4 số, Phân nhóm 6 số, NHÁNH BIỂU THUẾ (`branch_context`), danh sách nhánh/mã cụ thể cùng phân nhóm (`other_branch_contexts`, `sibling_total_count`, `sibling_specific_codes`) và mô tả dòng 8 số. "
-                "Trả về DUY NHẤT 1 JSON object:\n"
-                '{"items": [{"hs_code": "87038098", "verdict": "Phù hợp nhất" | "Cần kiểm tra thêm" | "Chưa khớp", '
-                '"matched": "1 câu ngắn nêu rõ thông số hàng hóa KHỚP yếu tố nào của mã 8 chữ số này", '
-                '"exclusion_reason": "CHỈ ĐIỀN KHI `is_residual=true` VÀ mã thuộc nhóm phù hợp/cần kiểm tra: giải thích ngắn gọn (1-2 câu) theo PHÂN TẦNG TỪ TRÊN XUỐNG DƯỚI tại sao hàng hóa rơi vào mã \'Loại khác\': (1) loại trừ nhánh cấp trên trong `other_branch_contexts` (vd: không phải Dạng CKD), (2) gom nhóm loại trừ các chủng loại đặc thù cùng nhánh thay vì liệt kê dài dòng từng mã khi bảng có nhiều mã (nêu gọn dải mã/nhóm tiêu biểu từ `sibling_specific_codes` và `sibling_total_count`). Nếu không phải mã Loại khác hoặc đã bị loại ở nhánh/nhóm lớn hơn thì để chuỗi rỗng \\"\\".", '
-                '"unmatched": "CHỈ nêu điểm MÂU THUẪN hoặc TIÊU CHÍ BIỂU THUẾ CÒN THIẾU giữa mô tả hàng hóa và mã HS này (vd: mã áp dụng cho dạng CKD nhưng hàng là xe nguyên chiếc CBU; hoặc mã cho xe ≥10 chỗ nhưng hàng là 7 chỗ). TUYỆT ĐỐI KHÔNG viết lời nhắc quy trình như \'cán bộ XNK cần đối chiếu chứng từ trước khi khai báo\'. Nếu hàng hóa khớp hoàn toàn và không phát hiện điểm mâu thuẫn nào với mã này, BẮT BUỘC trả chuỗi rỗng \\"\\"."}]}\n'
-                "QUY TẮC BẮT BUỘC: Chỉ dùng dữ kiện có thật trong đầu vào; TUYỆT ĐỐI KHÔNG bịa tiêu chí không có."
-            ),
-        },
+        {"role": "system", "content": HS_COMPARISON_SYSTEM_PROMPT},
         {
             "role": "user",
             "content": json.dumps(
@@ -381,7 +419,7 @@ def _compare_top3_hs_candidates(
         },
     ]
     try:
-        res = chat_completion(messages, temperature=0.1, max_tokens=950, fast=True)
+        res = chat_completion(messages, temperature=0.1, max_tokens=None, fast=True)
         if res.get("success") and res.get("content"):
             parsed = parse_json_object(res["content"])
             if isinstance(parsed, dict) and isinstance(parsed.get("items"), list):
@@ -397,8 +435,26 @@ def _compare_top3_hs_candidates(
                         }
                 return out
     except Exception as exc:
-        logger.debug("HS top-3 comparison skipped: %s", exc)
+        logger.debug("HS candidates comparison skipped: %s", exc)
     return {}
+
+
+def _compare_top3_hs_candidates(
+    *,
+    query: str,
+    supplements: List[str],
+    answer_text: str,
+    top3: List[Dict[str, Any]],
+    recommended_hs: Optional[str],
+) -> Dict[str, Dict[str, str]]:
+    """Backward-compatible wrapper for `_compare_hs_candidates`."""
+    return _compare_hs_candidates(
+        query=query,
+        supplements=supplements,
+        answer_text=answer_text,
+        candidates=top3,
+        recommended_hs=recommended_hs,
+    )
 
 
 def _format_deep_rag_html(
@@ -408,7 +464,7 @@ def _format_deep_rag_html(
     query: str = "",
     supplements: Optional[List[str]] = None,
 ) -> str:
-    """Format validated DeepRAG answer: hide HS cards while MISSING_PRODUCT_INFO; otherwise show Top 3 8-digit HS codes with matched/unmatched comparison."""
+    """Format validated DeepRAG answer: hide HS cards while MISSING_PRODUCT_INFO; otherwise show 1 recommended + up to 3 related 8-digit HS codes with matched/unmatched comparison."""
     parts: List[str] = []
     status = str(rag_res.get("status") or "")
     raw_hs_code = rag_res.get("recommended_hs_code")
@@ -434,7 +490,7 @@ def _format_deep_rag_html(
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>'
             '</span>'
             '<div><strong>Cần bổ sung thêm thông số hàng hóa để chốt mã HS 8 chữ số</strong>'
-            '<div class="lw-rag-banner-sub">Vui lòng trả lời câu hỏi ở ô bổ sung phía dưới để hệ thống đối chiếu chính xác Top 3 mã HS.</div></div>'
+            '<div class="lw-rag-banner-sub">Vui lòng trả lời câu hỏi ở ô bổ sung phía dưới để hệ thống chốt mã HS đề xuất và đối chiếu Top 3 mã liên quan.</div></div>'
             '</div>'
         )
 
@@ -447,34 +503,25 @@ def _format_deep_rag_html(
         items_html = "".join(f"<li>{html.escape(str(m))}</li>" for m in missing_legal)
         parts.append(f"<p><strong>Lưu ý phạm vi căn cứ pháp lý:</strong></p><ul>{items_html}</ul>")
 
-    # ONLY show Top 3 strictly 8-digit leaf HS comparison cards AFTER product info is sufficient!
+    # ONLY show 1 recommended + up to 3 related strictly 8-digit leaf HS comparison cards AFTER product info is sufficient!
     raw_cands = list(rag_res.get("hs_candidates") or [])
     hs8_cands = [c for c in raw_cands if len(_hs_digits_only(c.get("hs_code"))) == 8]
     if hs8_cands and status not in {"ANSWERED", "MISSING_PRODUCT_INFO"}:
-        # Ensure recommended 8-digit HS code is first if present
-        ordered_cands: List[Dict[str, Any]] = []
-        if len(hs_digits) == 8:
-            for c in hs8_cands:
-                if _hs_digits_only(c.get("hs_code")) == hs_digits:
-                    ordered_cands.append(c)
-                    break
-        for c in hs8_cands:
-            if c not in ordered_cands:
-                ordered_cands.append(c)
-            if len(ordered_cands) >= 3:
-                break
-        top3 = ordered_cands[:3]
+        selected_cands = _select_hs_comparison_candidates(hs8_cands, hs_digits, max_related=3)
+        has_rec_in_selected = bool(
+            len(hs_digits) == 8 and any(_hs_digits_only(c.get("hs_code")) == hs_digits for c in selected_cands)
+        )
 
-        comp_map = _compare_top3_hs_candidates(
+        comp_map = _compare_hs_candidates(
             query=query,
             supplements=supplements or [],
             answer_text=answer_text,
-            top3=top3,
+            candidates=selected_cands,
             recommended_hs=hs_digits,
         )
 
         card_items: List[str] = []
-        for idx, c in enumerate(top3):
+        for idx, c in enumerate(selected_cands):
             digits = _hs_digits_only(c.get("hs_code"))
             formatted = str(c.get("hs_code_formatted") or _format_hs8_code(digits))
             chapter = str(c.get("chapter") or digits[:2])
@@ -550,11 +597,16 @@ def _format_deep_rag_html(
                 f'<div class="lw-hs-card-actions">{pdf_btn}{graph_btn}</div>'
                 f'</div>'
             )
+        section_title = (
+            f"Đối chiếu mã đề xuất & Top {len(selected_cands) - 1} mã HS 8 chữ số liên quan (Khớp / Chưa khớp)"
+            if has_rec_in_selected and len(selected_cands) > 1
+            else f"Đối chiếu Top {len(selected_cands)} mã HS 8 chữ số (Khớp / Chưa khớp)"
+        )
         parts.append(
             f'<div class="lw-hs-section">'
             f'<div class="lw-hs-section-title">'
             f'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>'
-            f' Đối chiếu Top {len(top3)} mã HS 8 chữ số (Khớp / Chưa khớp)</div>'
+            f' {html.escape(section_title)}</div>'
             f'<div class="lw-hs-compare-list">{"".join(card_items)}</div>'
             f'</div>'
         )
@@ -925,7 +977,7 @@ def handle_copilot_query(
         last_facts["deep_rag"] = {
             "status": rag_res.get("status"),
             "recommended_hs_code": rag_res.get("recommended_hs_code"),
-            "candidate_hs": [c.get("hs_code") for c in (rag_res.get("hs_candidates") or [])[:3]],
+            "candidate_hs": [c.get("hs_code") for c in (rag_res.get("hs_candidates") or [])[:4]],
         }
         llm_meta = {"provider": rag_res.get("provider"), "model": rag_res.get("model")}
 
@@ -992,7 +1044,7 @@ def handle_copilot_query(
                 "status": rag_res.get("status"),
                 "recommended_hs_code": rag_res.get("recommended_hs_code"),
                 "answer_text": rag_res.get("answer_text"),
-                "hs_candidates": (rag_res.get("hs_candidates") or [])[:3],
+                "hs_candidates": (rag_res.get("hs_candidates") or [])[:4],
                 "missing_information": rag_res.get("missing_information") or [],
             },
         }
@@ -1018,7 +1070,7 @@ def handle_copilot_query(
                 ),
             },
         ]
-        llm_res = chat_completion(messages, temperature=0.1, max_tokens=1200, fast=True)
+        llm_res = chat_completion(messages, temperature=0.1, max_tokens=None, fast=True)
         if llm_res.get("success"):
             llm_meta = {"provider": llm_res.get("provider"), "model": llm_res.get("model")}
             answer_html = markdown_to_safe_html(llm_res["content"])
