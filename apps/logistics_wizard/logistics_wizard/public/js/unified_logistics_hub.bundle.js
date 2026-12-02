@@ -3355,58 +3355,26 @@ class EmbeddedLogisticsAICopilot {
             `);
         }
 
-        // 2. Remove fixed "Hồ sơ:" dropdown from header (replaced by + attachment popover in chat input bar)
+        // 2. Clean minimalist header: remove v2.4 badge, fixed "Hồ sơ:" select, memory pill & redundant "Làm mới" button
+        this.$el('.lw-model-tag').remove();
         const $actions = this.$el('.lw-copilot-actions');
         if ($actions.length) {
-            $actions.find('.tc-select-case-group').remove();
-            if (!this.$el('#copilot-session-mem-badge').length) {
-                $actions.prepend(`
-                    <span id="copilot-session-mem-badge" class="lw-session-mem-badge" title="Mỗi đoạn hội thoại có bộ nhớ ngữ cảnh và tệp đính kèm tách biệt">
-                        <span class="lw-mem-dot"></span>
-                        <span class="lw-mem-text">Bộ nhớ phiên riêng</span>
-                    </span>
-                `);
-            }
-            const $clearBtn = this.$el('#copilot-btn-clear');
-            if ($clearBtn.length) {
-                $clearBtn.html(`
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
-                    <span>Làm mới</span>
-                `);
-            }
+            $actions.empty().hide();
         }
+        this.$el('.lw-copilot-disclaimer').text('Logistics AI Copilot · Tra cứu Biểu thuế HS & Dữ liệu ERPNext');
 
         // 3. Fix RAG Knowledge Base link route to Frappe v16 /desk/ path
         this.$el('.lw-kb-status-link').attr('href', '/desk/logistics-wizard/rag-knowledge-base#knowledge');
 
-        // 4. Inject Antigravity-style Clarification Dock + Attachments Chip Bar above input box
+        // 4. Inject minimalist Clarification Dock (questions + blank inputs + suggestions only; submits via bottom Send button) + Attachments Chip Bar
         const $inputArea = this.$el('.lw-copilot-input-area');
         if ($inputArea.length) {
             $inputArea.find('#copilot-followup-banner').remove();
             if (!this.$el('#copilot-clarify-dock').length) {
                 $inputArea.prepend(`
                     <div id="copilot-clarify-dock" class="lw-clarify-dock" style="display:none;">
-                        <div class="lw-clarify-dock-head">
-                            <div class="lw-clarify-dock-title-wrap">
-                                <span class="lw-clarify-pulse"></span>
-                                <span class="lw-clarify-dock-title">AI cần bổ sung thông tin để đối chiếu chính xác</span>
-                                <span id="copilot-clarify-count" class="lw-clarify-count">0 câu hỏi</span>
-                            </div>
-                            <button type="button" id="copilot-btn-force-new-q" class="lw-clarify-dismiss-btn" title="Bỏ qua và hỏi chủ đề khác">
-                                Hỏi chủ đề mới
-                            </button>
-                        </div>
-                        <div class="lw-clarify-dock-context">
-                            Câu hỏi gốc: <strong id="copilot-clarify-orig-q"></strong>
-                        </div>
+                        <button type="button" id="copilot-btn-force-new-q" class="lw-clarify-close-x" title="Đóng câu hỏi bổ sung">&times;</button>
                         <div id="copilot-clarify-questions" class="lw-clarify-dock-body"></div>
-                        <div class="lw-clarify-dock-foot">
-                            <span class="lw-clarify-hint">Điền trực tiếp vào ô trống bên trên rồi nhấn Enter hoặc bấm Gửi</span>
-                            <button type="button" id="copilot-btn-submit-clarify" class="lw-clarify-submit-btn">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-                                <span>Gửi câu trả lời bổ sung</span>
-                            </button>
-                        </div>
                     </div>
                     <div id="copilot-attachments-bar" class="lw-attachments-bar" style="display:none;"></div>
                 `);
@@ -3624,6 +3592,17 @@ class EmbeddedLogisticsAICopilot {
         this.update_clarification_dock(workingState);
     }
 
+    sync_send_button_state() {
+        const mainTxt = (this.$el('#copilot-input-textarea').val() || '').trim();
+        let hasClarify = false;
+        this.$el('.lw-clarify-answer-input').each(function () {
+            if (String($(this).val() || '').trim().length > 0) {
+                hasClarify = true;
+            }
+        });
+        this.$el('#copilot-btn-send').prop('disabled', !(mainTxt.length > 0 || hasClarify));
+    }
+
     update_clarification_dock(workingState) {
         const $dock = this.$el('#copilot-clarify-dock');
         if (!$dock.length) return;
@@ -3636,8 +3615,6 @@ class EmbeddedLogisticsAICopilot {
         this.pendingQuestions = pending;
 
         if (pending.length > 0 && !this.forceNextNewQuestion) {
-            this.$el('#copilot-clarify-count').text(`${pending.length} câu hỏi`);
-            this.$el('#copilot-clarify-orig-q').text(activeQ.length > 90 ? activeQ.slice(0, 90) + '…' : (activeQ || 'Yêu cầu đang phân tích'));
             const rowsHtml = pending.map((qText, idx) => {
                 const chips = this.suggest_chips_for_question(qText);
                 const chipsHtml = chips.length
@@ -3655,7 +3632,7 @@ class EmbeddedLogisticsAICopilot {
                             class="lw-clarify-answer-input"
                             data-q-idx="${idx}"
                             data-question="${frappe.utils.escape_html(String(qText))}"
-                            placeholder="Nhập câu trả lời bổ sung cho câu hỏi ${idx + 1}..."
+                            placeholder="Nhập câu trả lời..."
                             autocomplete="off"
                         />
                         ${chipsHtml}
@@ -3663,43 +3640,45 @@ class EmbeddedLogisticsAICopilot {
                 `;
             }).join('');
             this.$el('#copilot-clarify-questions').html(rowsHtml);
-            $dock.slideDown(160, () => {
+            $dock.slideDown(150, () => {
                 this.$el('#copilot-clarify-ans-0').focus();
                 this.scroll_to_bottom();
             });
-            this.$el('#copilot-input-textarea').attr('placeholder', 'Hoặc nhập nhanh bổ sung tại đây (Enter gửi)...');
+            this.$el('#copilot-input-textarea').attr('placeholder', 'Nhập thêm ghi chú (tuỳ chọn) hoặc bấm nút gửi bên phải...');
         } else {
-            $dock.slideUp(130);
+            $dock.slideUp(120);
             this.$el('#copilot-clarify-questions').empty();
-            this.$el('#copilot-input-textarea').attr('placeholder', 'Hỏi AI Copilot về mã HS, Thông tư 85, Landed Cost... Bấm + để đính kèm Hồ sơ / Vận đơn (Enter gửi)');
+            this.$el('#copilot-input-textarea').attr('placeholder', 'Hỏi AI Copilot về mã HS, Thông tư 85, Landed Cost... Bấm + để đính kèm Hồ sơ / Vận đơn');
         }
+        this.sync_send_button_state();
     }
 
-    submit_clarification_dock() {
-        const $inputs = this.$el('.lw-clarify-answer-input');
-        if (!$inputs.length) return;
+    submit_active_input() {
         const pairs = [];
-        $inputs.each(function () {
+        this.$el('.lw-clarify-answer-input').each(function () {
             const ans = String($(this).val() || '').trim();
             const q = String($(this).data('question') || '').trim();
             if (ans) {
                 pairs.push({ q, ans });
             }
         });
-        if (!pairs.length) {
-            const $first = $inputs.first();
-            $first.addClass('is-error').focus();
-            setTimeout(() => $first.removeClass('is-error'), 1200);
-            if (typeof frappe !== 'undefined' && frappe.show_alert) {
-                frappe.show_alert({ message: 'Vui lòng nhập ít nhất 1 câu trả lời bổ sung vào ô trống.', indicator: 'orange' });
+        const extraTxt = (this.$el('#copilot-input-textarea').val() || '').trim();
+        let combined = '';
+        if (pairs.length > 0) {
+            combined = pairs.length === 1
+                ? pairs[0].ans
+                : pairs.map(p => `- ${p.q}: ${p.ans}`).join('\n');
+            if (extraTxt) {
+                combined = `${combined}\n${extraTxt}`;
             }
-            return;
+            this.$el('#copilot-clarify-dock').slideUp(120);
+            this.$el('#copilot-clarify-questions').empty();
+        } else {
+            combined = extraTxt;
         }
-        const combined = pairs.length === 1
-            ? pairs[0].ans
-            : pairs.map(p => `- ${p.q}: ${p.ans}`).join('\n');
-        this.$el('#copilot-clarify-dock').slideUp(120);
-        this.send_message(combined);
+        if (combined) {
+            this.send_message(combined);
+        }
     }
 
     update_live_stepper($msg, stepText) {
@@ -4046,7 +4025,7 @@ class EmbeddedLogisticsAICopilot {
             self.update_session_badge();
         });
 
-        // Antigravity Clarification Dock: Quick-fill chip fills that specific blank input box
+        // Minimalist Clarification Dock: Quick-fill chip fills that specific blank input box & activates bottom Send button
         $root.off('click' + ns, '.lw-clarify-quick-chip').on('click' + ns, '.lw-clarify-quick-chip', function () {
             const idx = $(this).data('q-idx');
             const val = String($(this).data('val') || '').trim();
@@ -4056,10 +4035,16 @@ class EmbeddedLogisticsAICopilot {
                 $inp.val(val).focus();
                 $(this).siblings('.lw-clarify-quick-chip').removeClass('selected');
                 $(this).addClass('selected');
+                self.sync_send_button_state();
             }
         });
 
-        // Antigravity Clarification Dock: Enter advances to next blank input or submits all answers
+        // Sync bottom Send button whenever user types into any clarification input
+        $root.off('input' + ns, '.lw-clarify-answer-input').on('input' + ns, '.lw-clarify-answer-input', function () {
+            self.sync_send_button_state();
+        });
+
+        // Clarification Dock: Enter advances to next blank input or submits via unified Send flow
         $root.off('keydown' + ns, '.lw-clarify-answer-input').on('keydown' + ns, '.lw-clarify-answer-input', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -4069,17 +4054,12 @@ class EmbeddedLogisticsAICopilot {
                 if ($nextEmpty.length) {
                     $nextEmpty.focus();
                 } else {
-                    self.submit_clarification_dock();
+                    self.submit_active_input();
                 }
             }
         });
 
-        // Antigravity Clarification Dock: Submit button
-        $root.off('click' + ns, '#copilot-btn-submit-clarify').on('click' + ns, '#copilot-btn-submit-clarify', function () {
-            self.submit_clarification_dock();
-        });
-
-        // Force new question in Clarification Dock
+        // Dismiss Clarification Dock via subtle close X
         $root.off('click' + ns, '#copilot-btn-force-new-q').on('click' + ns, '#copilot-btn-force-new-q', function () {
             self.forceNextNewQuestion = true;
             self.update_clarification_dock(null);
@@ -4132,28 +4112,22 @@ class EmbeddedLogisticsAICopilot {
             self.send_message(prompt);
         });
 
-        // Send Button Click
+        // Unified Send Button Click (sends clarification answers and/or main textarea)
         $root.off('click' + ns, '#copilot-btn-send').on('click' + ns, '#copilot-btn-send', function () {
-            const txt = (self.$el('#copilot-input-textarea').val() || '').trim();
-            if (txt) {
-                self.send_message(txt);
-            }
+            self.submit_active_input();
         });
 
         // Auto-expanding textarea & Enter key to send (Shift+Enter newline)
         $root.off('input' + ns, '#copilot-input-textarea').on('input' + ns, '#copilot-input-textarea', function () {
             this.style.height = 'auto';
             this.style.height = Math.min(this.scrollHeight, 160) + 'px';
-            self.$el('#copilot-btn-send').prop('disabled', $(this).val().trim().length === 0);
+            self.sync_send_button_state();
         });
 
         $root.off('keydown' + ns, '#copilot-input-textarea').on('keydown' + ns, '#copilot-input-textarea', function (e) {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                const txt = $(this).val().trim();
-                if (txt) {
-                    self.send_message(txt);
-                }
+                self.submit_active_input();
             }
         });
 

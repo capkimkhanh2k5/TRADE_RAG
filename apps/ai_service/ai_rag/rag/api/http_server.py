@@ -104,7 +104,7 @@ def _cache_key(full_query: str, model_preset: str) -> str:
     norm = " ".join(full_query.strip().lower().split())
     digest = hashlib.sha256(f"{norm}|{model_preset}".encode("utf-8")).hexdigest()[:32]
     snap = _runtime.get("snapshot") or "unknown"
-    return f"deeprag:v2:{snap}:{digest}"
+    return f"deeprag:v3:{snap}:{digest}"
 
 
 def _cache_get(key: str) -> Optional[Dict[str, Any]]:
@@ -221,38 +221,143 @@ def health() -> Dict[str, Any]:
     }
 
 
-def _extract_hs_candidates(result: Dict[str, Any]) -> List[Dict[str, Any]]:
-    raw = result.get("hs_candidates") or result.get("candidates") or []
+def _hs_digits(code: str) -> str:
+    return "".join(ch for ch in str(code or "") if ch.isdigit())
+
+
+def _format_hs8(digits: str) -> str:
+    d = _hs_digits(digits)
+    if len(d) == 8:
+        return f"{d[:4]}.{d[4:6]}.{d[6:8]}"
+    if len(d) == 6:
+        return f"{d[:4]}.{d[4:6]}"
+    if len(d) == 4:
+        return f"{d[:2]}.{d[2:4]}"
+    return d
+
+
+def _clean_tariff_label(text: str) -> str:
+    t = " ".join(str(text or "").split()).strip()
+    while t and t[0] in "-–—• ":
+        t = t[1:].strip()
+    return t.rstrip(":").strip()
+
+
+def _enrich_hs8_candidate(item: Dict[str, Any], graph: Any = None) -> Optional[Dict[str, Any]]:
+    raw_code = str(item.get("ahtn8") or item.get("code") or "").strip()
+    digits = _hs_digits(raw_code)
+    if len(digits) != 8:
+        return None
+
+    node_id = str(item.get("id") or "").strip()
+    rec = (graph.records.get(node_id) if graph is not None and node_id else None) or item
+    heading = str(rec.get("heading") or digits[:4]).strip()
+    chapter = str(rec.get("chapter") or digits[:2]).strip()
+    formatted_code = _format_hs8(digits)
+    sub_code = f"{digits[:4]}.{digits[4:6]}"
+    head_code = f"{digits[:2]}.{digits[2:4]}"
+
+    heading_text = ""
+    subheading_text = ""
+    branch_labels: List[str] = []
+
+    if graph is not None and node_id:
+        for anc_id in graph.ancestors(node_id):
+            anc_rec = graph.records.get(anc_id) or {}
+            anc_digits = _hs_digits(anc_rec.get("code") or "")
+            anc_txt = _clean_tariff_label(anc_rec.get("source_text") or "")
+            if anc_digits == heading and anc_txt and not heading_text:
+                heading_text = anc_txt[:220]
+            elif anc_digits == digits[:6] and anc_txt and not subheading_text:
+                subheading_text = anc_txt[:220]
+
+        ctx_nodes = []
+        for ctx_id in graph.contexts.get(node_id, set()):
+            md = graph.nodes.get(ctx_id) or {}
+            depth = int(md.get("depth") or 0)
+            lbl = _clean_tariff_label(md.get("source_text") or md.get("raw_pdf_text") or "")
+            if lbl:
+                ctx_nodes.append((depth, ctx_id, lbl))
+        ctx_nodes.sort(key=lambda x: (x[0], x[1]))
+        for _, _, lbl in ctx_nodes:
+            if lbl not in branch_labels:
+                branch_labels.append(lbl)
+
+    branch_context = " → ".join(branch_labels)
+    crumb_parts = [f"Chương {chapter}", f"Nhóm {head_code}", f"Phân nhóm {sub_code}"]
+    if branch_context:
+        crumb_parts.append(f"Nhánh: {branch_context}")
+    crumb_parts.append(f"Mã HS {formatted_code}")
+    breadcrumb = " → ".join(crumb_parts)
+
+    locator = rec.get("locator") or item.get("locator") or {}
+    pages = list(locator.get("physical_pages") or [])
+    if not pages and locator.get("physical_page") is not None:
+        pages = [locator.get("physical_page")]
+
+    leaf_desc = str(rec.get("source_text") or item.get("source_text") or "").strip()
+    return {
+        "id": node_id,
+        "hs_code": digits,
+        "hs_code_formatted": formatted_code,
+        "dataset": str(rec.get("dataset") or item.get("dataset") or "tt31"),
+        "chapter": chapter,
+        "heading": heading,
+        "heading_text": heading_text,
+        "subheading_text": subheading_text,
+        "branch_context": branch_context,
+        "breadcrumb": breadcrumb[:320],
+        "description": leaf_desc[:260],
+        "document": str(locator.get("document") or ""),
+        "page": pages[0] if pages else None,
+        "score": round(float(item.get("score") or item.get("rerank_score") or 0.0), 4),
+    }
+
+
+def _extract_hs_candidates(result: Dict[str, Any], graph: Any = None) -> List[Dict[str, Any]]:
+    """Extract strictly 8-digit final HS leaf candidates enriched with full hierarchy & BranchContext."""
+    raw = list(result.get("hs_candidates") or result.get("candidates") or [])
     out: List[Dict[str, Any]] = []
-    seen = set()
+    seen: set[str] = set()
+    non_leaf_ids: List[tuple[str, float]] = []
+
     for item in raw:
-        code = str(item.get("code") or item.get("ahtn8") or "").strip()
-        if not code or code in seen:
-            continue
-        seen.add(code)
-        heading = str(item.get("heading") or (code[:4] if len(code) >= 4 else "")).strip()
-        chapter = str(item.get("chapter") or (code[:2] if len(code) >= 2 else "")).strip()
-        breadcrumb = str(item.get("breadcrumb") or item.get("hierarchy") or "").strip()
-        locator = item.get("locator") or {}
-        pages = list(locator.get("physical_pages") or [])
-        if not pages and locator.get("physical_page") is not None:
-            pages = [locator.get("physical_page")]
-        out.append(
-            {
-                "id": str(item.get("id") or ""),
-                "hs_code": code,
-                "dataset": str(item.get("dataset") or "tt31"),
-                "chapter": chapter,
-                "heading": heading,
-                "breadcrumb": breadcrumb[:260],
-                "description": str(item.get("source_text") or "")[:240],
-                "document": str(locator.get("document") or ""),
-                "page": pages[0] if pages else None,
-                "score": round(float(item.get("score") or item.get("rerank_score") or 0.0), 4),
-            }
-        )
-        if len(out) >= 5:
-            break
+        enriched = _enrich_hs8_candidate(item, graph)
+        if enriched is not None:
+            code = enriched["hs_code"]
+            if code not in seen:
+                seen.add(code)
+                out.append(enriched)
+            if len(out) >= 6:
+                break
+        else:
+            nid = str(item.get("id") or "").strip()
+            if nid:
+                non_leaf_ids.append((nid, float(item.get("score") or item.get("rerank_score") or 0.0)))
+
+    # If retrieval returned only 4/6-digit group nodes, expand their actual 8-digit leaf children from graph
+    if len(out) < 3 and graph is not None and non_leaf_ids:
+        from collections import deque
+
+        for root_id, parent_score in non_leaf_ids:
+            q = deque([root_id])
+            visited = {root_id}
+            while q and len(out) < 6:
+                cur = q.popleft()
+                for child_id in sorted(graph.children.get(cur, set())):
+                    if child_id in visited:
+                        continue
+                    visited.add(child_id)
+                    child_rec = graph.records.get(child_id)
+                    if child_rec:
+                        enriched = _enrich_hs8_candidate({**child_rec, "score": parent_score}, graph)
+                        if enriched is not None and enriched["hs_code"] not in seen:
+                            seen.add(enriched["hs_code"])
+                            out.append(enriched)
+                            if len(out) >= 6:
+                                break
+                            continue
+                    q.append(child_id)
     return out
 
 
@@ -369,7 +474,7 @@ def _execute_deep_rag(
         retrieval_timings = dict(result.get("timings") or {})
         retrieval_timings["planner_ms"] = planner_ms
         logger.info("DeepRAG retrieval timings: %s", retrieval_timings)
-        hs_candidates = _extract_hs_candidates(result)
+        hs_candidates = _extract_hs_candidates(result, graph)
 
         _progress("Đang đóng gói ngữ cảnh đồ thị pháp lý (Chú giải, GIR, phân cấp HS)...")
         packing_started = time.perf_counter()
@@ -430,12 +535,31 @@ def _execute_deep_rag(
     status = str(ans_obj.get("status") or "REQUIRES_REVIEW")
     missing_info = list(ans_obj.get("missing_information") or [])
     missing_legal = list(ans_obj.get("missing_legal_evidence") or [])
-    recommended_hs = (
+    raw_rec_hs = (
         ans_obj.get("hs_code")
         or ans_obj.get("recommended_hs_code")
         or diagnostics.get("candidate_hs_code")
-        or (hs_candidates[0]["hs_code"] if status == "RECOMMENDATION" and hs_candidates else None)
+        or ""
     )
+    rec_digits = _hs_digits(raw_rec_hs)
+    recommended_hs: Optional[str] = None
+    if len(rec_digits) == 8:
+        recommended_hs = rec_digits
+    elif rec_digits and hs_candidates:
+        # Never present a 4/6-digit heading/subheading as the final HS code: resolve to top matching 8-digit leaf
+        matching = [c["hs_code"] for c in hs_candidates if c["hs_code"].startswith(rec_digits)]
+        recommended_hs = matching[0] if matching else (hs_candidates[0]["hs_code"] if status == "RECOMMENDATION" else None)
+    elif status == "RECOMMENDATION" and hs_candidates:
+        recommended_hs = hs_candidates[0]["hs_code"]
+
+    # Ensure recommended 8-digit HS code is included & enriched in hs_candidates
+    if recommended_hs and not any(c["hs_code"] == recommended_hs for c in hs_candidates):
+        for rec in (graph.records.values() if graph is not None else []):
+            if _hs_digits(rec.get("ahtn8") or rec.get("code") or "") == recommended_hs:
+                enriched_rec = _enrich_hs8_candidate(rec, graph)
+                if enriched_rec is not None:
+                    hs_candidates = [enriched_rec, *hs_candidates[:5]]
+                break
 
     payload: Dict[str, Any] = {
         "success": True,
