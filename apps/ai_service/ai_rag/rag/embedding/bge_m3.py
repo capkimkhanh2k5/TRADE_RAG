@@ -13,16 +13,19 @@ from rag.utils.files import digest, write_json
 
 class Embedder:
     def __init__(self, cfg: dict | None = None) -> None:
-        import torch
         from FlagEmbedding import BGEM3FlagModel
         from huggingface_hub import snapshot_download
 
+        from rag.utils.hardware import configure_torch_runtime
+
         self.cfg = cfg or retrieval_config()
-        torch.set_num_threads(self.cfg.get("torch_num_threads", 4))
+        hw = configure_torch_runtime()
+        self.runtime_device = hw["device"]
         model_path = snapshot_download(
             self.cfg["model"], revision=self.cfg["revision"], ignore_patterns=["*.onnx", "onnx/*"]
         )
         revision = Path(model_path).name
+        # Keep profile pinned to cfg['device']/float32 so PostgreSQL profile_id remains unchanged across hosts
         self.profile = {
             "model": self.cfg["model"],
             "revision": revision,
@@ -33,7 +36,11 @@ class Embedder:
             "device": self.cfg["device"],
         }
         self.profile_id = digest(self.profile)[:24]
-        self.model = BGEM3FlagModel(model_path, devices=self.cfg["device"], use_fp16=False)
+        self.model = BGEM3FlagModel(
+            model_path,
+            devices=self.runtime_device,
+            use_fp16=self.runtime_device.startswith("cuda"),
+        )
         self.cache = ROOT / "artifacts/embeddings" / self.profile_id
         self.cache.mkdir(parents=True, exist_ok=True)
         write_json(self.cache / "profile.json", self.profile)
@@ -53,9 +60,11 @@ class Embedder:
                 dense = validate_vectors(saved["dense"], len(texts))
             sparse = json.loads(sparse_path.read_text()) if self.cfg["sparse"] else []
         else:
+            dev = getattr(self, "runtime_device", self.cfg["device"])
+            enc_batch = 16 if dev.startswith("cuda") else (8 if dev == "mps" else self.cfg["batch_size"])
             output = self.model.encode(
                 texts,
-                batch_size=self.cfg["batch_size"],
+                batch_size=enc_batch,
                 max_length=self.cfg["max_length"],
                 return_dense=True,
                 return_sparse=self.cfg["sparse"],

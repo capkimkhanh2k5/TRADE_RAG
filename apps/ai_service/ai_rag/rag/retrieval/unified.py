@@ -85,11 +85,14 @@ def hs_projection(rows: list[dict], limit: int = 10) -> list[dict]:
 
 
 def make_encoder(name: str) -> CrossEncoder:
-    import torch
+    from rag.utils.hardware import resolve_device, resolve_rerank_batch_size
 
+    cfg = dict(MODELS[name])
+    device = resolve_device()
+    cfg["batch_size"] = resolve_rerank_batch_size(cfg["backend"], device, int(cfg.get("batch_size") or 4))
     return CrossEncoder(
-        **MODELS[name],
-        device="mps" if torch.backends.mps.is_available() else "cpu",
+        **cfg,
+        device=device,
         max_length=2048,
         instruction=INSTRUCTION if name == "qwen" else None,
     )

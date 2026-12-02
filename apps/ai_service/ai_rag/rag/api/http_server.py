@@ -134,14 +134,17 @@ def _cache_set(key: str, payload: Dict[str, Any]) -> None:
 async def lifespan(_app: FastAPI):
     t0 = time.perf_counter()
     try:
-        import torch
+        from rag.utils.hardware import configure_torch_runtime
 
-        torch_threads = int(os.getenv("TORCH_NUM_THREADS", "4"))
-        if torch_threads > 0:
-            torch.set_num_threads(torch_threads)
+        hw = configure_torch_runtime()
+        _runtime["hardware"] = hw
         logger.info(
-            "Warming up DeepRAG service (BGE-M3 + Cascade Reranker + Graph + LLM Client, torch_threads=%d)...",
-            torch.get_num_threads(),
+            "Warming up DeepRAG service (device=%s, cpu_count=%s, torch_threads=%s, cuda=%s, mps=%s)...",
+            hw["device"],
+            hw["cpu_count"],
+            hw["torch_threads"],
+            hw["cuda_available"],
+            hw["mps_available"],
         )
         client = RAGClient(model_preset=RAG_MODEL_PRESET, allow_fallback=True)
         conn = connect()
@@ -214,6 +217,7 @@ def health() -> Dict[str, Any]:
         "snapshot": _runtime["snapshot"],
         "profile": _runtime["profile"],
         "warm_models": _runtime["warm_models"],
+        "hardware": _runtime.get("hardware"),
         "redis_connected": _runtime["redis"] is not None,
         "load_seconds": _runtime["load_seconds"],
         "load_error": _runtime["load_error"],

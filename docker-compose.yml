@@ -335,12 +335,9 @@ services:
       - frappe_network
     environment:
       QUYET_MODEL_ID: chinhnc/Quyet-1.0-Small
-      QUYET_DEVICE: cpu
+      QUYET_DEVICE: ${QUYET_DEVICE:-auto}
       ROUTER_CONFIDENCE_THRESHOLD: "0.70"
-      TORCH_NUM_THREADS: "4"
-      OMP_NUM_THREADS: "4"
-      OPENBLAS_NUM_THREADS: "4"
-      MKL_NUM_THREADS: "4"
+      TORCH_NUM_THREADS: ${TORCH_NUM_THREADS:-auto}
       HF_HOME: /root/.cache/huggingface
     ports:
       - "127.0.0.1:8002:8002"
@@ -372,10 +369,8 @@ services:
       CLIPROXYAPI_TRANSPORT_RETRIES: "0"
       RAG_REDIS_CACHE_URL: redis://redis-cache:6379/1
       RAG_PREWARM_CASCADE: "true"
-      TORCH_NUM_THREADS: "4"
-      OMP_NUM_THREADS: "4"
-      OPENBLAS_NUM_THREADS: "4"
-      MKL_NUM_THREADS: "4"
+      RAG_DEVICE: ${RAG_DEVICE:-auto}
+      TORCH_NUM_THREADS: ${TORCH_NUM_THREADS:-auto}
       HF_HOME: /root/.cache/huggingface
     ports:
       - "127.0.0.1:8001:8001"

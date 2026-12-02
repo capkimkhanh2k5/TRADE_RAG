@@ -31,7 +31,7 @@ class CrossEncoder:
         self.last_token_only = last_token_only
         path = snapshot_download(model, revision=revision, ignore_patterns=["*.onnx", "onnx/*"])
         if backend == "cross_encoder":
-            self.model = FlagReranker(path, use_fp16=False, devices=device)
+            self.model = FlagReranker(path, use_fp16=(device != "cpu"), devices=device)
         elif backend == "flag_llm":
             self.model = FlagLLMReranker(path, use_fp16=device != "cpu", devices=device)
             if last_token_only:
@@ -56,12 +56,18 @@ class CrossEncoder:
             tokenizer = AutoTokenizer.from_pretrained(
                 path, revision=revision, local_files_only=True, padding_side="left"
             )
+            if device.startswith("cuda") and torch.cuda.is_bf16_supported():
+                qwen_dtype = torch.bfloat16
+            elif device != "cpu":
+                qwen_dtype = torch.float16
+            else:
+                qwen_dtype = torch.float32
             self.network = (
                 AutoModelForCausalLM.from_pretrained(
                     path,
                     revision=revision,
                     local_files_only=True,
-                    torch_dtype=torch.float16 if device != "cpu" else torch.float32,
+                    torch_dtype=qwen_dtype,
                 )
                 .to(device)
                 .eval()
