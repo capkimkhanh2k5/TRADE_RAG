@@ -12,7 +12,7 @@ Mỗi mục phải có anchor là trích đoạn nguyên văn trong câu hỏi, 
 Không suy đoán thông số, cấu tạo, vật liệu, kích thước, công suất, tính năng, công dụng,
 dạng nhập khẩu hoặc xuất xứ chưa được cung cấp. Không thêm mã HS, số hoặc đơn vị đo.
 Không đưa điều kiện pháp lý vào mô tả sản phẩm để làm cho nó phù hợp một mã.
-Tôn trọng phủ định, mục đích câu hỏi và thông tin đính chính ở lượt bổ sung mới nhất; tuyệt đối không tạo từ khóa tìm kiếm (terms) cho các loại hàng đã bị phủ định hoặc loại trừ rõ ràng (như "không phải xe tải hay xe buýt", "không dùng cho máy bay").
+Tôn trọng phủ định, mục đích câu hỏi và thông tin đính chính ở lượt bổ sung mới nhất; không tạo từ khóa tìm kiếm (terms) cho các đối tượng, chủng loại, vật liệu hoặc công dụng chỉ được nêu dưới dạng phủ định hay loại trừ.
 Nếu hỏi về phụ kiện, linh kiện, vỏ, bộ phận hoặc vật liệu của một sản phẩm thì tìm
 chính đối tượng đó; không biến nó thành sản phẩm hoàn chỉnh được nhắc để mô tả tương thích.
 Tên không rõ nghĩa thì không đoán loại hàng. Không cần mở rộng thì trả terms rỗng.
