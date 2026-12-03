@@ -15,6 +15,18 @@ for(const name of ['unified_logistics_hub.js','unified_logistics_hub.bundle.js']
  test(name+': close posts captured case ID and relies on backend recheck',()=>{
   const h=harness(true);h.c.attempt_close_case();h.c.currentData={case_id:'OTHER'};h.confirm();assert.equal(h.calls.length,1);assert.equal(h.calls[0].type,'POST');assert.equal(h.calls[0].args.case_id,'QA');
  });
+ test(name+': server ValidationError displays every escaped reason and refreshes current Case',()=>{
+  const h=harness(true);h.c.currentCaseId='QA';h.c.load_case=id=>{h.c.reloaded=id;};h.c.attempt_close_case();h.confirm();
+  const messages=JSON.stringify([JSON.stringify({message:'GATE_LCV: <unsafe>'}),JSON.stringify({message:'GATE_CLEARING: balance is not zero'})]);
+  h.calls[0].error({responseJSON:{exc_type:'ValidationError',_server_messages:messages}});
+  assert.equal(h.messages.at(-1).indicator,'red');assert.match(h.messages.at(-1).message,/GATE_LCV: &lt;unsafe&gt;/);
+  assert.match(h.messages.at(-1).message,/GATE_CLEARING/);assert.equal(h.c.reloaded,'QA');assert.equal(h.calls.length,1);
+ });
+ test(name+': malformed/transport close failure uses fallback and never reloads another Case',()=>{
+  const h=harness(true);h.c.currentCaseId='OTHER';h.c.load_case=id=>{h.c.reloaded=id;};h.c.attempt_close_case();h.confirm();
+  h.calls[0].error({responseJSON:{_server_messages:'not JSON'}});
+  assert.match(h.messages.at(-1).message,/Stage Gate/);assert.equal(h.c.reloaded,undefined);
+ });
  test(name+': four gate states and evidence are rendered without raw HTML',()=>{
   const gate=source.slice(source.indexOf('// 14. Quick Actions & Stage Gate'),source.indexOf('class ShipmentTrackingHub'));
   assert.match(gate,/NOT_APPLICABLE/);assert.match(gate,/UNVERIFIED/);assert.match(gate,/escape\(g.reason\)/);assert.match(gate,/evidenceHtml\(g.evidence\)/);assert.doesNotMatch(gate,/JSON.stringify\(g.evidence/);

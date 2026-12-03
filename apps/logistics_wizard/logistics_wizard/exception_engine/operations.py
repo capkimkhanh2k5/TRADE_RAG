@@ -7,6 +7,8 @@ from .rule_evaluator import evaluate_8_exception_rules, compute_trade_case_healt
 
 ACTIVE = ('Open','Investigating','Acknowledged','Pending Vendor','Escalated')
 SEVERITY = {'Info':0,'Warning':1,'High':2,'Critical':3}
+WAREHOUSE_RESPONSIBILITIES = ('Trưởng kho','Phụ trách bảo hiểm')
+WAREHOUSE_ACTION_TITLES = tuple(label+': Xử lý chênh lệch nhập kho' for label in WAREHOUSE_RESPONSIBILITIES)
 
 
 def live():
@@ -174,6 +176,10 @@ def raise_exception_from_rule(case_id, rule_code, exception_type, severity, titl
     tc=case(case_id,lock=True)
     if tc.status in ('Closed','Cancelled','Completed'):frappe.throw('Case đã đóng/hủy.')
     enabled_user(assigned_to)
+    if exception_type=='Warehouse Discrepancy':
+        responsibility_note='Trách nhiệm: '+' và '.join(WAREHOUSE_RESPONSIBILITIES)+'.'
+        if responsibility_note not in (description or ''):
+            description=(description or '')+'\n'+responsibility_note
     if shipment_tracking:
         st=access(frappe.get_doc('Shipment Tracking',shipment_tracking))
         linked=st.trade_case==case_id or tc.shipment_tracking==st.name or any(r.shipment_tracking==st.name for r in tc.get('shipments',[]))
@@ -232,15 +238,22 @@ def get_case_exceptions_summary(case_id,as_of_date=None):
     # Format through the existing contract, using permission-checked real rows.
     excs=exceptions(case_id)
     active=[e for e in excs if e['status'] in ACTIVE]
-    active.sort(key=lambda e:(-SEVERITY[e['severity']],str(e.get('due_date') or '9999'),e['name']))
     today=getdate(as_of_date) if as_of_date else getdate()
+    signals=collect(case_id,as_of_date)
+    customs=signals.get('customs') or {}
+    red_export=signals.get('trade_type')=='Export' and customs.get('channel')=='Red' and customs.get('clearance_status')!='CLEARED'
+    def port_lead(e):
+        return bool(red_export and e['rule_code']=='RULE_03_CUSTOMS_OVERDUE' and e['exception_type']=='Customs Hold' and e['severity']=='Critical')
+    active.sort(key=lambda e:(not port_lead(e),-SEVERITY[e['severity']],str(e.get('due_date') or '9999'),e['name']))
     items=[dict(id=e['name'],rule_code=e['rule_code'],exception_type=e['exception_type'],severity=e['severity'].upper(),
         title=e['title'],owner=e['assigned_to'] or 'Unassigned',department=e['department'],due_date=str(e['due_date']) if e['due_date'] else None,
         status=e['status'],escalation_level=e['escalation_level'],source_module=e['source_module'],shipment_tracking=e['shipment_tracking'],
+        port_lead_assignment=port_lead(e),
+        responsibilities=[dict(label=label,action_title=title) for label,title in zip(WAREHOUSE_RESPONSIBILITIES,WAREHOUSE_ACTION_TITLES)] if e['exception_type']=='Warehouse Discrepancy' else [],
         can_write=bool(frappe.has_permission('Shipment Exception','write',frappe.get_doc('Shipment Exception',e['name'])))) for e in active]
     return dict(case_id=case_id,total_open=len(active),critical_count=sum(e['severity']=='Critical' for e in active),all_count=len(excs),items=items,
         overdue=sum(bool(e['due_date'] and getdate(e['due_date'])<today) for e in active),
-        due_soon=sum(bool(e['due_date'] and 0<=(getdate(e['due_date'])-today).days<=2) for e in active),health=health(case_id,excs=excs))
+        due_soon=sum(bool(e['due_date'] and 0<=(getdate(e['due_date'])-today).days<=2) for e in active),health=health(case_id,signals=signals,excs=excs))
 
 
 def exception_doc(name):
@@ -296,6 +309,14 @@ def resolve_exception(exception_name,resolution_notes,status='Resolved',user=Non
     return dict(success=True,name=doc.name,case_id=doc.trade_case,status=doc.status,resolved_by=doc.resolved_by)
 
 
+def warehouse_action_name(case_id,exception_name,title,exclude=None):
+    # A locking read sees a concurrent commit even if this transaction already read the Case.
+    names=frappe.db.sql('''select name from `tabTrade Action Item`
+        where trade_case=%s and shipment_exception=%s and action_title=%s and name!=%s
+        order by creation asc limit 1 for update''',(case_id,exception_name,title,exclude or ''))
+    return names[0][0] if names else None
+
+
 def create_action_item(case_id,action_title,department='Logistics',owner_user=None,owner_name=None,due_date=None,
                        priority='Medium',shipment_exception=None,notes=None):
     case(case_id,lock=True);enabled_user(owner_user)
@@ -303,6 +324,16 @@ def create_action_item(case_id,action_title,department='Logistics',owner_user=No
     if shipment_exception:
         exc=access(frappe.get_doc('Shipment Exception',shipment_exception))
         if exc.trade_case!=case_id:frappe.throw('Exception không thuộc Trade Case.')
+        if exc.exception_type=='Warehouse Discrepancy' and action_title in WAREHOUSE_ACTION_TITLES:
+            require_assignment(owner_user,due_date)
+            if not frappe.has_permission('Trade Action Item','create'):
+                frappe.throw('Không đủ quyền tạo Trade Action Item.',frappe.PermissionError)
+            # The Case lock serializes retries; completed work is reused too, never reopened.
+            existing_name=warehouse_action_name(case_id,shipment_exception,action_title)
+            if existing_name:
+                existing=access(frappe.get_doc('Trade Action Item',existing_name))
+                return dict(success=True,name=existing.name,case_id=case_id,action_title=existing.action_title,status=existing.status,created=False)
+            department=exc.department or 'Warehouse'
     doc=frappe.get_doc(dict(doctype='Trade Action Item',trade_case=case_id,shipment_exception=shipment_exception,
         action_title=action_title,department=department,owner_user=owner_user,
         owner_name=frappe.db.get_value('User',owner_user,'full_name') if owner_user else None,
@@ -419,6 +450,12 @@ def validate_action(doc):
         if exc.trade_case!=doc.trade_case:frappe.throw('Action Item và Exception phải cùng Trade Case.')
     doc.owner_name=frappe.db.get_value('User',doc.owner_user,'full_name') if doc.owner_user else None
     old=doc.get_doc_before_save()
+    if doc.shipment_exception and exc.exception_type=='Warehouse Discrepancy':
+        if old and old.action_title in WAREHOUSE_ACTION_TITLES and old.action_title!=doc.action_title:
+            frappe.throw('Giữ nội dung định danh trách nhiệm kho/bảo hiểm; bổ sung chi tiết trong ghi chú.')
+        if doc.action_title in WAREHOUSE_ACTION_TITLES:
+            if warehouse_action_name(doc.trade_case,doc.shipment_exception,doc.action_title,exclude=doc.name):
+                frappe.throw('Công việc cho trách nhiệm này đã tồn tại.')
     # Legacy unassigned records may retain notes; a new/formal assignment cannot omit its owner or deadline.
     if not old or (doc.status!='Cancelled' and any(old.get(f)!=doc.get(f) for f in ('owner_user','due_date','status'))):
         require_assignment(doc.owner_user,doc.due_date)

@@ -992,6 +992,16 @@ class TradeCaseOverviewController {
                             } else {
                                 frappe.msgprint(r.message.message || 'Lỗi khi đóng case.');
                             }
+                        },
+                        error: function (r) {
+                            const response = (r && (r.responseJSON || r)) || {};
+                            let reason = 'Không thể đóng Case. Làm mới để kiểm tra Stage Gate.';
+                            try {
+                                const messages = JSON.parse(response._server_messages || '[]');
+                                reason = messages.map(m => (typeof m === 'string' ? JSON.parse(m) : m).message).filter(Boolean).join('; ') || reason;
+                            } catch (_) { /* Keep a safe fallback for transport errors. */ }
+                            frappe.msgprint({title: __('Không thể đóng hồ sơ'), message: escape(reason), indicator: 'red'});
+                            if (self.currentCaseId === caseId) self.load_case(caseId);
                         }
                     });
                 }

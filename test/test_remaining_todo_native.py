@@ -15,9 +15,9 @@ class RemainingTodoNative(unittest.TestCase):
         doc.current_stage='Booking'
         with self.assertRaises(frappe.ValidationError):doc.save()
         doc.reload()
-        response=api.close_trade_case(doc.name)
-        self.assertFalse(response['success'])
-        self.assertTrue(any('Critical Export' in r for r in response['reasons']))
+        with self.assertRaises(frappe.ValidationError) as blocked:
+            api.close_trade_case(doc.name)
+        self.assertIn('Critical Export',str(blocked.exception))
 
     def test_critical_export_still_allows_remedial_edits(self):
         doc=frappe.get_doc('Trade Case',os.environ.get('QA_ACTIVE_EXPORT_CASE','EXP-2026-0003'))

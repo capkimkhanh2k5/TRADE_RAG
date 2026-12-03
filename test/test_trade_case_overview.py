@@ -106,10 +106,41 @@ class TestTradeCaseOverview(unittest.TestCase):
         tc.open_exceptions_count = 0
         tc.critical_exceptions_count = 0
 
-        can_close_ok, checks_ok = tc.can_close()
-        self.assertTrue(can_close_ok, "Trade Case should be eligible to close when all 8 stage gates pass")
-        self.assertTrue(tc.close_case())
-        self.assertEqual(tc.status, "Closed")
+        # Cached flags alone remain insufficient. This controller unit fixture supplies
+        # verified adapter outputs to the real decision policy, not a forced PASS result.
+        self.assertFalse(tc.can_close()[0])
+        from unittest.mock import patch
+        from logistics_wizard.stage_gate import decisions, settlement_items, PASS
+        signals = {
+            "shipments": [{"shipment_id": "UNIT-SHIP", "status": "Completed", "ata": "2026-12-01"}],
+            "documents": {"percentage": 100, "total_count": 10, "ready_count": 10, "missing_urgent": []},
+            "customs_by_shipment": {"UNIT-SHIP": {"clearance_status": "CLEARED"}},
+            "customs": {"clearance_status": "CLEARED"},
+            "warehouse": {"receipts": [{"receiving_status": "COMPLETED", "inspection_completed": True,
+                "stock_receipt_effective": True, "purchase_receipt_docstatus": 1}]},
+            "cost": {"receipt_coverage_verified": True, "lcv_docstatus": 1, "stock_cost_effective": True,
+                "cost_finalization_status": "FINALIZED", "invoices_total": 1},
+            "active_exceptions": [], "evidence_errors": []
+        }
+        finance = {
+            "clearing": {"status": PASS, "reason": "Verified GL adapter fixture: matched Case debit/credit.",
+                "evidence": {"debit": 1000, "credit": 1000, "balance": 0}},
+            "settlement": settlement_items([{"invoice_number": "UNIT-INVOICE", "status": "Verified"}])
+        }
+        class GateItem(dict):
+            # Standalone counterpart of the native child Document's set/get interface.
+            set = dict.__setitem__
+        tc.stage_gate_checklist = [GateItem(item) for item in tc.stage_gate_checklist]
+        with patch("logistics_wizard.stage_gate.evaluate", side_effect=lambda doc: decisions(doc, signals, finance)):
+            signals["warehouse"]["receipts"][0]["purchase_receipt_docstatus"] = 0
+            self.assertFalse(tc.can_close()[0], "A Draft PR must block close even when cached flags are complete")
+            signals["warehouse"]["receipts"][0]["purchase_receipt_docstatus"] = 1
+            can_close_ok, checks_ok = tc.can_close()
+            self.assertEqual(len(checks_ok), 8)
+            self.assertTrue(all(check["passed"] for check in checks_ok))
+            self.assertTrue(can_close_ok, "Trade Case should be eligible to close when all 8 stage gates pass")
+            self.assertTrue(tc.close_case())
+            self.assertEqual(tc.status, "Closed")
 
     # --------------------------------------------------------------------------
     # 3. Central Dossier API Completeness - 14 Core Sections (R2)

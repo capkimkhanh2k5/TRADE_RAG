@@ -3162,7 +3162,7 @@ def close_trade_case(case_id=None):
     doc.check_permission('write')
     result = evaluate(doc, lock=True)
     if not result['can_close']:
-        return dict(success=False,can_close=False,message='Không thể đóng Case: '+'; '.join(result['reasons']),reasons=result['reasons'],validation=result)
+        frappe.throw('Không thể đóng Case: '+'; '.join(result['reasons']),frappe.ValidationError)
     doc.close_case()
     doc.save()
     return dict(success=True,can_close=True,message=f'Hồ sơ {doc.name} đã đóng.',validation=result)
