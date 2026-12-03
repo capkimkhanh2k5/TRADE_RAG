@@ -66,6 +66,12 @@ def _set_field(doc: Any, fieldname: str, value: Any) -> None:
         setattr(doc, fieldname, value)
 
 
+def _live_frappe():
+    # Standalone test doubles expose db/get_doc too; only real initialized
+    # Frappe has the site context required for live ERPNext operations.
+    return bool(frappe and getattr(getattr(frappe,'local',None),'site',None))
+
+
 def get_company_expense_account(company: str) -> str:
     """
     Resolves the valuation expense account for Landed Cost Voucher.
@@ -234,6 +240,12 @@ def create_or_update_lcv(
     Returns:
         The name of the created or updated Landed Cost Voucher.
     """
+    if _live_frappe():
+        from logistics_wizard.costing_engine.operations import sheet_doc,sync
+        if auto_submit not in (False,None,0,'0','false','False'):
+            frappe.throw('Submit LCV explicitly through the standard ERPNext form.')
+        name=cost_sheet if isinstance(cost_sheet,str) else _get_field(cost_sheet,'name')
+        return sync(sheet_doc(name,'write',lock=True))['lcv_name']
     # 1. Resolve cost sheet
     doc = cost_sheet
     if isinstance(cost_sheet, str):

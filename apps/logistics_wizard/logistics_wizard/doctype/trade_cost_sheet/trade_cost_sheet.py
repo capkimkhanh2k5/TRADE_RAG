@@ -143,6 +143,10 @@ class TradeCostSheet(Document):
 
     def validate(self):
         """Lifecycle validation hook called before saving or submitting."""
+        if frappe and getattr(frappe, 'db', None):
+            from logistics_wizard.costing_engine.operations import validate_sheet
+            validate_sheet(self)
+            return
         self.set_default_values()
         self.sync_from_trade_case()
         self.calculate_item_bases()
@@ -480,6 +484,13 @@ class TradeCostSheet(Document):
         Allocates import costs per item and synchronizes into ERPNext Landed Cost Voucher (M2).
         Marks verified cost items as Allocated and updates status rollups.
         """
+        if frappe and getattr(frappe, 'db', None):
+            from logistics_wizard.costing_engine.operations import sync
+            if auto_submit not in (False, None, 0, '0', 'false', 'False'):
+                frappe.throw('Submit LCV explicitly through the standard ERPNext form.')
+            if items is not None:
+                frappe.throw('Client goods rows cannot override actual receipt rows.')
+            return sync(self, custom_weights=custom_weights)
         from logistics_wizard.costing_engine.lcv_integrator import create_or_update_lcv
         allocated_items = self.allocate_import_costs(items=items, custom_weights=custom_weights)
         raw_res = create_or_update_lcv(self, allocated_items, auto_submit=auto_submit)
@@ -527,6 +538,9 @@ class TradeCostSheet(Document):
         Produces payload strictly adhering to todoTradeCase.md section 3.3 and
         logistics_wizard.costing_engine.api.get_case_cost_summary(case_id).
         """
+        if frappe and getattr(frappe,'db',None):
+            from logistics_wizard.costing_engine.operations import summary,permission
+            return summary(permission(self))
         return {
             "purchase_value": flt(getattr(self, "total_purchase_value", 0.0)),
             "estimated_cost": flt(getattr(self, "total_estimated_cost", 0.0)),

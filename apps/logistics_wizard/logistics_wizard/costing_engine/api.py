@@ -128,6 +128,9 @@ def format_case_cost_summary(cost_sheet: Any) -> Dict[str, Any]:
     """
     Formats a Trade Cost Sheet (Document or dict) into the exact Section 3.3 payload contract.
     """
+    if _is_frappe_cost_db_ready() and not isinstance(cost_sheet,dict):
+        from logistics_wizard.costing_engine.operations import summary
+        return summary(cost_sheet)
     if isinstance(cost_sheet, dict):
         raw_items = cost_sheet.get("cost_items", []) or []
         purchase_val = float(
@@ -232,10 +235,10 @@ def format_case_cost_summary(cost_sheet: Any) -> Dict[str, Any]:
     }
 
 
-def _frappe_whitelist():
+def _frappe_whitelist(write=False):
     """Conditional decorator for frappe.whitelist."""
     if frappe and hasattr(frappe, "whitelist"):
-        return frappe.whitelist(allow_guest=True)
+        return frappe.whitelist(methods=['POST'] if write else ['GET','POST'])
     return lambda f: f
 
 
@@ -245,6 +248,18 @@ def get_case_cost_summary(case_id: str) -> Dict[str, Any]:
     Returns the exact Section 3.3 payload contract for Trade Case Overview.
     """
     cid = str(case_id or "").strip()
+    if _is_frappe_cost_db_ready():
+        from logistics_wizard.costing_engine.operations import case_doc, active_sheet, summary
+        case=case_doc(cid)
+        reason='Chưa có Cost Sheet active.'
+        try:sheet=active_sheet(cid)
+        except frappe.ValidationError as exc:
+            sheet=None
+            reason=str(exc)
+        if sheet:
+            return summary(sheet)
+        return {**format_case_cost_summary({'purchase_value':case.order_amount,'currency':case.currency}),
+                'cost_finalization_status':'UNVERIFIED','evidence_message':reason}
     cost_sheet: Optional[Any] = None
 
     # 1. Check offline mock registry
@@ -305,6 +320,13 @@ def get_case_cost_summary(case_id: str) -> Dict[str, Any]:
 def get_case_export_profitability(case_id: str) -> Dict[str, Any]:
     """Returns export profitability breakdown and margins for an Export Trade Case."""
     cid = str(case_id or "").strip()
+    if _is_frappe_cost_db_ready():
+        from logistics_wizard.costing_engine.operations import case_doc,active_sheet,export_profit
+        case=case_doc(cid)
+        sheet=active_sheet(cid)
+        if not sheet:
+            return {'evidence_complete':False,'evidence_message':'No Trade Cost Sheet for actual Export profitability.','currency':case.currency}
+        return export_profit(sheet)
     if cid in _MOCK_COST_SHEET_REGISTRY:
         return calculate_export_profitability(_MOCK_COST_SHEET_REGISTRY[cid])
     return get_export_profitability_summary(cid)
@@ -314,6 +336,13 @@ def get_case_export_profitability(case_id: str) -> Dict[str, Any]:
 def audit_case_costs(case_id: str) -> Dict[str, Any]:
     """Runs full audit verification on the active Cost Sheet of a Trade Case."""
     cid = str(case_id or "").strip()
+    if _is_frappe_cost_db_ready():
+        from logistics_wizard.costing_engine.operations import case_doc,active_sheet
+        case=case_doc(cid)
+        sheet=active_sheet(cid)
+        if not sheet:
+            return {'passed':False,'errors':[],'warnings':['No active Trade Cost Sheet'],'anomalies':[]}
+        return audit_cost_sheet(sheet,trade_case=case)
     cost_sheet = None
 
     if cid in _MOCK_COST_SHEET_REGISTRY:
@@ -356,11 +385,14 @@ def audit_case_costs(case_id: str) -> Dict[str, Any]:
     return audit_cost_sheet(cost_sheet, trade_case=trade_case)
 
 
-@_frappe_whitelist()
+@_frappe_whitelist(write=True)
 def allocate_and_sync_lcv(
     cost_sheet_name: str,
     auto_submit: bool = False,
     items: Optional[List[Dict[str, Any]]] = None,
+    rule: Optional[str] = None,
+    custom_weights=None,
+    preview_token: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Allocates import landed costs per item using Custom Cost Allocation Engine
@@ -368,6 +400,13 @@ def allocate_and_sync_lcv(
     Supports both live Frappe documents and registered mock cost sheets.
     """
     sheet_key = str(cost_sheet_name or "").strip()
+    if _is_frappe_cost_db_ready():
+        from logistics_wizard.costing_engine.operations import sheet_doc, sync
+        if auto_submit not in (False,None,0,'0','false','False'):
+            frappe.throw('Submit accounting documents explicitly in ERPNext; auto-submit is disabled.')
+        if items is not None:
+            frappe.throw('Client goods rows cannot override source receipt rows.')
+        return sync(sheet_doc(sheet_key,'write',lock=True),rule,custom_weights,preview_token)
     cost_sheet = None
 
     if sheet_key in _MOCK_COST_SHEET_REGISTRY:
@@ -405,67 +444,30 @@ def allocate_and_sync_lcv(
 
 
 def _is_frappe_cost_db_ready() -> bool:
+    live_site=bool(getattr(getattr(frappe,'local',None),'site',None))
     if not (frappe and getattr(frappe, "db", None)):
+        if live_site:
+            raise RuntimeError('M4 database is unavailable; no offline/demo fallback in a live site.')
         return False
     exists_fn = getattr(frappe.db, "exists", None)
     if not callable(exists_fn):
         return False
     try:
-        return bool(exists_fn("DocType", "Trade Cost Sheet"))
+        ready=bool(exists_fn("DocType", "Trade Cost Sheet"))
+        if live_site and not ready:
+            raise RuntimeError('Trade Cost Sheet schema is unavailable on this site.')
+        return ready
     except Exception:
+        if live_site:
+            raise
         return False
 
 
 def _extract_case_allocation_items(case_id: str, cost_sheet: Any = None) -> List[Dict[str, Any]]:
-    """Extract real line items for allocation preview from linked Purchase Receipt / PO / SO."""
-    if not _is_frappe_cost_db_ready():
+    if not _is_frappe_cost_db_ready() or cost_sheet is None or cost_sheet.trade_type != "Import":
         return []
-    items: List[Dict[str, Any]] = []
-    try:
-        # 1. Try linked Purchase Receipt via Trade Warehouse Receipt or PO
-        pr_name = None
-        if frappe.db.exists("DocType", "Trade Warehouse Receipt"):
-            pr_name = frappe.db.get_value("Trade Warehouse Receipt", {"trade_case": case_id}, "purchase_receipt")
-        tc = frappe.db.get_value(
-            "Trade Case", case_id, ["purchase_order", "sales_order", "trade_type"], as_dict=True
-        ) or {}
-        if pr_name and frappe.db.exists("Purchase Receipt", pr_name):
-            pr_doc = frappe.get_doc("Purchase Receipt", pr_name)
-            for it in (getattr(pr_doc, "items", None) or []):
-                items.append({
-                    "item_code": getattr(it, "item_code", "") or "",
-                    "name": getattr(it, "item_name", "") or getattr(it, "item_code", ""),
-                    "qty": float(getattr(it, "qty", 1) or 1),
-                    "unit_price": float(getattr(it, "rate", 0) or 0),
-                    "weight": float(getattr(it, "weight_per_unit", 0) or 1.0),
-                    "volume": 0.01,
-                })
-        elif tc.get("purchase_order") and frappe.db.exists("Purchase Order", tc["purchase_order"]):
-            po_doc = frappe.get_doc("Purchase Order", tc["purchase_order"])
-            for it in (getattr(po_doc, "items", None) or []):
-                items.append({
-                    "item_code": getattr(it, "item_code", "") or "",
-                    "name": getattr(it, "item_name", "") or getattr(it, "item_code", ""),
-                    "qty": float(getattr(it, "qty", 1) or 1),
-                    "unit_price": float(getattr(it, "rate", 0) or 0),
-                    "weight": float(getattr(it, "weight_per_unit", 0) or 1.0),
-                    "volume": 0.01,
-                })
-        elif tc.get("sales_order") and frappe.db.exists("Sales Order", tc["sales_order"]):
-            so_doc = frappe.get_doc("Sales Order", tc["sales_order"])
-            for it in (getattr(so_doc, "items", None) or []):
-                items.append({
-                    "item_code": getattr(it, "item_code", "") or "",
-                    "name": getattr(it, "item_name", "") or getattr(it, "item_code", ""),
-                    "qty": float(getattr(it, "qty", 1) or 1),
-                    "unit_price": float(getattr(it, "rate", 0) or 0),
-                    "weight": float(getattr(it, "weight_per_unit", 0) or 1.0),
-                    "volume": 0.01,
-                })
-    except Exception:
-        pass
-    return items
-
+    from logistics_wizard.costing_engine.operations import receipt_items
+    return receipt_items(cost_sheet)
 
 def _format_audit_cards(audit_result: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Convert raw CostAuditEngine output into structured UI audit cards with clean text."""
@@ -523,7 +525,7 @@ def _format_audit_cards(audit_result: Dict[str, Any]) -> List[Dict[str, Any]]:
     ]
 
 
-@_frappe_whitelist()
+@_frappe_whitelist(write=True)
 def add_cost_item_to_case(
     case_id: str,
     cost_type: str,
@@ -534,6 +536,7 @@ def add_cost_item_to_case(
     cost_description: Optional[str] = None,
     status: str = "Draft",
     currency: Optional[str] = None,
+    exchange_rate: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
     Append a Trade Cost Item line to a Trade Case's active Trade Cost Sheet
@@ -562,12 +565,10 @@ def add_cost_item_to_case(
     }
 
     if _is_frappe_cost_db_ready():
-        sheet_name = frappe.db.get_value(
-            "Trade Cost Sheet", {"trade_case": cid, "docstatus": ["!=", 2]}, "name"
-        )
-        if sheet_name:
-            doc = frappe.get_doc("Trade Cost Sheet", sheet_name)
-        else:
+        from logistics_wizard.costing_engine.operations import case_doc, permission, active_sheet
+        case_doc(cid)
+        doc = active_sheet(cid)
+        if doc is None:
             tc = (
                 frappe.db.get_value(
                     "Trade Case",
@@ -593,11 +594,26 @@ def add_cost_item_to_case(
         # Only pass service_provider if it exists as Supplier to avoid LinkValidationError
         if row_payload["service_provider"] and not frappe.db.exists("Supplier", row_payload["service_provider"]):
             row_payload["service_provider"] = None
+        row_payload['currency']=currency or doc.currency
+        base=frappe.get_cached_value('Company',doc.company,'default_currency')
+        if row_payload['currency']==base:
+            row_payload['exchange_rate']=1
+        elif exchange_rate is not None:
+            row_payload['exchange_rate']=float(exchange_rate)
+        elif row_payload['currency']==doc.currency and doc.conversion_rate:
+            row_payload['exchange_rate']=doc.conversion_rate
+        else:
+            frappe.throw('Supply the explicit cost-currency to company-currency exchange rate.')
+        if not sheet_name and doc.currency!=base:
+            if exchange_rate is None:
+                frappe.throw('Supply the sheet-to-company exchange rate for a new foreign-currency Cost Sheet.')
+            doc.conversion_rate=float(exchange_rate)
+        permission(doc,'write' if sheet_name else 'create')
         doc.append("cost_items", row_payload)
         if sheet_name:
-            doc.save(ignore_permissions=True)
+            doc.save()
         else:
-            doc.insert(ignore_permissions=True)
+            doc.insert()
         summary = format_case_cost_summary(doc)
         return {
             "success": True,
@@ -653,7 +669,7 @@ def get_cost_dashboard_data(
             filters["trade_type"] = "Import"
         elif tf == "export":
             filters["trade_type"] = "Export"
-        rows = frappe.get_all(
+        rows = frappe.get_list(
             "Trade Case",
             filters=filters,
             fields=["name", "case_title", "trade_type", "supplier", "customer", "order_amount", "currency", "status"],
@@ -689,6 +705,7 @@ def get_cost_dashboard_data(
                 {
                     "trade_case": ["in", available_ids],
                     "docstatus": ["!=", 2],
+                    "status": ["!=", "Cancelled"],
                     "total_actual_cost": [">", 0],
                 },
                 "trade_case",
@@ -698,6 +715,10 @@ def get_cost_dashboard_data(
         else:
             selected_id = available_cases[0]["case_id"]
 
+    if use_db and selected_id:
+        from logistics_wizard.costing_engine.operations import case_doc
+        case_doc(selected_id)
+
     cost_sheet = None
     cost_sheet_name = None
     party = "N/A"
@@ -705,7 +726,7 @@ def get_cost_dashboard_data(
     lcv_id = None
     sheet_status = "Draft"
 
-    if selected_id in _MOCK_COST_SHEET_REGISTRY:
+    if not use_db and selected_id in _MOCK_COST_SHEET_REGISTRY:
         cost_sheet = _MOCK_COST_SHEET_REGISTRY[selected_id]
         cost_sheet_name = cost_sheet.get("name") if isinstance(cost_sheet, dict) else getattr(cost_sheet, "name", None)
         trade_type = (cost_sheet.get("trade_type") if isinstance(cost_sheet, dict) else getattr(cost_sheet, "trade_type", "Import")) or "Import"
@@ -718,17 +739,20 @@ def get_cost_dashboard_data(
             ) or {}
             trade_type = tc.get("trade_type") or "Import"
             party = tc.get("supplier") if trade_type == "Import" else (tc.get("customer") or tc.get("supplier") or tc.get("case_title") or "N/A")
-        sheet_name = frappe.db.get_value(
-            "Trade Cost Sheet", {"trade_case": selected_id, "docstatus": ["!=", 2]}, "name"
-        )
-        if sheet_name:
-            cost_sheet = frappe.get_doc("Trade Cost Sheet", sheet_name)
+        from logistics_wizard.costing_engine.operations import active_sheet
+        cost_sheet = active_sheet(selected_id)
+        if cost_sheet:
             cost_sheet_name = cost_sheet.name
             trade_type = getattr(cost_sheet, "trade_type", None) or trade_type
             lcv_id = getattr(cost_sheet, "landed_cost_voucher", None)
             sheet_status = getattr(cost_sheet, "status", None) or "Draft"
 
-    summary = format_case_cost_summary(cost_sheet) if cost_sheet is not None else get_case_cost_summary(selected_id)
+    if use_db and cost_sheet is not None:
+        from logistics_wizard.costing_engine.operations import permission, summary as live_summary
+        permission(cost_sheet)
+        summary=live_summary(cost_sheet)
+    else:
+        summary = format_case_cost_summary(cost_sheet) if cost_sheet is not None else get_case_cost_summary(selected_id)
 
     raw_items = (
         (cost_sheet.get("cost_items") if isinstance(cost_sheet, dict) else getattr(cost_sheet, "cost_items", None))
@@ -745,6 +769,11 @@ def get_cost_dashboard_data(
         est = float((it.get("base_estimated_cost") or it.get("estimated_cost") or it.get("estimated_amount") or 0) if is_d else (getattr(it, "base_estimated_cost", 0) or getattr(it, "estimated_cost", 0) or getattr(it, "estimated_amount", 0) or 0))
         act = float((it.get("base_actual_cost") or it.get("actual_cost") or it.get("actual_amount") or 0) if is_d else (getattr(it, "base_actual_cost", 0) or getattr(it, "actual_cost", 0) or getattr(it, "actual_amount", 0) or 0))
         st = (it.get("status") if is_d else getattr(it, "status", "Draft")) or "Draft"
+        if use_db:
+            from logistics_wizard.costing_engine.operations import number
+            fx=1 if it.currency==summary['base_currency'] else float(it.exchange_rate)
+            est=float(number(it.estimated_cost))*fx/summary['conversion_rate']
+            act=float(number(it.actual_cost))*fx/summary['conversion_rate']
         cost_items_ui.append({
             "type": f"{ctype} — {desc}" if desc and desc != ctype else ctype,
             "cost_type": ctype,
@@ -757,7 +786,16 @@ def get_cost_dashboard_data(
 
     audit_raw = audit_case_costs(selected_id) if selected_id else {"passed": True, "errors": [], "warnings": [], "anomalies": []}
     audit_checks = _format_audit_cards(audit_raw)
-    alloc_items = _extract_case_allocation_items(selected_id, cost_sheet)
+    allocation_error=None
+    try:
+        alloc_items = _extract_case_allocation_items(selected_id, cost_sheet)
+    except Exception as exc:
+        if use_db and isinstance(exc,frappe.PermissionError):
+            raise
+        if not use_db:
+            raise
+        alloc_items=[]
+        allocation_error=str(exc)
 
     export_prof = None
     if str(trade_type).lower() == "export" and selected_id:
@@ -780,7 +818,8 @@ def get_cost_dashboard_data(
         "status": fin_st,
         "sheet_status": sheet_status,
         "status_class": status_class,
-        "lcv_id": lcv_id,
+        "lcv_id": summary.get('lcv_id') if use_db else lcv_id,
+        "allocation_rule": getattr(cost_sheet,'allocation_rule',None) if use_db else None,
         "currency": summary.get("currency", "USD"),
         "po_value": summary["purchase_value"],
         "estimated_cost": summary["estimated_cost"],
@@ -791,7 +830,17 @@ def get_cost_dashboard_data(
         "summary": summary,
         "cost_items": cost_items_ui,
         "items_to_allocate": alloc_items,
+        "allocation_error": allocation_error,
+        "base_currency": summary.get('base_currency',summary.get('currency')),
+        "lcv_docstatus": summary.get('lcv_docstatus'),
+        "stock_cost_effective": summary.get('stock_cost_effective',False),
         "audit_checks": audit_checks,
         "export_profitability": export_prof,
         "available_cases": available_cases,
     }
+
+
+@_frappe_whitelist()
+def preview_allocation(cost_sheet_name: str, rule=None, custom_weights=None):
+    from logistics_wizard.costing_engine.operations import sheet_doc,preview
+    return preview(sheet_doc(cost_sheet_name),rule,custom_weights)

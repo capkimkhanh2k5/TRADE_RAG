@@ -231,7 +231,7 @@ def derive_item_custom_factor(
 
     for field in ["custom_factor", "custom_weight", "factor"]:
         val = _get_val(item, field)
-        if val is not None and flt(val) > 0:
+        if val is not None and flt(val) >= 0:
             return flt(val)
 
     return 1.0
@@ -438,13 +438,11 @@ def extract_receipt_items(cost_sheet: Any) -> List[Dict[str, Any]]:
             child_doctype = f"{doc_type} Item"
             fields = [
                 "name", "parent", "item_code", "item_name", "description",
-                "qty", "rate", "amount", "base_amount", "net_weight",
-                "weight_per_unit", "total_weight"
+                "qty", "rate", "amount", "base_amount",
             ]
-            if frappe.db.has_column(child_doctype, "volume"):
-                fields.append("volume")
-            if frappe.db.has_column(child_doctype, "cbm"):
-                fields.append("cbm")
+            for field in ("net_weight", "weight_per_unit", "total_weight", "volume", "cbm"):
+                if frappe.db.has_column(child_doctype, field):
+                    fields.append(field)
 
             try:
                 rows = frappe.get_all(
@@ -459,8 +457,11 @@ def extract_receipt_items(cost_sheet: Any) -> List[Dict[str, Any]]:
                     r_dict["receipt_document"] = doc_name
                     extracted.append(r_dict)
                 continue
-            except Exception:
-                pass
+            except Exception as exc:
+                # An unavailable query is not an empty receipt or a reason to use mock data.
+                raise RuntimeError(
+                    f"Failed to extract {child_doctype} rows for '{doc_name}'."
+                ) from exc
 
         # Option B: StandaloneHarness mock store (used in test suite)
         harness = None
@@ -529,6 +530,11 @@ def allocate_costs(
     ]
     Invariant: abs(sum(allocated_charges) - total_actual_cost) <= 0.01 (exact 0.00 match).
     """
+    if frappe and getattr(frappe,'db',None) and _get_val(cost_sheet,'doctype')=='Trade Cost Sheet':
+        from logistics_wizard.costing_engine.operations import preview,permission
+        if items is not None or total_amount is not None:
+            frappe.throw('Use actual source receipt rows and verified cost amounts for live Cost Sheets.')
+        return preview(permission(cost_sheet),rule,custom_weights)['allocated_items']
     # 1. Resolve total charges to allocate
     if total_amount is not None:
         target_amount = flt(total_amount)
