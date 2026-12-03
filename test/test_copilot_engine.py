@@ -274,6 +274,64 @@ class TestCopilotRouterAndHelpers(unittest.TestCase):
         forbidden = re.compile(r"\b(purple|violet|magenta|indigo|plum|fuchsia)\b", re.IGNORECASE)
         self.assertEqual(forbidden.findall(clean_css), [])
 
+    def test_format_deep_rag_html_supports_4_6_8_digit_recommendation_banners(self):
+        fake_frappe = types.ModuleType("frappe")
+        fake_frappe.publish_realtime = MagicMock()
+        fake_frappe.cache = MagicMock()
+        fake_frappe.db = MagicMock()
+        fake_frappe.session = types.SimpleNamespace(user="Administrator")
+        fake_utils = types.ModuleType("frappe.utils")
+        fake_utils.now_datetime = lambda: "2026-12-03 13:30:00"
+        fake_frappe.utils = fake_utils
+
+        with patch.dict(sys.modules, {"frappe": fake_frappe, "frappe.utils": fake_utils}):
+            import importlib
+            import logistics_wizard.copilot_engine.orchestrator as orch
+
+            importlib.reload(orch)
+            with patch.object(orch, "_compare_hs_candidates", return_value={}):
+                html_8 = orch._format_deep_rag_html(
+                    {
+                        "status": "RECOMMENDATION",
+                        "recommended_hs_code": "87038098",
+                        "answer_text": "Mã HS 8 số đề xuất: 87038098.",
+                        "hs_candidates": [
+                            {"hs_code": "87038098", "description": "Loại khác"},
+                            {"hs_code": "87038018", "description": "Dạng CKD"},
+                        ],
+                        "sources": [],
+                    }
+                )
+                self.assertIn("Mã HS 8 chữ số đề xuất tham khảo:", html_8)
+                self.assertIn("8703.80.98", html_8)
+                self.assertIn("lw-hs-compare-list", html_8)
+
+                html_6 = orch._format_deep_rag_html(
+                    {
+                        "status": "RECOMMENDATION",
+                        "recommended_hs_code": "870380",
+                        "answer_text": "Mã HS 6 số đề xuất: 870380.",
+                        "hs_candidates": [{"hs_code": "87038098", "description": "Loại khác"}],
+                        "sources": [],
+                    }
+                )
+                self.assertIn("Phân nhóm HS 6 chữ số đề xuất tham khảo:", html_6)
+                self.assertIn("8703.80", html_6)
+                self.assertNotIn("lw-hs-compare-list", html_6)
+
+                html_4 = orch._format_deep_rag_html(
+                    {
+                        "status": "RECOMMENDATION",
+                        "recommended_hs_code": "7117",
+                        "answer_text": "Mã HS 4 số đề xuất: 7117.",
+                        "hs_candidates": [{"hs_code": "71171990", "description": "Bộ phận"}],
+                        "sources": [],
+                    }
+                )
+                self.assertIn("Nhóm HS 4 chữ số đề xuất tham khảo:", html_4)
+                self.assertIn("71.17", html_4)
+                self.assertNotIn("lw-hs-compare-list", html_4)
+
 
 if __name__ == "__main__":
     unittest.main()
