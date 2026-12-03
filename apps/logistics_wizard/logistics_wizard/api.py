@@ -4399,7 +4399,22 @@ def get_copilot_session(case_id=None, session_id=None):
         from logistics_wizard.copilot_engine.session_store import get_or_create_session, serialize_session
 
         resolved_case_id = resolve_case_id_from_query("", case_id) if case_id else None
-        doc = get_or_create_session(case_id=resolved_case_id, session_id=session_id)
+        doc = get_or_create_session(case_id=resolved_case_id, session_id=session_id, create_if_missing=False)
+        if not doc:
+            return {
+                "success": True,
+                "session_id": None,
+                "session_title": "",
+                "case_id": resolved_case_id,
+                "last_route": "",
+                "working_state": {
+                    "active_question": "",
+                    "supplements": [],
+                    "pending_questions": [],
+                    "last_facts": {},
+                },
+                "messages": [],
+            }
         return {"success": True, **serialize_session(doc)}
     except Exception as exc:
         logger.exception("Failed in get_copilot_session: %s", exc)

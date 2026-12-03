@@ -19,6 +19,7 @@ from .erp_tools import collect_erp_context, resolve_case_id_from_query
 from .llm_client import chat_completion, markdown_to_safe_html, parse_json_object
 from .router_client import route_query
 from .session_store import (
+    create_new_session,
     get_or_create_session,
     get_sliding_window,
     get_working_state,
@@ -86,7 +87,7 @@ def _call_deep_rag_stream(
             f"{AI_RAG_SERVICE_URL}/deep-rag-stream",
             json=payload,
             stream=True,
-            timeout=(10, 240),
+            timeout=(10, 570),
         ) as resp:
             resp.raise_for_status()
             final_data: Optional[Dict[str, Any]] = None
@@ -765,7 +766,10 @@ def handle_copilot_query(
 
     # 1. Load isolated persistent session memory from MariaDB (strictly scoped by session_id!)
     _emit_progress(req_id, "Đang nạp bộ nhớ riêng của cuộc hội thoại từ MariaDB...", "memory", resolved_case_id, user)
-    session_doc = get_or_create_session(case_id=resolved_case_id, session_id=session_id, user=user)
+    if session_id and frappe.db.exists("AI Copilot Session", session_id):
+        session_doc = get_or_create_session(case_id=resolved_case_id, session_id=session_id, user=user)
+    else:
+        session_doc = create_new_session(case_id=resolved_case_id, user=user)
     working_state = get_working_state(session_doc)
     sliding_window = get_sliding_window(session_doc)
     try:
