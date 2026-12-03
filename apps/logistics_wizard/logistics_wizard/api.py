@@ -1982,12 +1982,19 @@ __all__ = [
 # TRADE CASE OVERVIEW - CENTRAL LOGISTICS DOSSIER APIS
 # ==============================================================================
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=False)
 def get_trade_case_list():
     """
     Returns list of available Trade Cases for selector dropdown.
     Queries DocType 'Trade Case' if exists, otherwise returns realistic demo cases.
     """
+    from logistics_wizard.stage_gate import live
+    if live():
+        if frappe.session.user == 'Guest': frappe.throw('Authentication required', frappe.PermissionError)
+        records = frappe.get_list('Trade Case', fields=['name','trade_type','status','current_stage','overall_health','supplier','customer','purchase_order','sales_order'], order_by='creation desc', limit_page_length=50)
+        return [dict(case_id=r.name, trade_type=r.trade_type, status=r.status, current_stage=r.current_stage, overall_health=r.overall_health,
+                     party=r.supplier or r.customer or 'N/A', doc_ref=r.purchase_order or r.sales_order or 'N/A',
+                     label=f"{r.name} - {r.supplier or r.customer or 'N/A'} ({r.current_stage})") for r in records]
     case_list = []
     if frappe and hasattr(frappe, "db") and hasattr(frappe.db, "exists") and frappe.db.exists("DocType", "Trade Case"):
         try:
@@ -2222,23 +2229,14 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
     # 4. Deterministic Overall Health & 6 Live Health Cards
     try:
         from logistics_wizard.exception_engine.rule_evaluator import compute_trade_case_health
-        health_eval = compute_trade_case_health(
-            signals={
-                "shipment": shipment_summary,
-                "documents": doc_readiness,
-                "customs": customs_readiness,
-                "cost": cost_summary,
-                "warehouse": warehouse_readiness,
-            },
+        health_eval = open_exceptions.get('health') or compute_trade_case_health(
+            signals={"trade_type":trade_type,"shipments":[dict(s,shipment_id=s['name']) for s in shipments],
+                     "documents":doc_readiness,"customs":customs_readiness,"cost":cost_summary,"warehouse":warehouse_readiness},
             open_exceptions=open_exceptions.get("items", []),
         )
     except Exception:
-        h_raw = getattr(tc_doc, "overall_health", None) or "Healthy"
-        health_eval = {
-            "status": h_raw,
-            "status_class": "danger" if h_raw == "Critical" else ("warning" if h_raw == "Attention" else "success"),
-            "summary": f"Hồ sơ {cid} đang ở chặng {current_stage}.",
-        }
+        health_eval = {"status":"Attention","status_class":"warning",
+                       "summary":"Chưa xác minh được evidence M6; không kết luận Healthy."}
 
     health_status = health_eval["status"]
     health_class = health_eval["status_class"]
@@ -2281,9 +2279,14 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
     if customs_readiness.get("declaration_name"):
         related_docs.append({"doctype": "Customs Declaration", "name": customs_readiness["declaration_name"], "status": customs_readiness.get("workflow_status", "Preparing"), "link": f"/app/customs-declaration/{customs_readiness['declaration_name']}"})
     if warehouse_readiness.get("purchase_receipt"):
-        related_docs.append({"doctype": "Purchase Receipt", "name": warehouse_readiness["purchase_receipt"], "status": "Submitted", "link": f"/app/purchase-receipt/{warehouse_readiness['purchase_receipt']}"})
+        related_docs.append({"doctype": "Purchase Receipt", "name": warehouse_readiness["purchase_receipt"], "status": {0:"Draft",1:"Submitted",2:"Cancelled"}.get(frappe.db.get_value("Purchase Receipt",warehouse_readiness["purchase_receipt"],"docstatus"),"UNVERIFIED"), "link": f"/app/purchase-receipt/{warehouse_readiness['purchase_receipt']}"})
     if frappe.db.exists("DocType", "Trade Cost Sheet"):
-        tcs_row = frappe.db.get_value("Trade Cost Sheet", {"trade_case": cid, "docstatus": ["!=", 2]}, ["name", "status", "landed_cost_voucher"], as_dict=True)
+        from logistics_wizard.costing_engine.operations import active_sheet
+        try:
+            selected_sheet = active_sheet(cid)
+            tcs_row = selected_sheet.as_dict() if selected_sheet else None
+        except frappe.ValidationError:
+            tcs_row = None
         if tcs_row:
             related_docs.append({"doctype": "Trade Cost Sheet", "name": tcs_row["name"], "status": tcs_row.get("status") or "Draft", "link": f"/app/trade-cost-sheet/{tcs_row['name']}"})
             if tcs_row.get("landed_cost_voucher"):
@@ -2318,21 +2321,10 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
     if warehouse_readiness.get("has_receipt"):
         timeline.append({"time": warehouse_readiness.get("actual_arrival") or warehouse_readiness.get("expected_arrival") or "", "actor": "Warehouse Engine", "event": f"Kho {warehouse_readiness.get('warehouse') or ''}: {warehouse_readiness.get('receiving_status')}"})
 
-    # 8. Stage-Gate Closure Evaluation (inline without recursion)
-    close_reasons = []
-    if current_stage not in ("Warehouse", "Delivery", "Cost Finalization", "Closed") and shp_status not in ("Delivered", "Arrived Destination Port", "Completed"):
-        close_reasons.append(f"✗ Shipment chưa giao đến đích (Đang ở chặng {current_stage})")
-    if doc_readiness.get("total_count", 0) > 0 and doc_pct < 100:
-        close_reasons.append(f"✗ Chưa hoàn tất 100% chứng từ ({doc_readiness.get('ready_count', 0)}/{doc_readiness.get('total_count', 0)})")
-    if customs_readiness.get("clearance_status") != "CLEARED" and int(getattr(tc_doc, "customs_cleared", 0) or 0) != 1:
-        close_reasons.append("✗ Tờ khai Hải quan chưa thông quan")
-    if cost_summary.get("invoices_total", 0) > 0 and cost_summary.get("cost_finalization_status") not in ("ALLOCATED", "FINALIZED") and int(getattr(tc_doc, "costs_finalized", 0) or 0) != 1:
-        close_reasons.append("✗ Chi phí Landed Cost chưa hoàn tất phân bổ")
-    if warehouse_readiness.get("discrepancy_alert"):
-        close_reasons.append("✗ Còn chênh lệch/hư hỏng kiểm đếm kho chưa xử lý")
-    if exc_total > 0:
-        close_reasons.append(f"✗ Còn {exc_total} sự cố đang mở chưa được giải quyết")
-
+    # 8. Same decision as API/controller, independent of cached Case flags.
+    from logistics_wizard.stage_gate import evaluate
+    gate_result = evaluate(tc_doc)
+    close_reasons = gate_result['reasons']
     origin_label = getattr(tc_doc, "origin_port", None) or getattr(tc_doc, "origin_country", None) or "N/A"
     dest_label = getattr(tc_doc, "destination_port", None) or getattr(tc_doc, "destination_country", None) or "N/A"
 
@@ -2392,7 +2384,9 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
         "responsibility_matrix": raci,
         "activity_timeline": timeline,
         "quick_actions": {
-            "can_close": len(close_reasons) == 0,
+            "can_close": gate_result["can_close"],
+            "stage_gate_items": gate_result["items"],
+            "stage_gate": gate_result,
             "close_reasons": close_reasons,
             "allowed_actions": [
                 {"id": "btn-upload-doc", "label": "Upload Document", "icon": "fa fa-upload"},
@@ -2405,12 +2399,19 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
     }
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=False)
 def get_trade_case_overview_data(case_id=None):
     """
     Central Operating Dossier API: Aggregates on-the-fly status across Shipment, Documents,
     Customs, Costs, Warehouse, Exceptions, and Stage-Gate checks without data duplication.
     """
+    from logistics_wizard.stage_gate import live
+    if live():
+        from logistics_wizard.exception_engine.operations import case
+        available = get_trade_case_list()
+        selected = case_id or (available[0]['case_id'] if available else None)
+        if not selected: frappe.throw('Không có Trade Case được phép đọc.', frappe.PermissionError)
+        return _build_live_trade_case_overview(case(selected), available)
     available_cases = get_trade_case_list()
     selected_case_id = case_id or (available_cases[0]["case_id"] if available_cases else "IMP-2026-001")
 
@@ -3092,115 +3093,19 @@ def get_trade_case_overview_data(case_id=None):
     return data
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=False)
 def validate_stage_gate_completion(case_id=None):
     """
     Evaluates 8 Stage-Gate verification criteria required before closing a Trade Case.
     Required by PROJECT.md and Dispatch specification.
     """
+    from logistics_wizard.stage_gate import evaluate
     if not case_id:
-        return {
-            "success": False,
-            "can_close": False,
-            "passed_count": 0,
-            "total_count": 8,
-            "items": [],
-            "message": "Mã Case ID là bắt buộc.",
-            "reasons": ["Mã Case ID là bắt buộc."]
-        }
-
-    overview = get_trade_case_overview_data(case_id)
-    if not overview or not isinstance(overview, dict):
-        return {
-            "success": False,
-            "can_close": False,
-            "passed_count": 0,
-            "total_count": 8,
-            "items": [],
-            "message": f"Không tìm thấy hồ sơ {case_id}",
-            "reasons": [f"Không tìm thấy hồ sơ {case_id}"]
-        }
-
-    doc = None
-    if frappe and hasattr(frappe, "db") and frappe.db.exists("DocType", "Trade Case") and frappe.db.exists("Trade Case", case_id):
-        try:
-            doc = frappe.get_doc("Trade Case", case_id)
-        except Exception:
-            doc = None
-
-    shipment_summary = overview.get("shipment_summary", {})
-    doc_readiness = overview.get("document_readiness", {})
-    customs_readiness = overview.get("customs_readiness", {}) or overview.get("customs_compliance", {})
-    cost_summary = overview.get("cost_summary", {})
-    warehouse_readiness = overview.get("warehouse_readiness", {})
-    open_exceptions = overview.get("open_exceptions", {})
-    lifecycle = overview.get("lifecycle", {}) or overview.get("stepper", {})
-    current_stage = lifecycle.get("current_stage") or (doc.current_stage if doc else "In Transit")
-
-    # 1. GATE_SHIPMENT: Tàu đã giao hàng
-    gate_shipment_passed = (
-        current_stage in ["Warehouse", "Cost Finalization", "Closed"] or
-        shipment_summary.get("status") in ["Delivered", "Arrived Destination Port", "Completed"]
-    )
-    # 2. GATE_DOCS: Đủ 100% chứng từ bắt buộc đã duyệt
-    gate_docs_passed = (
-        doc_readiness.get("percentage", 0) >= 100 and
-        len(doc_readiness.get("missing_urgent", [])) == 0
-    )
-    # 3. GATE_CUSTOMS: Tờ khai hải quan đã thông quan & hoàn tất nộp thuế
-    gate_customs_passed = (
-        customs_readiness.get("clearance_status") in ["CLEARED", "Passed", "Approved"] or
-        (doc and getattr(doc, "customs_cleared", 0) == 1)
-    )
-    # 4. GATE_WAREHOUSE: Hàng hóa đã nhập kho và KCS đạt yêu cầu
-    gate_warehouse_passed = (
-        warehouse_readiness.get("receiving_status") in ["COMPLETED", "RECEIVED", "Passed"] and
-        not warehouse_readiness.get("discrepancy_alert", False)
-    )
-    # 5. GATE_LCV: Landed Cost Voucher đã lập và phân bổ vào giá vốn
-    gate_lcv_passed = (
-        cost_summary.get("cost_finalization_status") in ["ALLOCATED", "FINALIZED", "COMPLETED"] or
-        (doc and getattr(doc, "costs_finalized", 0) == 1)
-    )
-    # 6. GATE_CLEARING: Tài khoản trung gian chi phí đã triệt tiêu về 0.00
-    gate_clearing_passed = gate_lcv_passed
-    # 7. GATE_EXCEPTIONS: Không còn bất kỳ sự cố Critical/High nào đang mở
-    crit_count = 0
-    if open_exceptions.get("items"):
-        crit_count = sum(1 for exc in open_exceptions.get("items", []) if str(exc.get("severity", "")).upper() in ["CRITICAL", "HIGH"])
-    gate_exceptions_passed = (open_exceptions.get("total_open", 0) == 0 or crit_count == 0) and (not doc or getattr(doc, "open_exceptions_count", 0) == 0)
-    # 8. GATE_SETTLEMENT: Đã thanh toán và đối soát đủ hóa đơn NCC & Forwarder
-    gate_settlement_passed = (
-        cost_summary.get("invoices_received", 0) >= cost_summary.get("invoices_total", 0) and
-        cost_summary.get("invoices_total", 0) > 0
-    ) if cost_summary.get("invoices_total") else True
-
-    items = [
-        {"code": "GATE_SHIPMENT", "label": "1. Vận đơn đã giao hàng đến đích (ATA Completed)", "passed": bool(gate_shipment_passed), "reason": "Vận đơn đã đến cảng/kho đích an toàn." if gate_shipment_passed else f"Shipment chưa hoàn tất giao hàng (đang ở chặng {current_stage})."},
-        {"code": "GATE_DOCS", "label": "2. Đủ 100% chứng từ ngoại thương bắt buộc đã duyệt", "passed": bool(gate_docs_passed), "reason": "100% chứng từ đã sẵn sàng và được kiểm duyệt." if gate_docs_passed else f"Chưa đủ chứng từ ngoại thương ({doc_readiness.get('ready_count', 0)}/{doc_readiness.get('total_count', 0)} docs)."},
-        {"code": "GATE_CUSTOMS", "label": "3. Tờ khai hải quan đã thông quan & hoàn tất nộp thuế", "passed": bool(gate_customs_passed), "reason": "Tờ khai hải quan đã thông quan hợp lệ." if gate_customs_passed else "Tờ khai hải quan chưa thông quan hoặc chưa nộp thuế."},
-        {"code": "GATE_WAREHOUSE", "label": "4. Hàng hóa đã nhập kho và KCS đạt yêu cầu", "passed": bool(gate_warehouse_passed), "reason": "Hàng đã nhập kho và đối soát khớp số lượng." if gate_warehouse_passed else "Chưa hoàn tất nhận kho hoặc có chênh lệch số lượng."},
-        {"code": "GATE_LCV", "label": "5. Landed Cost Voucher đã lập và phân bổ vào giá vốn", "passed": bool(gate_lcv_passed), "reason": "Toàn bộ chi phí đã được phân bổ vào giá vốn kho." if gate_lcv_passed else "Landed Cost Voucher chưa hoàn tất phân bổ."},
-        {"code": "GATE_CLEARING", "label": "6. Tài khoản trung gian chi phí đã triệt tiêu về 0.00", "passed": bool(gate_clearing_passed), "reason": "Tài khoản chi phí tạm tính đã cân đối về 0.00." if gate_clearing_passed else "Tài khoản chi phí phân bổ chưa triệt tiêu."},
-        {"code": "GATE_EXCEPTIONS", "label": "7. Không còn bất kỳ sự cố Critical/High nào đang mở", "passed": bool(gate_exceptions_passed), "reason": "Tất cả sự cố ngoại lệ đã được xử lý dứt điểm." if gate_exceptions_passed else f"Còn {open_exceptions.get('total_open', 0)} sự cố chưa giải quyết."},
-        {"code": "GATE_SETTLEMENT", "label": "8. Đã thanh toán và đối soát đủ hóa đơn NCC & Forwarder", "passed": bool(gate_settlement_passed), "reason": "Tất cả hóa đơn dịch vụ đã được đối soát thanh toán." if gate_settlement_passed else "Còn hóa đơn dịch vụ vận tải/cảng chưa đối soát."}
-    ]
-
-    passed_count = sum(1 for it in items if it["passed"])
-    can_close = (passed_count == 8)
-    failed_reasons = [it["reason"] for it in items if not it["passed"]]
-
-    return {
-        "success": True,
-        "can_close": can_close,
-        "passed_count": passed_count,
-        "total_count": 8,
-        "items": items,
-        "reasons": failed_reasons
-    }
+        return dict(success=False,can_close=False,passed_count=0,total_count=8,items=[],message='Mã Case ID là bắt buộc.',reasons=['Mã Case ID là bắt buộc.'])
+    return evaluate(case_id)
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=False)
 def get_trade_case_detail(case_id=None):
     """
     Returns complete Trade Case dossier with all 14 blocks.
@@ -3242,36 +3147,25 @@ def get_trade_case_detail(case_id=None):
     return {"success": False, "message": "Trade Case not found"}
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=False, methods=['POST'])
 def close_trade_case(case_id=None):
     """
     Validates stage gates and attempts to close the specified Trade Case.
     """
+    from logistics_wizard.stage_gate import live, evaluate
     if not case_id:
-        return {"success": False, "message": "Mã Case ID là bắt buộc."}
-
-    val_res = validate_stage_gate_completion(case_id)
-    if not val_res.get("can_close", False):
-        reasons = val_res.get("reasons", [])
-        return {
-            "success": False,
-            "can_close": False,
-            "message": f"Không thể đóng hồ sơ {case_id}: " + "; ".join(reasons),
-            "reasons": reasons,
-            "validation": val_res
-        }
-
-    if frappe and hasattr(frappe, "db") and frappe.db.exists("Trade Case", case_id):
-        try:
-            doc = frappe.get_doc("Trade Case", case_id)
-            doc.close_case()
-            doc.save()
-            frappe.db.commit()
-            return {"success": True, "message": f"Hồ sơ {case_id} đã được đóng thành công."}
-        except Exception as e:
-            return {"success": False, "message": str(e)}
-
-    return {"success": True, "message": f"Hồ sơ {case_id} đã được đóng thành công (Simulated)."}
+        return dict(success=False,can_close=False,message='Mã Case ID là bắt buộc.')
+    if not live():
+        return dict(success=False,can_close=False,message='Không có runtime DB thực để đóng Case.',reasons=['Không có runtime DB thực để đóng Case.'])
+    from logistics_wizard.exception_engine.operations import case
+    doc = case(case_id, lock=True)
+    doc.check_permission('write')
+    result = evaluate(doc, lock=True)
+    if not result['can_close']:
+        return dict(success=False,can_close=False,message='Không thể đóng Case: '+'; '.join(result['reasons']),reasons=result['reasons'],validation=result)
+    doc.close_case()
+    doc.save()
+    return dict(success=True,can_close=True,message=f'Hồ sơ {doc.name} đã đóng.',validation=result)
 
 
 @frappe.whitelist(allow_guest=True)

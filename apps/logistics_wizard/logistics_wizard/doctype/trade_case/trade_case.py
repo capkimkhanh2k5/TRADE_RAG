@@ -70,8 +70,8 @@ class TradeCase(Document):
         ("GATE_WAREHOUSE", "4. Hàng hóa đã nhập kho và KCS đạt yêu cầu"),
         ("GATE_LCV", "5. Landed Cost Voucher đã lập và phân bổ vào giá vốn"),
         ("GATE_CLEARING", "6. Tài khoản trung gian chi phí đã triệt tiêu về 0.00"),
-        ("GATE_EXCEPTIONS", "7. Không còn bất kỳ sự cố Critical/High nào đang mở"),
-        ("GATE_SETTLEMENT", "8. Đã thanh toán và đối soát đủ hóa đơn NCC & Forwarder")
+        ("GATE_EXCEPTIONS", "7. Không còn ngoại lệ đang hoạt động"),
+        ("GATE_SETTLEMENT", "8. Hóa đơn & đối soát chi phí")
     ]
 
     def resolve_naming_series(self):
@@ -166,6 +166,17 @@ class TradeCase(Document):
 
         # Populate stage gate checklist items if empty
         self.populate_default_stage_gate_checklist()
+        from logistics_wizard.stage_gate import live, enforce, enforce_transition
+        if live():
+            old = self.get_doc_before_save()
+            enforce_transition(self, old)
+            closing = self.status in ('Closed', 'Completed') or self.current_stage == 'Closed'
+            already_closed = old and (old.status in ('Closed', 'Completed') or old.current_stage == 'Closed')
+            if closing and not already_closed:
+                if old and any(old.get(f) != self.get(f) for f in ('trade_type','company','purchase_order','sales_order','shipment_tracking')):
+                    frappe.throw('Lưu thay đổi liên kết Case trước khi yêu cầu đóng để xác minh evidence mới.')
+                enforce(self)
+
 
     def populate_default_stage_gate_checklist(self):
         checklist = getattr(self, "stage_gate_checklist", None)
@@ -181,98 +192,10 @@ class TradeCase(Document):
                 self.append("stage_gate_checklist", item_data)
 
     def can_close(self, validation_results=None):
-        """
-        Stage Gate Validation to check if this Trade Case can be safely closed.
-        Checks all 8 standard criteria:
-        1. GATE_SHIPMENT: Shipment delivered to destination
-        2. GATE_DOCS: 100% required trade documents approved
-        3. GATE_CUSTOMS: Customs declaration cleared & duties paid
-        4. GATE_WAREHOUSE: Goods received at warehouse & QC passed
-        5. GATE_LCV: Landed Cost Voucher submitted & allocated
-        6. GATE_CLEARING: Intermediate clearing account 1562 settled to 0.00
-        7. GATE_EXCEPTIONS: Zero open critical/high exceptions
-        8. GATE_SETTLEMENT: Forwarder & vendor invoices settled
-        Returns (can_close: bool, criteria_list: list)
-    """
-        checks = [
-            {
-                "code": "GATE_SHIPMENT",
-                "key": "shipment_delivered",
-                "label": "1. Vận đơn đã giao hàng đến đích (ATA Completed)",
-                "passed": getattr(self, "current_stage", "") in ["Warehouse", "Cost Finalization", "Closed"],
-                "reason": "Vận chuyển đã hoàn tất giao hàng đến đích." if getattr(self, "current_stage", "") in ["Warehouse", "Cost Finalization", "Closed"] else "Vận đơn chưa giao hàng đến kho đích."
-            },
-            {
-                "code": "GATE_DOCS",
-                "key": "docs_completed",
-                "label": "2. Đủ 100% chứng từ ngoại thương bắt buộc đã duyệt",
-                "passed": float(getattr(self, "document_readiness_pct", 0) or 0) >= 100.0,
-                "reason": "100% chứng từ đã sẵn sàng và được kiểm duyệt." if float(getattr(self, "document_readiness_pct", 0) or 0) >= 100.0 else f"Chưa đủ chứng từ ngoại thương ({getattr(self, 'document_readiness_pct', 0)}%)."
-            },
-            {
-                "code": "GATE_CUSTOMS",
-                "key": "customs_cleared",
-                "label": "3. Tờ khai hải quan đã thông quan & hoàn tất nộp thuế",
-                "passed": getattr(self, "customs_cleared", 0) == 1,
-                "reason": "Tờ khai hải quan đã thông quan." if getattr(self, "customs_cleared", 0) == 1 else "Tờ khai hải quan chưa thông quan hoặc chưa nộp thuế."
-            },
-            {
-                "code": "GATE_WAREHOUSE",
-                "key": "warehouse_received",
-                "label": "4. Hàng hóa đã nhập kho và KCS đạt yêu cầu",
-                "passed": getattr(self, "current_stage", "") in ["Cost Finalization", "Closed"],
-                "reason": "Hàng đã nhập kho an toàn và hoàn tất KCS." if getattr(self, "current_stage", "") in ["Cost Finalization", "Closed"] else "Chưa hoàn tất nhận kho và nghiệm thu KCS."
-            },
-            {
-                "code": "GATE_LCV",
-                "key": "lcv_allocated",
-                "label": "5. Landed Cost Voucher đã lập và phân bổ vào giá vốn",
-                "passed": getattr(self, "costs_finalized", 0) == 1,
-                "reason": "Chi phí Landed Cost đã phân bổ xong vào giá vốn." if getattr(self, "costs_finalized", 0) == 1 else "Landed Cost Voucher chưa hoàn tất phân bổ."
-            },
-            {
-                "code": "GATE_CLEARING",
-                "key": "costs_clearing",
-                "label": "6. Tài khoản trung gian chi phí đã triệt tiêu về 0.00",
-                "passed": getattr(self, "costs_finalized", 0) == 1,
-                "reason": "Tài khoản chi phí tạm tính đã cân đối về 0.00." if getattr(self, "costs_finalized", 0) == 1 else "Tài khoản trung gian phân bổ chi phí chưa triệt tiêu."
-            },
-            {
-                "code": "GATE_EXCEPTIONS",
-                "key": "zero_open_exceptions",
-                "label": "7. Không còn bất kỳ sự cố Critical/High nào đang mở",
-                "passed": int(getattr(self, "open_exceptions_count", 0) or 0) == 0 and int(getattr(self, "critical_exceptions_count", 0) or 0) == 0,
-                "reason": "Không còn sự cố ngoại lệ nào đang mở." if int(getattr(self, "open_exceptions_count", 0) or 0) == 0 else f"Còn {getattr(self, 'open_exceptions_count', 0)} sự cố chưa giải quyết."
-            },
-            {
-                "code": "GATE_SETTLEMENT",
-                "key": "costs_finalized",
-                "label": "8. Đã thanh toán và đối soát đủ hóa đơn NCC & Forwarder",
-                "passed": getattr(self, "costs_finalized", 0) == 1,
-                "reason": "Đã tất toán toàn bộ hóa đơn dịch vụ và mua hàng." if getattr(self, "costs_finalized", 0) == 1 else "Còn hóa đơn nhà cung cấp/forwarder chưa tất toán."
-            }
-        ]
-
-        if validation_results and isinstance(validation_results, dict):
-            for check in checks:
-                code = check["code"]
-                key = check.get("key")
-                val_entry = None
-                if code in validation_results:
-                    val_entry = validation_results[code]
-                elif key and key in validation_results:
-                    val_entry = validation_results[key]
-
-                if val_entry is not None:
-                    if isinstance(val_entry, dict):
-                        check["passed"] = bool(val_entry.get("passed", check["passed"]))
-                        if "reason" in val_entry:
-                            check["reason"] = val_entry["reason"]
-                    elif isinstance(val_entry, bool):
-                        check["passed"] = val_entry
-
-        all_passed = all(c["passed"] for c in checks)
-        return all_passed, checks
+        # Caller flags/cached counters never substitute for server evidence.
+        from logistics_wizard.stage_gate import evaluate
+        result = evaluate(self)
+        return result['can_close'], result['items']
 
     def close_case(self, validation_results=None):
         can_close_flag, checks = self.can_close(validation_results)
@@ -293,14 +216,12 @@ class TradeCase(Document):
         self.stage_gate_status = "Passed"
         self.stage_gate_verified_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        # Update checklist items to Passed
-        if hasattr(self, "stage_gate_checklist") and self.stage_gate_checklist:
-            for item in self.stage_gate_checklist:
-                if hasattr(item, "set"):
-                    item.set("status", "Passed")
-                    item.set("verified_at", self.stage_gate_verified_at)
-                elif isinstance(item, dict):
-                    item["status"] = "Passed"
-                    item["verified_at"] = self.stage_gate_verified_at
-
+        self.stage_gate_verified_by = getattr(getattr(frappe, 'session', None), 'user', None) if frappe else None
+        for item in (getattr(self, 'stage_gate_checklist', None) or []):
+            check = next((c for c in checks if c['code'] == item.get('gate_code')), None)
+            if check:
+                item.set('status', 'Waived' if check['status'] == 'NOT_APPLICABLE' else 'Passed')
+                item.set('is_mandatory', int(check['applicable']))
+                item.set('failure_reason', check['status'] + ': ' + check['reason'])
+                item.set('verified_at', self.stage_gate_verified_at)
         return True

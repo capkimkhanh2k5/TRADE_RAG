@@ -767,12 +767,11 @@
                 <div class="tc-tab-control-actions">
                     <div class="hub-filter-tabs" style="border: 1px solid #e2e8f0; border-radius: 6px; background: #ffffff; padding: 2px;">
                         <button class="hub-tab-btn active tcd-type-btn" data-type="all">Tất cả</button>
-                        <button class="hub-tab-btn tcd-type-btn" data-type="import">Nhập khẩu (Landed Cost)</button>
-                        <button class="hub-tab-btn tcd-type-btn" data-type="export">Xuất khẩu (Export Margin)</button>
+                        <button class="hub-tab-btn tcd-type-btn" data-type="import"><span>Nhập khẩu</span><small>(Landed Cost)</small></button>
+                        <button class="hub-tab-btn tcd-type-btn" data-type="export"><span>Xuất khẩu</span><small>(Export Margin)</small></button>
                     </div>
                     <button class="btn btn-default btn-sm" id="tcd-btn-refresh" title="Làm mới"><i class="fa fa-refresh"></i> Làm mới</button>
                     <button class="btn btn-primary btn-sm hub-btn-sync" id="tcd-btn-new-sheet"><i class="fa fa-plus"></i> Lập Cost Sheet</button>
-                    <button class="btn btn-default btn-sm" id="tcd-btn-sync-lcv" title="Đồng bộ sang ERPNext Landed Cost Voucher"><i class="fa fa-exchange"></i> Đồng bộ LCV</button>
                 </div>
             </div>
 
@@ -831,7 +830,7 @@
                     <div class="kpi-data">
                         <div class="kpi-label">Chênh lệch chi phí (Variance)</div>
                         <div class="kpi-value" id="tcd-kpi-var-val" style="color: #dc2626;">+$1,550.00 (+9.2%)</div>
-                        <div class="kpi-desc">Cảnh báo: Vượt dự toán ban đầu</div>
+                        <div class="kpi-desc" id="tcd-variance-caption">So sánh chi phí thực tế với dự toán</div>
                     </div>
                 </div>
             </div>
@@ -897,8 +896,8 @@
                             <table class="table table-bordered hub-data-table" style="font-size: 12px;">
                                 <thead>
                                     <tr style="background: #f8fafc;">
-                                        <th>Mã Hàng (Item)</th>
-                                        <th>Tên Mặt Hàng</th>
+                                        <th>Mã / tên mặt hàng</th>
+                                        <th>Chứng từ nguồn / truy vết</th>
                                         <th class="text-center">Số Lượng</th>
                                         <th class="text-right">Đơn Giá Mua</th>
                                         <th class="text-right">Phí Phân Bổ</th>
@@ -913,7 +912,7 @@
                         </div>
 
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e2e8f0; font-size: 12px; flex-wrap: wrap; gap: 8px;">
-                            <span style="color: #059669; font-weight: 600;"><i class="fa fa-check-circle"></i> Độ lệch làm tròn: 0.00 USD (Khớp 100% chi phí thực tế)</span>
+                            <span id="tcd-allocation-status" role="status" style="color: #475569; font-weight: 600;">Đang kiểm tra điều kiện phân bổ…</span>
                             <button class="btn btn-xs btn-primary hub-btn-sync" id="tcd-btn-apply-lcv"><i class="fa fa-check"></i> Cập Nhật Giá Vốn Vào ERPNext LCV</button>
                         </div>
                     </div>
@@ -965,7 +964,7 @@
                     </div>
 
                     <!-- 2. ERPNext Landed Cost Voucher Status Card -->
-                    <div style="border-top: 1px solid #e2e8f0; padding: 14px 16px; background: #ffffff;">
+                    <div id="tcd-lcv-card" style="border-top: 1px solid #e2e8f0; padding: 14px 16px; background: #ffffff;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                             <span style="font-size: 12.5px; font-weight: 700; color: #0f172a;"><i class="fa fa-link" style="color: #0284c7;"></i> ERPNext Landed Cost Voucher</span>
                             <span class="tc-badge-erp submitted" id="tcd-lcv-badge">LCV-2026-0004</span>
