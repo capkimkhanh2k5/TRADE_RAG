@@ -327,6 +327,7 @@ DEFAULT_TRADE_THRESHOLDS: Dict[str, Any] = {
     "stale_threshold_hours": 48,
     "eta_warning_days": 1,
     "eta_critical_days": 3,
+    "customs_max_processing_days": 3,
     "cost_variance_warning_pct": 5.0,
     "cost_variance_critical_pct": 15.0,
     "demurrage_free_days": 5,
@@ -470,6 +471,8 @@ def get_trade_thresholds() -> Dict[str, Any]:
             settings_dict = doc.as_dict() if hasattr(doc, "as_dict") else vars(doc)
 
         if isinstance(settings_dict, dict) and settings_dict:
+            for key in ('eta_warning_days','eta_critical_days','customs_max_processing_days'):
+                thresholds[key] = _coerce_int(settings_dict.get(key), thresholds[key])
             if "enable_auto_polling" in settings_dict and settings_dict["enable_auto_polling"] is not None:
                 thresholds["enable_auto_polling"] = bool(int(settings_dict["enable_auto_polling"]))
             if "auto_create_exceptions" in settings_dict and settings_dict["auto_create_exceptions"] is not None:
@@ -493,7 +496,8 @@ def get_trade_thresholds() -> Dict[str, Any]:
                 settings_dict.get("doc_urgent_days_before_eta"), thresholds["doc_urgent_days_before_eta"]
             )
     except Exception:
-        pass
+        if isinstance(getattr(getattr(frappe,'local',None),'site',None),str):
+            raise
 
     return thresholds
 

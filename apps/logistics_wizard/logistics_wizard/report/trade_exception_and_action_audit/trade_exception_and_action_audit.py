@@ -26,6 +26,9 @@ def execute(filters: Optional[Dict[str, Any]] = None) -> Tuple[List[Dict[str, An
         {"fieldname": "escalation_level", "label": "Escalation", "fieldtype": "Int", "width": 90},
         {"fieldname": "due_date", "label": "Hạn xử lý", "fieldtype": "Date", "width": 110},
         {"fieldname": "resolved_at", "label": "Thời điểm đóng", "fieldtype": "Datetime", "width": 150},
+        {"fieldname": "is_active", "label": "Đang hoạt động", "fieldtype": "Check", "width": 100},
+        {"fieldname": "actions_open", "label": "Việc đang mở", "fieldtype": "Int", "width": 100},
+        {"fieldname": "health", "label": "Case health", "fieldtype": "Data", "width": 100},
     ]
 
     if not (frappe and getattr(frappe, "db", None) and frappe.db.exists("DocType", "Shipment Exception")):
@@ -39,7 +42,7 @@ def execute(filters: Optional[Dict[str, Any]] = None) -> Tuple[List[Dict[str, An
     if filters.get("status"):
         q_filters["status"] = filters["status"]
 
-    rows = frappe.get_all(
+    rows = frappe.get_list(
         "Shipment Exception",
         filters=q_filters,
         fields=[
@@ -47,7 +50,22 @@ def execute(filters: Optional[Dict[str, Any]] = None) -> Tuple[List[Dict[str, An
             "severity", "status", "department", "assigned_to", "escalation_level",
             "due_date", "resolved_at",
         ],
-        order_by="raised_at desc",
+        order_by="raised_at desc", limit_page_length=0,
     ) or []
 
-    return columns, [dict(r) if isinstance(r, dict) else r.as_dict() for r in rows]
+    from logistics_wizard.exception_engine.operations import case, get_case_exceptions_summary, get_case_action_items, ACTIVE
+    case_data={}
+    result=[]
+    for row in rows:
+        row=dict(row)
+        try:
+            case(row['trade_case'])
+            if row['trade_case'] not in case_data:
+                case_data[row['trade_case']] = (get_case_exceptions_summary(row['trade_case']),get_case_action_items(row['trade_case']))
+            summary,actions=case_data[row['trade_case']]
+        except frappe.PermissionError:
+            continue
+        row.update(is_active=int(row['status'] in ACTIVE),health=summary['health']['status'],
+                   actions_open=sum(a['shipment_exception']==row['name'] for a in actions))
+        result.append(row)
+    return columns,result

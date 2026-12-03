@@ -47,3 +47,7 @@ class TradeActionItem(Document):
                     else None
                 )
                 self.completed_by = user or "Administrator"
+
+        if frappe and isinstance(getattr(getattr(frappe,'local',None),'site',None),str):
+            from logistics_wizard.exception_engine.operations import validate_action
+            validate_action(self)

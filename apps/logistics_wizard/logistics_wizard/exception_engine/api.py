@@ -26,10 +26,23 @@ from .rule_evaluator import (
 OPEN_STATUSES = ("Open", "Investigating", "Acknowledged", "Pending Vendor", "Escalated")
 
 
-def _frappe_whitelist():
-    if frappe and hasattr(frappe, "whitelist"):
-        return frappe.whitelist(allow_guest=True)
-    return lambda fn: fn
+def _live_runtime():
+    return bool(frappe and isinstance(getattr(getattr(frappe,'local',None),'site',None),str))
+
+
+def _frappe_whitelist(write=False):
+    def decorate(fn):
+        from functools import wraps
+        @wraps(fn)
+        def dispatch(*args, **kwargs):
+            if _live_runtime():
+                from . import operations
+                return getattr(operations,fn.__name__)(*args,**kwargs)
+            return fn(*args,**kwargs)
+        if frappe and hasattr(frappe,'whitelist'):
+            return frappe.whitelist(allow_guest=False,methods=['POST'] if write else ['GET','POST'])(dispatch)
+        return dispatch
+    return decorate
 
 
 class InMemoryExceptionStore:
@@ -105,6 +118,10 @@ in_memory_action_store = InMemoryActionStore()
 
 
 def is_frappe_db_ready(doctype: str = "Shipment Exception") -> bool:
+    if _live_runtime():
+        if not frappe.db.exists('DocType',doctype):
+            raise RuntimeError('Missing M6 DocType: '+doctype)
+        return True
     if not (frappe and getattr(frappe, "db", None)):
         return False
     exists_fn = getattr(frappe.db, "exists", None)
@@ -157,7 +174,7 @@ def _fetch_case_exceptions(case_id: str) -> List[Dict[str, Any]]:
     return list(in_memory_exception_store.list_by_case(case_id))
 
 
-@_frappe_whitelist()
+@_frappe_whitelist(write=True)
 def raise_exception_from_rule(
     case_id: str,
     rule_code: str,
@@ -273,6 +290,9 @@ def raise_exception_from_rule(
 
 def _collect_live_signals(case_id: str, as_of_date: Optional[str] = None) -> Dict[str, Any]:
     """Gather real-time operational signals from all child modules for a Trade Case."""
+    if _live_runtime():
+        from .operations import collect
+        return collect(case_id,as_of_date)
     signals: Dict[str, Any] = {
         "current_stage": "In Transit",
         "shipment": {},
@@ -342,7 +362,8 @@ def evaluate_case_exceptions(
 ) -> Dict[str, Any]:
     """
     Run all 8 exception rules for a Trade Case, optionally create/update exceptions
-    idempotently, and compute + persist Trade Case.overall_health.
+    idempotently, and compute Trade Case.overall_health. With auto_create=False,
+    return the evaluation without persisting exceptions or case health/counters.
     """
     cid = str(case_id or "").strip()
     if not cid:
@@ -376,7 +397,8 @@ def evaluate_case_exceptions(
 
     open_excs = [e for e in _fetch_case_exceptions(cid) if e.get("status") in OPEN_STATUSES]
     health = compute_trade_case_health(effective_signals, open_excs)
-    sync_trade_case_exception_and_health(cid, health_override=health["status"])
+    if auto_create:
+        sync_trade_case_exception_and_health(cid, health_override=health["status"])
 
     return {
         "success": True,
@@ -450,7 +472,7 @@ def get_case_exceptions_summary(case_id: str, as_of_date: Optional[str] = None) 
     }
 
 
-@_frappe_whitelist()
+@_frappe_whitelist(write=True)
 def assign_exception(
     exception_name: str,
     assigned_to: str,
@@ -497,7 +519,7 @@ def assign_exception(
     return {"success": True, "name": raw["name"], "assigned_to": raw["assigned_to"], "status": raw["status"]}
 
 
-@_frappe_whitelist()
+@_frappe_whitelist(write=True)
 def escalate_exception(
     exception_name: str,
     escalated_to: Optional[str] = None,
@@ -563,7 +585,7 @@ def escalate_exception(
     }
 
 
-@_frappe_whitelist()
+@_frappe_whitelist(write=True)
 def resolve_exception(
     exception_name: str,
     resolution_notes: str,
@@ -614,7 +636,7 @@ def resolve_exception(
     }
 
 
-@_frappe_whitelist()
+@_frappe_whitelist(write=True)
 def create_action_item(
     case_id: str,
     action_title: str,
@@ -664,7 +686,7 @@ def create_action_item(
     }
 
 
-@_frappe_whitelist()
+@_frappe_whitelist(write=True)
 def complete_action_item(
     action_name: str,
     notes: Optional[str] = None,
@@ -740,6 +762,9 @@ def sync_trade_case_exception_and_health(
     Roll up open_exceptions_count, critical_exceptions_count, and auto-computed
     overall_health onto Trade Case (Zero Data Duplication).
     """
+    if _live_runtime():
+        from .operations import sync_trade_case_exception_and_health as sync
+        return sync(case_id,health_override)
     cid = str(case_id or "").strip()
     open_excs = [e for e in _fetch_case_exceptions(cid) if str(e.get("status") or "Open") in OPEN_STATUSES]
     crit_count = sum(1 for e in open_excs if str(e.get("severity") or "").lower() == "critical")
@@ -772,8 +797,11 @@ def sync_trade_case_exception_and_health(
     }
 
 
-def scheduled_evaluate_all_active_cases(as_of_date: Optional[str] = None) -> Dict[str, Any]:
+def scheduled_evaluate_all_active_cases(as_of_date: Optional[str] = None, case_ids=None) -> Dict[str, Any]:
     """Hourly scheduler job: evaluate all 8 exception rules on active Trade Cases and auto-escalate overdue exceptions."""
+    if _live_runtime():
+        from .operations import scheduled_evaluate_all_active_cases as scheduled
+        return scheduled(as_of_date,case_ids)
     today_dt = parse_date_safe(as_of_date) or date.today()
     cases_evaluated = 0
     exceptions_created = 0
@@ -815,6 +843,11 @@ def scheduled_evaluate_all_active_cases(as_of_date: Optional[str] = None) -> Dic
         "exceptions_created": exceptions_created,
         "escalated_count": escalated_count,
     }
+
+
+@_frappe_whitelist(write=True)
+def update_action_item(action_name, status=None, owner_user=None, due_date=None, notes=None):
+    raise RuntimeError('Action updates require a live Frappe site.')
 
 
 __all__ = [
