@@ -33,12 +33,31 @@ def _current_user() -> str:
         return "Administrator"
 
 
+def _find_empty_active_sessions(resolved_user: str) -> List[str]:
+    """Return names of Active sessions owned by resolved_user that have zero messages (newest first)."""
+    rows = frappe.db.sql(
+        """
+        SELECT s.name
+        FROM `tabAI Copilot Session` s
+        LEFT JOIN `tabAI Copilot Message` m ON m.parent = s.name
+        WHERE s.user = %(user)s AND s.status = 'Active'
+        GROUP BY s.name
+        HAVING COUNT(m.name) = 0
+        ORDER BY COALESCE(s.last_active_at, s.modified) DESC
+        """,
+        {"user": resolved_user},
+        as_dict=True,
+    )
+    return [r["name"] for r in rows if r.get("name")]
+
+
 def get_or_create_session(
     case_id: Optional[str] = None,
     session_id: Optional[str] = None,
     user: Optional[str] = None,
+    create_if_missing: bool = True,
 ):
-    """Fetch an existing active AI Copilot Session for (user, trade_case) or create a new one."""
+    """Fetch an existing active AI Copilot Session for (user, trade_case) or optionally create a new one."""
     resolved_user = user or _current_user()
     valid_case = case_id if (case_id and frappe.db.exists("Trade Case", case_id)) else None
 
@@ -62,32 +81,39 @@ def get_or_create_session(
     if existing_name:
         return frappe.get_doc("AI Copilot Session", existing_name)
 
-    doc = frappe.get_doc(
-        {
-            "doctype": "AI Copilot Session",
-            "session_title": f"Copilot — {valid_case}" if valid_case else "Copilot — Hội thoại chung",
-            "user": resolved_user,
-            "trade_case": valid_case,
-            "status": "Active",
-            "active_question": "",
-            "supplements_json": "[]",
-            "pending_questions_json": "[]",
-            "last_facts_json": "{}",
-            "last_active_at": now_datetime(),
-        }
-    )
-    doc.insert(ignore_permissions=True)
-    frappe.db.commit()
-    return doc
+    if not create_if_missing:
+        return None
+
+    return create_new_session(case_id=valid_case, user=resolved_user)
 
 
 def create_new_session(
     case_id: Optional[str] = None,
     user: Optional[str] = None,
 ):
-    """Create a brand-new isolated AI Copilot Session with its own independent memory."""
+    """Create a brand-new isolated AI Copilot Session, reusing any empty Active session to prevent duplicates."""
     resolved_user = user or _current_user()
     valid_case = case_id if (case_id and frappe.db.exists("Trade Case", case_id)) else None
+    empty_names = _find_empty_active_sessions(resolved_user)
+    if empty_names:
+        cur = frappe.get_doc("AI Copilot Session", empty_names[0])
+        cur.trade_case = valid_case
+        cur.session_title = f"Copilot — {valid_case}" if valid_case else "Cuộc hội thoại mới"
+        cur.active_question = ""
+        cur.supplements_json = "[]"
+        cur.pending_questions_json = "[]"
+        cur.last_facts_json = "{}"
+        cur.last_active_at = now_datetime()
+        cur.flags.ignore_version = True
+        cur.save(ignore_permissions=True)
+        for dup_name in empty_names[1:]:
+            try:
+                frappe.delete_doc("AI Copilot Session", dup_name, ignore_permissions=True, force=True)
+            except Exception:
+                pass
+        frappe.db.commit()
+        return cur
+
     doc = frappe.get_doc(
         {
             "doctype": "AI Copilot Session",
@@ -120,6 +146,7 @@ def reset_session(
         cur = frappe.get_doc("AI Copilot Session", session_id)
         if not (cur.get("messages") or []):
             cur.trade_case = valid_case
+            cur.session_title = f"Copilot — {valid_case}" if valid_case else "Cuộc hội thoại mới"
             cur.active_question = ""
             cur.supplements_json = "[]"
             cur.pending_questions_json = "[]"
@@ -127,6 +154,12 @@ def reset_session(
             cur.last_active_at = now_datetime()
             cur.flags.ignore_version = True
             cur.save(ignore_permissions=True)
+            for dup_name in _find_empty_active_sessions(resolved_user):
+                if dup_name != cur.name:
+                    try:
+                        frappe.delete_doc("AI Copilot Session", dup_name, ignore_permissions=True, force=True)
+                    except Exception:
+                        pass
             frappe.db.commit()
             return cur
         frappe.db.set_value("AI Copilot Session", session_id, "status", "Archived", update_modified=False)
@@ -319,7 +352,7 @@ def list_sessions(
         LEFT JOIN `tabAI Copilot Message` m ON m.parent = s.name
         WHERE {' AND '.join(where_parts)}
         GROUP BY s.name
-        HAVING COUNT(m.name) > 0 OR s.status = 'Active'
+        HAVING COUNT(m.name) > 0
         ORDER BY COALESCE(s.last_active_at, s.modified) DESC
         LIMIT %(lim)s
         """,

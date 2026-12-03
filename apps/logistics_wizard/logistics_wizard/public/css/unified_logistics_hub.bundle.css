@@ -4373,17 +4373,18 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
 }
 
 /* ==========================================================================
-   POPUP CHAT DRAWER
+   POPUP CHAT DRAWER (Expanded & Feature-Complete Copilot Mini)
    ========================================================================== */
 #logistics-ai-drawer {
     position: fixed;
     bottom: 92px;
     right: 24px;
-    width: 400px;
-    height: 580px;
-    max-height: calc(100vh - 120px);
+    width: 540px !important;
+    max-width: calc(100vw - 36px) !important;
+    height: 700px !important;
+    max-height: calc(100vh - 108px) !important;
     background-color: #ffffff;
-    border-radius: 20px;
+    border-radius: 18px;
     box-shadow: 0 20px 48px -10px rgba(15, 23, 42, 0.28), 0 8px 16px -4px rgba(15, 23, 42, 0.1);
     border: 1px solid var(--lw-fab-border);
     display: flex;
@@ -4475,6 +4476,230 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
 .drawer-action-btn:hover {
     background: #f1f5f9;
     color: var(--lw-fab-dark);
+}
+
+.drawer-action-btn.is-active {
+    background: #e0f2fe;
+    color: #0284c7;
+}
+
+.drawer-main-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #ffffff;
+}
+
+/* Slide-over Recent Chats Overlay inside Popup */
+.drawer-sessions-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.24);
+    z-index: 30;
+    display: flex;
+    justify-content: flex-start;
+}
+
+.drawer-sessions-drawer {
+    width: 310px;
+    max-width: 88%;
+    height: 100%;
+    background: #ffffff;
+    border-right: 1px solid #e2e8f0;
+    box-shadow: 8px 0 24px rgba(15, 23, 42, 0.14);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.drawer-sessions-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.drawer-sessions-heading {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.drawer-sessions-controls {
+    padding: 10px 12px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.drawer-new-chat-pill {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: none;
+    background: #0284c7;
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.drawer-new-chat-pill:hover {
+    background: #0369a1;
+}
+
+.drawer-search-wrap {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.drawer-sessions-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+}
+
+/* Compact Copilot parity styles inside Popup Drawer */
+#logistics-ai-drawer .drawer-messages-thread {
+    padding: 14px 16px;
+    gap: 14px;
+    background: #f8fafc;
+}
+
+#logistics-ai-drawer .drawer-welcome-box {
+    padding: 16px 12px;
+    margin: auto 0;
+    background: transparent;
+}
+
+#logistics-ai-drawer .lw-welcome-hero-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    margin-bottom: 10px;
+}
+
+#logistics-ai-drawer .lw-welcome-title {
+    font-size: 16px;
+    margin-bottom: 4px;
+}
+
+#logistics-ai-drawer .lw-welcome-sub {
+    font-size: 12px;
+    margin-bottom: 14px;
+}
+
+#logistics-ai-drawer .lw-starter-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+#logistics-ai-drawer .lw-starter-card {
+    padding: 10px 11px;
+    border-radius: 10px;
+    gap: 4px;
+}
+
+#logistics-ai-drawer .lw-card-icon {
+    width: 26px;
+    height: 26px;
+    margin-bottom: 2px;
+}
+
+#logistics-ai-drawer .lw-card-title {
+    font-size: 12px;
+}
+
+#logistics-ai-drawer .lw-card-desc {
+    font-size: 10.5px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+#logistics-ai-drawer #copilot-chat-history,
+#logistics-ai-drawer .lw-copilot-chat-history {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+#logistics-ai-drawer .lw-chat-message {
+    max-width: 96%;
+    gap: 8px;
+}
+
+#logistics-ai-drawer .lw-chat-avatar {
+    width: 26px;
+    height: 26px;
+    font-size: 11px;
+}
+
+#logistics-ai-drawer .lw-chat-bubble {
+    padding: 10px 12px;
+    font-size: 12.5px;
+    border-radius: 13px;
+}
+
+#logistics-ai-drawer .lw-live-stepper {
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 10.5px;
+}
+
+#logistics-ai-drawer .lw-hs-compare-list {
+    gap: 8px;
+}
+
+#logistics-ai-drawer .lw-hs-compare-card {
+    padding: 10px 11px;
+}
+
+#logistics-ai-drawer .lw-hs-card-actions {
+    flex-wrap: wrap;
+}
+
+#logistics-ai-drawer .drawer-input-area {
+    padding: 10px 12px 12px;
+}
+
+#logistics-ai-drawer .lw-clarify-dock {
+    max-height: 225px;
+    overflow-y: auto;
+    margin-bottom: 8px;
+}
+
+#logistics-ai-drawer .lw-copilot-input-box {
+    padding: 5px 8px 5px 8px;
+    gap: 8px;
+}
+
+#logistics-ai-drawer .lw-copilot-textarea {
+    font-size: 12.5px;
+    max-height: 110px;
+}
+
+#logistics-ai-drawer .lw-copilot-send-btn {
+    width: 32px;
+    height: 32px;
+}
+
+#logistics-ai-drawer .lw-attach-popover {
+    width: 310px;
+    max-width: calc(100vw - 56px);
 }
 
 /* ==========================================================================
@@ -4683,11 +4908,16 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
     cursor: not-allowed;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
     #logistics-ai-drawer {
-        right: 12px;
-        left: 12px;
-        width: auto;
-        bottom: 84px;
+        right: 12px !important;
+        left: 12px !important;
+        width: auto !important;
+        height: calc(100vh - 100px) !important;
+        bottom: 84px !important;
+    }
+
+    #logistics-ai-drawer .lw-starter-cards-grid {
+        grid-template-columns: 1fr;
     }
 }

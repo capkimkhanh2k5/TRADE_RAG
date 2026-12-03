@@ -181,6 +181,99 @@ class TestCopilotRouterAndHelpers(unittest.TestCase):
         fake_frappe.db.rollback.assert_called_once()
         second_doc.save.assert_called_once_with(ignore_permissions=True)
 
+    def test_create_and_reset_session_reuse_empty_session_without_duplicates(self):
+        fake_frappe = types.ModuleType("frappe")
+        fake_frappe.db = MagicMock()
+        fake_frappe.db.exists.return_value = False
+        fake_frappe.db.sql.return_value = [{"name": "COPS-EMPTY-1"}, {"name": "COPS-EMPTY-2"}]
+        fake_frappe.session = types.SimpleNamespace(user="Administrator")
+        fake_utils = types.ModuleType("frappe.utils")
+        fake_utils.now_datetime = lambda: "2026-12-03 11:20:00"
+        fake_frappe.utils = fake_utils
+
+        reused_doc = MagicMock()
+        reused_doc.name = "COPS-EMPTY-1"
+        reused_doc.flags = types.SimpleNamespace()
+        fake_frappe.get_doc = MagicMock(return_value=reused_doc)
+        fake_frappe.delete_doc = MagicMock()
+
+        with patch.dict(sys.modules, {"frappe": fake_frappe, "frappe.utils": fake_utils}):
+            import importlib
+            import logistics_wizard.copilot_engine.session_store as ss
+
+            importlib.reload(ss)
+            doc = ss.create_new_session(case_id=None, user="Administrator")
+
+        self.assertEqual(doc.name, "COPS-EMPTY-1")
+        reused_doc.save.assert_called_once_with(ignore_permissions=True)
+        fake_frappe.delete_doc.assert_called_once_with(
+            "AI Copilot Session", "COPS-EMPTY-2", ignore_permissions=True, force=True
+        )
+
+    def test_get_or_create_session_respects_create_if_missing_false(self):
+        fake_frappe = types.ModuleType("frappe")
+        fake_frappe.db = MagicMock()
+        fake_frappe.db.exists.return_value = False
+        fake_frappe.db.get_value.return_value = None
+        fake_frappe.get_doc = MagicMock()
+        fake_frappe.session = types.SimpleNamespace(user="Administrator")
+        fake_utils = types.ModuleType("frappe.utils")
+        fake_utils.now_datetime = lambda: "2026-12-03 11:20:00"
+        fake_frappe.utils = fake_utils
+
+        with patch.dict(sys.modules, {"frappe": fake_frappe, "frappe.utils": fake_utils}):
+            import importlib
+            import logistics_wizard.copilot_engine.session_store as ss
+
+            importlib.reload(ss)
+            res = ss.get_or_create_session(case_id=None, session_id=None, user="Administrator", create_if_missing=False)
+
+        self.assertIsNone(res)
+        fake_frappe.get_doc.assert_not_called()
+
+    def test_list_sessions_excludes_empty_sessions_in_sql(self):
+        fake_frappe = types.ModuleType("frappe")
+        fake_frappe.db = MagicMock()
+        fake_frappe.db.sql.return_value = []
+        fake_frappe.session = types.SimpleNamespace(user="Administrator")
+        fake_utils = types.ModuleType("frappe.utils")
+        fake_utils.now_datetime = lambda: "2026-12-03 11:20:00"
+        fake_frappe.utils = fake_utils
+
+        with patch.dict(sys.modules, {"frappe": fake_frappe, "frappe.utils": fake_utils}):
+            import importlib
+            import logistics_wizard.copilot_engine.session_store as ss
+
+            importlib.reload(ss)
+            ss.list_sessions(user="Administrator")
+
+        sql_arg = fake_frappe.db.sql.call_args[0][0]
+        self.assertIn("HAVING COUNT(m.name) > 0", sql_arg)
+        self.assertNotIn("OR s.status = 'Active'", sql_arg)
+
+    def test_popup_css_complies_with_purple_ban(self):
+        import re
+
+        css_path = os.path.abspath(
+            os.path.join(
+                os.path.dirname(__file__),
+                "..",
+                "apps",
+                "logistics_wizard",
+                "logistics_wizard",
+                "public",
+                "css",
+                "unified_logistics_hub.bundle.css",
+            )
+        )
+        with open(css_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        marker = "/* EMBEDDED POPUP CHATBOT WIDGET STYLES */"
+        popup_css = content.split(marker, 1)[1] if marker in content else content
+        clean_css = re.sub(r"/\*[\s\S]*?\*/", "", popup_css)
+        forbidden = re.compile(r"\b(purple|violet|magenta|indigo|plum|fuchsia)\b", re.IGNORECASE)
+        self.assertEqual(forbidden.findall(clean_css), [])
+
 
 if __name__ == "__main__":
     unittest.main()
