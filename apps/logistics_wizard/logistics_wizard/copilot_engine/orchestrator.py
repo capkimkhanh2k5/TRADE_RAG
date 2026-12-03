@@ -470,17 +470,23 @@ def _format_deep_rag_html(
     status = str(rag_res.get("status") or "")
     raw_hs_code = rag_res.get("recommended_hs_code")
     hs_digits = _hs_digits_only(raw_hs_code)
-    hs_formatted = _format_hs8_code(hs_digits) if len(hs_digits) == 8 else ""
+    hs_formatted = _format_hs8_code(hs_digits) if len(hs_digits) in {4, 6, 8} else ""
+    hs_banner_labels = {
+        8: "Mã HS 8 chữ số đề xuất tham khảo:",
+        6: "Phân nhóm HS 6 chữ số đề xuất tham khảo:",
+        4: "Nhóm HS 4 chữ số đề xuất tham khảo:",
+    }
     answer_text = str(rag_res.get("answer_text") or "").strip()
     sources_list = enriched_sources if enriched_sources is not None else _enrich_rag_sources(rag_res.get("sources") or [])
 
     if status == "RECOMMENDATION" and hs_formatted:
+        banner_label = hs_banner_labels.get(len(hs_digits), "Mã HS đề xuất tham khảo:")
         parts.append(
             f'<div class="lw-rag-banner lw-rag-banner-ok">'
             f'<span class="lw-rag-banner-icon" aria-hidden="true">'
             f'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>'
             f'</span>'
-            f'<div><strong>Mã HS 8 chữ số đề xuất tham khảo:</strong> <code class="lw-hs-code-hero">{html.escape(hs_formatted)}</code>'
+            f'<div><strong>{html.escape(banner_label)}</strong> <code class="lw-hs-code-hero">{html.escape(hs_formatted)}</code>'
             f'<div class="lw-rag-banner-sub">Đã kiểm chứng Proof Contract · Cần cán bộ XNK xác nhận trước khi khai báo.</div></div>'
             f'</div>'
         )
@@ -507,7 +513,7 @@ def _format_deep_rag_html(
     # ONLY show 1 recommended + up to 3 related strictly 8-digit leaf HS comparison cards AFTER product info is sufficient!
     raw_cands = list(rag_res.get("hs_candidates") or [])
     hs8_cands = [c for c in raw_cands if len(_hs_digits_only(c.get("hs_code"))) == 8]
-    if hs8_cands and status not in {"ANSWERED", "MISSING_PRODUCT_INFO"}:
+    if hs8_cands and status not in {"ANSWERED", "MISSING_PRODUCT_INFO"} and len(hs_digits) not in {4, 6}:
         selected_cands = _select_hs_comparison_candidates(hs8_cands, hs_digits, max_related=3)
         has_rec_in_selected = bool(
             len(hs_digits) == 8 and any(_hs_digits_only(c.get("hs_code")) == hs_digits for c in selected_cands)
@@ -818,13 +824,19 @@ def handle_copilot_query(
     if "customs" in attached_scopes or any(a.get("type") == "customs" for a in active_attachments):
         sub_tools["need_docs_customs"] = True
 
-    if route in {"ERP_DATA", "HYBRID_ERP_RAG"} and not resolved_case_id:
-        resolved_case_id = resolve_case_id_from_query(q, None)
+    downgraded_note = ""
+    if route == "ERP_DATA" and not resolved_case_id:
+        resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=True)
+    elif route == "HYBRID_ERP_RAG" and not resolved_case_id:
+        resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=False)
+        if not resolved_case_id:
+            route = "DEEP_RAG"
+            downgraded_note = " -> không có mã hồ sơ ERPNext cụ thể nên hạ cấp an toàn về DEEP_RAG"
 
     att_note = f" | đính kèm={len(active_attachments)}" if active_attachments else ""
     thinking_steps.append(
         f"1. Tầng 0 ({router_engine}, {routing.get('elapsed_ms', 0)}ms): "
-        f"route={route} ({route_conf:.0%}) | turn={turn_action}{att_note}"
+        f"route={route} ({route_conf:.0%}) | turn={turn_action}{att_note}{downgraded_note}"
         + (" [LLM Confidence Gate]" if routing.get("fallback_used") else "")
     )
 

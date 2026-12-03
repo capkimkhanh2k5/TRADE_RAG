@@ -13,8 +13,13 @@ logger = logging.getLogger("logistics_wizard.copilot.erp_tools")
 _CASE_ID_RE = re.compile(r"\b((?:IMP|EXP|TC)-\d{4}-\d{3,5})\b", re.IGNORECASE)
 
 
-def resolve_case_id_from_query(query: str, fallback_case_id: Optional[str] = None) -> Optional[str]:
-    """Detect explicit Trade Case ID in user query, otherwise fall back to active/first Trade Case."""
+def resolve_case_id_from_query(
+    query: str,
+    fallback_case_id: Optional[str] = None,
+    *,
+    allow_default_latest: bool = True,
+) -> Optional[str]:
+    """Detect explicit Trade Case ID in user query, otherwise fall back to active or (optionally) latest Trade Case."""
     match = _CASE_ID_RE.search(query or "")
     if match:
         candidate = match.group(1).upper()
@@ -22,6 +27,8 @@ def resolve_case_id_from_query(query: str, fallback_case_id: Optional[str] = Non
             return candidate
     if fallback_case_id and frappe.db.exists("Trade Case", fallback_case_id):
         return fallback_case_id
+    if not allow_default_latest:
+        return None
     first_tc = frappe.db.get_value("Trade Case", {}, "name", order_by="creation desc")
     return first_tc
 

@@ -274,6 +274,124 @@ class TestCopilotRouterAndHelpers(unittest.TestCase):
         forbidden = re.compile(r"\b(purple|violet|magenta|indigo|plum|fuchsia)\b", re.IGNORECASE)
         self.assertEqual(forbidden.findall(clean_css), [])
 
+    def test_format_deep_rag_html_supports_4_6_8_digit_recommendation_banners(self):
+        fake_frappe = types.ModuleType("frappe")
+        fake_frappe.publish_realtime = MagicMock()
+        fake_frappe.cache = MagicMock()
+        fake_frappe.db = MagicMock()
+        fake_frappe.session = types.SimpleNamespace(user="Administrator")
+        fake_utils = types.ModuleType("frappe.utils")
+        fake_utils.now_datetime = lambda: "2026-12-03 13:30:00"
+        fake_frappe.utils = fake_utils
+
+        with patch.dict(sys.modules, {"frappe": fake_frappe, "frappe.utils": fake_utils}):
+            import importlib
+            import logistics_wizard.copilot_engine.orchestrator as orch
+
+            importlib.reload(orch)
+            with patch.object(orch, "_compare_hs_candidates", return_value={}):
+                html_8 = orch._format_deep_rag_html(
+                    {
+                        "status": "RECOMMENDATION",
+                        "recommended_hs_code": "87038098",
+                        "answer_text": "Mã HS 8 số đề xuất: 87038098.",
+                        "hs_candidates": [
+                            {"hs_code": "87038098", "description": "Loại khác"},
+                            {"hs_code": "87038018", "description": "Dạng CKD"},
+                        ],
+                        "sources": [],
+                    }
+                )
+                self.assertIn("Mã HS 8 chữ số đề xuất tham khảo:", html_8)
+                self.assertIn("8703.80.98", html_8)
+                self.assertIn("lw-hs-compare-list", html_8)
+
+                html_6 = orch._format_deep_rag_html(
+                    {
+                        "status": "RECOMMENDATION",
+                        "recommended_hs_code": "870380",
+                        "answer_text": "Mã HS 6 số đề xuất: 870380.",
+                        "hs_candidates": [{"hs_code": "87038098", "description": "Loại khác"}],
+                        "sources": [],
+                    }
+                )
+                self.assertIn("Phân nhóm HS 6 chữ số đề xuất tham khảo:", html_6)
+                self.assertIn("8703.80", html_6)
+                self.assertNotIn("lw-hs-compare-list", html_6)
+
+                html_4 = orch._format_deep_rag_html(
+                    {
+                        "status": "RECOMMENDATION",
+                        "recommended_hs_code": "7117",
+                        "answer_text": "Mã HS 4 số đề xuất: 7117.",
+                        "hs_candidates": [{"hs_code": "71171990", "description": "Bộ phận"}],
+                        "sources": [],
+                    }
+                )
+                self.assertIn("Nhóm HS 4 chữ số đề xuất tham khảo:", html_4)
+                self.assertIn("71.17", html_4)
+                self.assertNotIn("lw-hs-compare-list", html_4)
+
+    @patch("logistics_wizard.copilot_engine.router_client._llm_gate_fallback")
+    @patch("logistics_wizard.copilot_engine.router_client.requests.post")
+    def test_ungrounded_hybrid_route_without_case_or_subtools_triggers_gate(self, mock_post, mock_llm_fb):
+        # Reproduce Q8 where Quyet returns HYBRID_ERP_RAG (0.7328 > 0.70) while case_id=None and all ERP sub_tools=False
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {
+            "success": True,
+            "model_id": "chinhnc/Quyet-1.0-Small",
+            "elapsed_ms": 626.0,
+            "turn_action": "NEW_QUESTION",
+            "turn_confidence": 1.0,
+            "route": "HYBRID_ERP_RAG",
+            "route_confidence": 0.7328,
+            "route_probs": {"DEEP_RAG": 0.23, "HYBRID_ERP_RAG": 0.7328},
+            "needs_llm_fallback": False,
+            "sub_tools": {"need_costing": False, "need_tracking": False, "need_docs_customs": False},
+        }
+        mock_post.return_value = resp
+        mock_llm_fb.return_value = {
+            "router_engine": "llm_gate(cliproxyapi/gemini-3.5-flash-lite)",
+            "turn_action": "NEW_QUESTION",
+            "turn_confidence": 0.98,
+            "route": "DEEP_RAG",
+            "route_confidence": 0.98,
+            "route_probs": {"DEEP_RAG": 0.98},
+            "sub_tools": {"need_costing": False, "need_tracking": False, "need_docs_customs": False},
+            "fallback_used": True,
+            "elapsed_ms": 500.0,
+        }
+
+        res = route_query(
+            message="Hai chiếc nhẫn hoàn chỉnh vàng 18K vs thép mạ điện vàng thuộc nhóm HS nào?",
+            case_id=None,
+            working_state={},
+            recent_turns=[],
+        )
+        self.assertEqual(res["route"], "DEEP_RAG")
+        self.assertTrue(res["fallback_used"])
+        mock_llm_fb.assert_called_once()
+
+    def test_resolve_case_id_from_query_disallows_latest_fallback_for_hybrid_when_requested(self):
+        fake_frappe = types.ModuleType("frappe")
+        fake_frappe.db = MagicMock()
+        fake_frappe.db.exists.return_value = False
+        fake_frappe.db.get_value.return_value = "TC-2026-00010"
+
+        with patch.dict(sys.modules, {"frappe": fake_frappe}):
+            import importlib
+            import logistics_wizard.copilot_engine.erp_tools as et
+
+            importlib.reload(et)
+            self.assertIsNone(
+                et.resolve_case_id_from_query("Nhẫn vàng 18K thuộc nhóm HS nào?", None, allow_default_latest=False)
+            )
+            self.assertEqual(
+                et.resolve_case_id_from_query("Kiểm tra chi phí hồ sơ gần nhất", None, allow_default_latest=True),
+                "TC-2026-00010",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
