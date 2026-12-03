@@ -82,12 +82,24 @@ def get_case_documents_status(case_id: str, as_of_date: Optional[str] = None) ->
     cid = str(case_id or "").strip()
     docs = _fetch_case_documents(cid)
     stage = _get_case_stage(cid)
-    return compute_document_readiness_payload(
+    payload = compute_document_readiness_payload(
         case_id=cid,
         docs=docs,
         current_stage=stage,
         as_of_date=as_of_date,
     )
+    cc_statuses = [str(d.get("cross_check_status") or "") for d in docs if d.get("cross_check_status")]
+    cc_summary = next((d.get("cross_check_summary") for d in docs if d.get("cross_check_summary")), "")
+    if "Mismatch" in cc_statuses:
+        cc_state = "Mismatch"
+    elif "Matched" in cc_statuses:
+        cc_state = "Matched"
+    elif "Insufficient Data" in cc_statuses:
+        cc_state = "Insufficient Data"
+    else:
+        cc_state = "Pending"
+    payload["cross_check"] = {"status": cc_state, "summary": cc_summary}
+    return payload
 
 
 @_frappe_whitelist()

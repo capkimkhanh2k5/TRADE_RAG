@@ -34,6 +34,10 @@
   "file_url",
   "current_version",
   "versions",
+  "ocr_status",
+  "cross_check_status",
+  "cross_check_summary",
+  "ocr_extracted_json",
   "remarks"
  ],
  "fields": [
@@ -214,6 +218,32 @@
    "options": "Trade Document Version"
   },
   {
+   "default": "Pending",
+   "fieldname": "ocr_status",
+   "fieldtype": "Select",
+   "label": "Trạng thái OCR (AI Extraction)",
+   "options": "Pending\nExtracted\nFailed"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "cross_check_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Đối chiếu chéo 3 bên (Cross-Check)",
+   "options": "Pending\nMatched\nMismatch\nInsufficient Data"
+  },
+  {
+   "fieldname": "cross_check_summary",
+   "fieldtype": "Small Text",
+   "label": "Kết quả đối chiếu (Cross-Check Summary)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ocr_extracted_json",
+   "fieldtype": "Long Text",
+   "label": "Dữ liệu bóc tách OCR (JSON)"
+  },
+  {
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Ghi chú bổ sung (Remarks)"
@@ -221,7 +251,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-24 19:30:00.000000",
+ "modified": "2026-12-03 14:43:00.000000",
  "modified_by": "Administrator",
  "module": "Logistics Wizard",
  "name": "Trade Document",
