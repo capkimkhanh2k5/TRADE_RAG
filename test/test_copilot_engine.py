@@ -332,6 +332,66 @@ class TestCopilotRouterAndHelpers(unittest.TestCase):
                 self.assertIn("71.17", html_4)
                 self.assertNotIn("lw-hs-compare-list", html_4)
 
+    @patch("logistics_wizard.copilot_engine.router_client._llm_gate_fallback")
+    @patch("logistics_wizard.copilot_engine.router_client.requests.post")
+    def test_ungrounded_hybrid_route_without_case_or_subtools_triggers_gate(self, mock_post, mock_llm_fb):
+        # Reproduce Q8 where Quyet returns HYBRID_ERP_RAG (0.7328 > 0.70) while case_id=None and all ERP sub_tools=False
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {
+            "success": True,
+            "model_id": "chinhnc/Quyet-1.0-Small",
+            "elapsed_ms": 626.0,
+            "turn_action": "NEW_QUESTION",
+            "turn_confidence": 1.0,
+            "route": "HYBRID_ERP_RAG",
+            "route_confidence": 0.7328,
+            "route_probs": {"DEEP_RAG": 0.23, "HYBRID_ERP_RAG": 0.7328},
+            "needs_llm_fallback": False,
+            "sub_tools": {"need_costing": False, "need_tracking": False, "need_docs_customs": False},
+        }
+        mock_post.return_value = resp
+        mock_llm_fb.return_value = {
+            "router_engine": "llm_gate(cliproxyapi/gemini-3.5-flash-lite)",
+            "turn_action": "NEW_QUESTION",
+            "turn_confidence": 0.98,
+            "route": "DEEP_RAG",
+            "route_confidence": 0.98,
+            "route_probs": {"DEEP_RAG": 0.98},
+            "sub_tools": {"need_costing": False, "need_tracking": False, "need_docs_customs": False},
+            "fallback_used": True,
+            "elapsed_ms": 500.0,
+        }
+
+        res = route_query(
+            message="Hai chiếc nhẫn hoàn chỉnh vàng 18K vs thép mạ điện vàng thuộc nhóm HS nào?",
+            case_id=None,
+            working_state={},
+            recent_turns=[],
+        )
+        self.assertEqual(res["route"], "DEEP_RAG")
+        self.assertTrue(res["fallback_used"])
+        mock_llm_fb.assert_called_once()
+
+    def test_resolve_case_id_from_query_disallows_latest_fallback_for_hybrid_when_requested(self):
+        fake_frappe = types.ModuleType("frappe")
+        fake_frappe.db = MagicMock()
+        fake_frappe.db.exists.return_value = False
+        fake_frappe.db.get_value.return_value = "TC-2026-00010"
+
+        with patch.dict(sys.modules, {"frappe": fake_frappe}):
+            import importlib
+            import logistics_wizard.copilot_engine.erp_tools as et
+
+            importlib.reload(et)
+            self.assertIsNone(
+                et.resolve_case_id_from_query("Nhẫn vàng 18K thuộc nhóm HS nào?", None, allow_default_latest=False)
+            )
+            self.assertEqual(
+                et.resolve_case_id_from_query("Kiểm tra chi phí hồ sơ gần nhất", None, allow_default_latest=True),
+                "TC-2026-00010",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -824,13 +824,19 @@ def handle_copilot_query(
     if "customs" in attached_scopes or any(a.get("type") == "customs" for a in active_attachments):
         sub_tools["need_docs_customs"] = True
 
-    if route in {"ERP_DATA", "HYBRID_ERP_RAG"} and not resolved_case_id:
-        resolved_case_id = resolve_case_id_from_query(q, None)
+    downgraded_note = ""
+    if route == "ERP_DATA" and not resolved_case_id:
+        resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=True)
+    elif route == "HYBRID_ERP_RAG" and not resolved_case_id:
+        resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=False)
+        if not resolved_case_id:
+            route = "DEEP_RAG"
+            downgraded_note = " -> không có mã hồ sơ ERPNext cụ thể nên hạ cấp an toàn về DEEP_RAG"
 
     att_note = f" | đính kèm={len(active_attachments)}" if active_attachments else ""
     thinking_steps.append(
         f"1. Tầng 0 ({router_engine}, {routing.get('elapsed_ms', 0)}ms): "
-        f"route={route} ({route_conf:.0%}) | turn={turn_action}{att_note}"
+        f"route={route} ({route_conf:.0%}) | turn={turn_action}{att_note}{downgraded_note}"
         + (" [LLM Confidence Gate]" if routing.get("fallback_used") else "")
     )
 

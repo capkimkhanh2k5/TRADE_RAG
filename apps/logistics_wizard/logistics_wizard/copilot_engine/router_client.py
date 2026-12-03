@@ -103,7 +103,8 @@ def _llm_gate_fallback(
         "- DIRECT_CHAT: chào hỏi, hỏi cách dùng, không cần DB hay luật.\n"
         "- ERP_DATA: chỉ hỏi dữ liệu nội bộ hồ sơ (chi phí, tàu, ETA, chứng từ, ngoại lệ).\n"
         "- DEEP_RAG: hỏi thuần mã HS, phân loại hàng, Thông tư/Nghị định/GIR/chú giải.\n"
-        "- HYBRID_ERP_RAG: vừa cần dữ liệu/mặt hàng của hồ sơ ERPNext vừa cần tra mã HS hoặc luật hải quan."
+        "- HYBRID_ERP_RAG: vừa cần dữ liệu/mặt hàng của hồ sơ ERPNext vừa cần tra mã HS hoặc luật hải quan.\n"
+        "- KHÔNG chọn HYBRID_ERP_RAG hay ERP_DATA nếu case_id=null và câu hỏi không đề cập hồ sơ, vận đơn, chi phí hay chứng từ ERPNext cụ thể (câu hỏi phân loại mã HS hoặc so sánh hàng hóa thuần túy -> DEEP_RAG)."
     )
     user_payload = {
         "case_id": case_id,
@@ -183,6 +184,27 @@ def route_query(
     if quyet_result is not None:
         conf = float(quyet_result.get("route_confidence") or 0.0)
         needs_fb = bool(quyet_result.get("needs_llm_fallback")) or conf < CONFIDENCE_THRESHOLD
+        q_lower = (message or "").lower()
+        has_case_context = bool(case_id) or bool(_CASE_RE.search(message or ""))
+        sub_tools_raw = quyet_result.get("sub_tools") or {}
+        any_erp_subtool = any(bool(sub_tools_raw.get(k)) for k in ("need_costing", "need_tracking", "need_docs_customs"))
+        has_erp_keyword = any(
+            k in q_lower
+            for k in (
+                "chi phí", "landed cost", "lcv", "chênh lệch", "dự toán", "lợi nhuận",
+                "vận đơn", "eta", "hành trình", "container", "chứng từ", "hồ sơ",
+                "tờ khai", "ngoại lệ", "nhà cung cấp", "đơn hàng",
+            )
+        )
+        ungrounded_hybrid = (
+            quyet_result.get("route") == "HYBRID_ERP_RAG"
+            and not has_case_context
+            and not any_erp_subtool
+            and not has_erp_keyword
+        )
+        if ungrounded_hybrid:
+            needs_fb = True
+
         if not needs_fb:
             return {
                 "router_engine": quyet_result.get("model_id", "chinhnc/Quyet-1.0-Small"),
@@ -191,18 +213,18 @@ def route_query(
                 "route": quyet_result["route"],
                 "route_confidence": conf,
                 "route_probs": quyet_result.get("route_probs") or {},
-                "sub_tools": quyet_result.get("sub_tools") or {},
+                "sub_tools": sub_tools_raw,
                 "sub_tool_probs": quyet_result.get("sub_tool_probs") or {},
                 "fallback_used": False,
                 "elapsed_ms": float(quyet_result.get("elapsed_ms") or 0.0),
             }
 
-        # Confidence < 0.70 -> Confidence Gate fallback to LLM
+        # Confidence < 0.70 or ungrounded HYBRID_ERP_RAG -> Confidence Gate fallback to LLM
         logger.info(
-            "Quyet-1.0-Small confidence %.3f < %.2f (route=%s); running LLM Confidence Gate...",
+            "Quyet-1.0-Small gate triggered (conf=%.3f, route=%s, ungrounded_hybrid=%s); running LLM Confidence Gate...",
             conf,
-            CONFIDENCE_THRESHOLD,
             quyet_result.get("route"),
+            ungrounded_hybrid,
         )
         llm_res = _llm_gate_fallback(message, case_id, working_state, recent_turns, forced_action)
         if llm_res:
@@ -212,6 +234,13 @@ def route_query(
                 "probs": quyet_result.get("route_probs"),
             }
             return llm_res
+        if ungrounded_hybrid:
+            return _heuristic_fallback(
+                message,
+                working_state.get("active_question", ""),
+                working_state.get("pending_questions", []),
+                forced_action,
+            )
         # If LLM gate failed, use Quyet's best guess
         return {
             "router_engine": f"{quyet_result.get('model_id', 'Quyet-1.0-Small')} (low-conf)",
@@ -220,7 +249,7 @@ def route_query(
             "route": quyet_result["route"],
             "route_confidence": conf,
             "route_probs": quyet_result.get("route_probs") or {},
-            "sub_tools": quyet_result.get("sub_tools") or {},
+            "sub_tools": sub_tools_raw,
             "fallback_used": False,
             "elapsed_ms": float(quyet_result.get("elapsed_ms") or 0.0),
         }

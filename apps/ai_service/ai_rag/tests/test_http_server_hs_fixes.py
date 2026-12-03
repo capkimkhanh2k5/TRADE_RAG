@@ -163,6 +163,44 @@ class TestHttpServerHsFixes(unittest.TestCase):
         injected_codes = {c.get("ahtn8") for c in res["hs_candidates"] if c.get("expanded_from_group")}
         self.assertIn("85076090", injected_codes)
 
+    def test_task_run_uses_primary_model_for_product_review_and_repairs(self):
+        from rag.llm.generation.task_generation import TaskRun
+
+        calls = []
+
+        class _FakeClient:
+            def complete(self, messages, schema, **kwargs):
+                calls.append(("complete", kwargs.get("model")))
+                if len(calls) == 1 and kwargs.get("model") == "primary-model":
+                    return {"content": '{"ok": true}', "finish_reason": "stop", "model": "primary-model"}
+                return {"content": '{"ok": true}', "finish_reason": "stop", "model": kwargs.get("model")}
+
+            def complete_aux(self, messages, schema, **kwargs):
+                calls.append(("complete_aux", "aux-lite"))
+                return {"content": "{bad-json", "finish_reason": "stop", "model": "aux-lite"}
+
+        run = TaskRun(_FakeClient(), model="primary-model", allow_fallback=True, remaining=8)
+        payload, decoded, errors = run.request(
+            [{"role": "user", "content": "hi"}],
+            {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"], "additionalProperties": False},
+            lambda p: (p, []),
+            "product_review",
+        )
+        self.assertEqual(errors, [])
+        self.assertEqual(decoded, {"ok": True})
+        self.assertEqual(calls, [("complete", "primary-model")])
+
+        calls.clear()
+        run2 = TaskRun(_FakeClient(), model="primary-model", allow_fallback=True, remaining=8)
+        payload2, decoded2, errors2 = run2.request(
+            [{"role": "user", "content": "hi"}],
+            {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"], "additionalProperties": False},
+            lambda p: (p, []),
+            "answer_aux_test",
+        )
+        self.assertEqual(errors2, [])
+        self.assertEqual(calls, [("complete_aux", "aux-lite"), ("complete", "primary-model")])
+
 
 if __name__ == "__main__":
     unittest.main()

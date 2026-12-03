@@ -83,7 +83,7 @@ class TaskRun:
         payload: dict = {}
         terminal_errors: list[str] = []
         total_attempts = min(max_attempts, max(0, self.remaining - reserve))
-        use_aux = phase != "answer" and callable(getattr(self.client, "complete_aux", None))
+        use_aux = phase not in {"answer", "product_review"} and callable(getattr(self.client, "complete_aux", None))
         for attempt in range(total_attempts):
             self.remaining -= 1
             tick = perf_counter()
@@ -95,11 +95,7 @@ class TaskRun:
                         allow_fallback=self.allow_fallback,
                     )
                 else:
-                    call_model = (
-                        self.calls[-1].get("model", self.model)
-                        if use_aux and attempt and self.calls
-                        else self.model
-                    )
+                    call_model = self.model
                     generation = self.client.complete(
                         messages,
                         schema,
