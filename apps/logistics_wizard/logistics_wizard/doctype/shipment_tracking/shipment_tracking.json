@@ -34,6 +34,8 @@
   "initial_eta",
   "eta",
   "ata",
+  "free_days_dem",
+  "free_days_det",
   "section_geo",
   "current_lat",
   "current_lon",
@@ -219,6 +221,18 @@
    "label": "Ngày đến thực tế (ATA)"
   },
   {
+   "default": "5",
+   "fieldname": "free_days_dem",
+   "fieldtype": "Int",
+   "label": "Số ngày miễn lưu bãi (Free Days DEM)"
+  },
+  {
+   "default": "7",
+   "fieldname": "free_days_det",
+   "fieldtype": "Int",
+   "label": "Số ngày miễn lưu vỏ cont (Free Days DET)"
+  },
+  {
    "fieldname": "section_geo",
    "fieldtype": "Section Break",
    "label": "Vị trí địa lý & Trạm cảng (Geo & Coordinates)"
@@ -258,7 +272,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-24 19:26:00.000000",
+ "modified": "2026-12-03 14:18:00.000000",
  "modified_by": "Administrator",
  "module": "Logistics Wizard",
  "name": "Shipment Tracking",
