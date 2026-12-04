@@ -290,6 +290,8 @@ services:
       - "127.0.0.1:${RAG_DB_PORT:-55432}:5432"
     volumes:
       - rag-postgres-data:/var/lib/postgresql/data
+      - ./apps/ai_service/ai_rag/sql:/rag-sql:ro
+      - ./backups/rag:/rag-backups:ro
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
       interval: 5s
@@ -343,7 +345,7 @@ services:
       - "127.0.0.1:8002:8002"
     volumes:
       - ./apps/ai_service/ai_router/server.py:/app/server.py:ro
-      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+      - hf-cache:/root/.cache/huggingface
     restart: unless-stopped
 
   ai-rag-service:
@@ -376,7 +378,7 @@ services:
       - "127.0.0.1:8001:8001"
     volumes:
       - ./apps/ai_service/ai_rag:/app
-      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+      - hf-cache:/root/.cache/huggingface
     depends_on:
       postgres:
         condition: service_healthy
@@ -392,20 +394,11 @@ volumes:
   sites:
   logs:
   rag-postgres-data:
-    name: aiagent-rag_rag-postgres-data
-    external: true
   cliproxyapi-auth:
-    name: aiagent-rag_cliproxyapi-auth
-    external: true
   cliproxyapi-logs:
-    name: aiagent-rag_cliproxyapi-logs
-    external: true
   cliproxyapi-static:
-    name: aiagent-rag_cliproxyapi-static
-    external: true
   cliproxyapi-plugins:
-    name: aiagent-rag_cliproxyapi-plugins
-    external: true
+  hf-cache:
 
 networks:
   frappe_network:

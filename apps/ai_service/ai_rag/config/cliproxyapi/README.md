@@ -4,12 +4,12 @@ CLIProxyAPI chạy thành service `cliproxyapi` cùng Compose project `aiagent-r
 Image nền chính thức được khóa ở `eceasy/cli-proxy-api:v8.0.29`; Dockerfile chỉ
 thêm `curl` để healthcheck `/healthz`. Service không phụ thuộc PostgreSQL.
 
-Từ thư mục `frappe-bench/apps/aiAgent`:
+Từ thư mục `frappe-bench`:
 
 ```bash
-python3 scripts/init_cliproxyapi.py
-docker compose -f docker-compose.rag.yml config --quiet
-docker compose -f docker-compose.rag.yml up -d --build --no-deps cliproxyapi
+python3 apps/ai_service/ai_rag/scripts/maintenance/init_cliproxyapi.py
+docker compose config --quiet
+docker compose up -d --build --no-deps cliproxyapi
 ```
 
 Script tạo `local/config.yaml` và `local/credentials.env` với quyền `600` trong
