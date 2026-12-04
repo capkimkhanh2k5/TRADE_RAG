@@ -31,6 +31,8 @@ app_include_css = [
 
 
 doctype_js = {
+    "Trade Case": "doctype/trade_case/trade_case.js",
+    "Trade Document": "doctype/trade_document/trade_document.js",
     "Shipment Tracking": "public/js/shipment_tracking.js",
     "Trade Cost Sheet": "doctype/trade_cost_sheet/trade_cost_sheet.js",
     "Customs Declaration": "doctype/customs_declaration/customs_declaration.js"

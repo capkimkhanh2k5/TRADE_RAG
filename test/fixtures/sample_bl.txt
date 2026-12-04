@@ -1,0 +1,7 @@
+BILL OF LADING NO: BL-2026-0099
+Shipper: Tokyo Precision Instruments Inc.
+Total Packages: 10 Cartons
+Gross Weight: 1,250.00 kg
+Measurement: 4.50 CBM
+Container No: MSKU1234567
+Seal No: SL998877

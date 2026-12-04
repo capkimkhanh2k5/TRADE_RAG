@@ -2183,6 +2183,19 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
             "critical": crit_shp_cnt,
         },
     }
+    if primary_shp:
+        try:
+            from logistics_wizard.predictive_guardian import (
+                evaluate_free_time_guardian,
+                predict_shipment_delay,
+            )
+            shipment_summary["predictive_delay"] = predict_shipment_delay(primary_shp)
+            shipment_summary["free_time_guardian"] = evaluate_free_time_guardian(
+                primary_shp,
+                clearance_status=customs_readiness.get("clearance_status") if "customs_readiness" in locals() else None,
+            )
+        except Exception as exc:
+            logger.warning("[M2] Failed to compute predictive/guardian for %s: %s", cid, exc)
 
     # 3. Live Sub-Module Payloads (Document, Customs, Cost, Warehouse, Exceptions, Actions)
     doc_readiness = (
@@ -2336,7 +2349,7 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
     origin_label = getattr(tc_doc, "origin_port", None) or getattr(tc_doc, "origin_country", None) or "N/A"
     dest_label = getattr(tc_doc, "destination_port", None) or getattr(tc_doc, "destination_country", None) or "N/A"
 
-    return {
+    overview_payload = {
         "status": "success",
         "is_live": True,
         "case_id": cid,
@@ -2403,6 +2416,14 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
             ],
         },
     }
+    try:
+        from logistics_wizard.trade_case_ai import generate_executive_case_digest
+        cache_obj = frappe.cache() if (frappe and callable(getattr(frappe, "cache", None))) else getattr(frappe, "cache", None)
+        overview_payload["executive_digest"] = generate_executive_case_digest(overview_payload, cache=cache_obj)
+    except Exception as exc:
+        logger.warning("[M1-Digest] Failed to attach executive_digest for %s: %s", cid, exc)
+        overview_payload["executive_digest"] = {"summary": "", "source": "error"}
+    return overview_payload
 
 
 @frappe.whitelist(allow_guest=True)
@@ -2426,7 +2447,8 @@ def get_trade_case_overview_data(case_id=None):
             tc_doc = frappe.get_doc("Trade Case", selected_case_id)
             return _build_live_trade_case_overview(tc_doc, available_cases)
         except Exception as exc:
-            logger.warning("Live Trade Case overview aggregation fallback for %s: %s", selected_case_id, exc)
+            logger.exception("Live Trade Case overview aggregation failed for %s", selected_case_id)
+            frappe.throw(_("Không thể tổng hợp dữ liệu Trade Case {0}: {1}").format(selected_case_id, exc))
 
     # Offline / Mock Fallback Models for the 3 representative demo cases (used when DB has no record)
     if selected_case_id == "IMP-2026-002":
@@ -3469,10 +3491,15 @@ def get_executive_dashboard_summary(time_range="30d"):
             # 7. Key Trade Corridors aggregated directly from Trade Case routes
             corridor_map = {}
             for c in cases:
-                orig = c.get("origin_port") or "Origin"
-                dest = c.get("destination_port") or "Destination"
+                raw_orig = (c.get("origin_port") or "").strip()
+                raw_dest = (c.get("destination_port") or "").strip()
+                route_label = (
+                    f"{raw_orig} ➔ {raw_dest}"
+                    if (raw_orig and raw_dest)
+                    else (f"{raw_orig or 'Chưa rõ cảng đi'} ➔ {raw_dest or 'Chưa rõ cảng đến'}" if (raw_orig or raw_dest) else "Tuyến chưa khai báo cảng")
+                )
                 mode_lbl = c.get("shipping_mode") or c.get("mode") or "Ocean"
-                key = (orig, dest, mode_lbl)
+                key = (route_label, mode_lbl)
                 bucket = corridor_map.setdefault(key, {"count": 0, "critical": 0, "attention": 0})
                 bucket["count"] += 1
                 if c.get("overall_health") == "Critical":
@@ -3481,7 +3508,7 @@ def get_executive_dashboard_summary(time_range="30d"):
                     bucket["attention"] += 1
 
             corridors = []
-            for (orig, dest, mode_lbl), b in sorted(corridor_map.items(), key=lambda kv: kv[1]["count"], reverse=True)[:5]:
+            for (route_label, mode_lbl), b in sorted(corridor_map.items(), key=lambda kv: kv[1]["count"], reverse=True)[:5]:
                 if b["critical"] > 0:
                     hl, st_txt = "danger", f"{b['critical']} sự cố Critical"
                 elif b["attention"] > 0:
@@ -3489,7 +3516,7 @@ def get_executive_dashboard_summary(time_range="30d"):
                 else:
                     hl, st_txt = "healthy", "Thông suốt"
                 corridors.append({
-                    "route": f"{orig} ➔ {dest}",
+                    "route": route_label,
                     "mode": "Air" if mode_lbl == "Air" else "Sea",
                     "active_voyages": b["count"],
                     "avg_transit": "1-2 ngày" if mode_lbl == "Air" else "6-14 ngày",
