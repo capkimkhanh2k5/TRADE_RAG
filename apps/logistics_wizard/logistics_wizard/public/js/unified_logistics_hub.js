@@ -3592,7 +3592,7 @@ class EmbeddedLogisticsAICopilot {
         const finalBubbleHtml = `
             ${metaBarHtml}
             ${thinkingHtml}
-            <div class="lw-chat-text">${data.answer || ''}</div>
+            <div class="lw-chat-text">${frappe.utils.escape_html(data.answer || '')}</div>
             ${sourcesHtml}
             ${actionsHtml}
         `;
@@ -3602,7 +3602,7 @@ class EmbeddedLogisticsAICopilot {
     }
 
     generate_fallback_response(msgId, prompt) {
-        const caseId = this.currentCaseId || 'IMP-2026-001';
+        const caseId = frappe.utils.escape_html(this.currentCaseId || 'IMP-2026-001');
         const finalHtml = `
             <div class="lw-chat-text">
                 <p>Hệ thống Logistics Wizard đã kết nối với hồ sơ <strong>${caseId}</strong> và cơ sở tri thức RAG.</p>
@@ -3887,7 +3887,7 @@ if (typeof global !== 'undefined') {
                                 const stepOne = data.thinking.split('\n')[0] || 'Truy xuất RAG';
                                 html += `<div class="drawer-thinking-mini">💡 <em>${frappe.utils.escape_html(stepOne)}</em></div>`;
                             }
-                            html += `<div class="drawer-answer-content">${data.answer || ''}</div>`;
+                            html += `<div class="drawer-answer-content">${frappe.utils.escape_html(data.answer || '')}</div>`;
                             if (Array.isArray(data.sources) && data.sources.length) {
                                 html += `<div class="drawer-sources-mini"><strong>Nguồn:</strong> ${data.sources.map(s => frappe.utils.escape_html(s.title)).join(', ')}</div>`;
                             }
