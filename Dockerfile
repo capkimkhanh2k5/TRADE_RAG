@@ -19,20 +19,24 @@ COPY --chown=1000:0 apps/ai_service /home/frappe/frappe-bench/ai_service
 RUN cd /home/frappe/frappe-bench && \
     ./env/bin/pip install -q -U -e ./apps/logistics_wizard "psycopg[binary]" pgvector numpy python-docx
 
-# Register app in apps.txt (use printf to ensure a newline before appending)
-RUN printf "\nlogistics_wizard\n" >> /home/frappe/frappe-bench/sites/apps.txt
-
 # ─── Build assets and bake into image ──────────────────────────────────────
-# NOTE: bench build cannot update assets.json during docker build because
-# there is no Redis available. We run bench build to compile the CSS/JS files,
-# then manually scan the output dist/ folder and write the hashes into
-# assets.json ourselves using Python.
+# NOTE: frappe/erpnext:v16 declares VOLUME /home/frappe/frappe-bench/sites,
+# so sites/apps.txt and sites/assets changes do not persist across separate RUN layers.
+# Perform apps.txt registration, sites/assets linking, bench build, and copying
+# into /home/frappe/frappe-bench/assets in a single RUN layer.
+# Also keep a minimal bench build cannot update assets.json during docker build
+# because there is no Redis available, so update BAKED assets.json directly.
 RUN cd /home/frappe/frappe-bench && \
-    bench build --app logistics_wizard || true && \
+    printf "\nlogistics_wizard\n" >> /home/frappe/frappe-bench/sites/apps.txt && \
+    sed -i '/^$/d' /home/frappe/frappe-bench/sites/apps.txt && \
+    ln -sfn /home/frappe/frappe-bench/assets /home/frappe/frappe-bench/sites/assets && \
+    bench build --app logistics_wizard && \
     BAKED=/home/frappe/frappe-bench/assets && \
     APP_PUBLIC=/home/frappe/frappe-bench/apps/logistics_wizard/logistics_wizard/public && \
-    mkdir -p $BAKED/logistics_wizard && \
-    cp -rf $APP_PUBLIC/. $BAKED/logistics_wizard/ && \
+    if [ -L "$BAKED/logistics_wizard" ]; then rm -f "$BAKED/logistics_wizard"; fi && \
+    mkdir -p "$BAKED/logistics_wizard" && \
+    cp -rf "$APP_PUBLIC/." "$BAKED/logistics_wizard/" && \
+    test -d "$BAKED/logistics_wizard/dist/js" && \
     python3 - << 'PYEOF'
 import json, os, glob, shutil
 

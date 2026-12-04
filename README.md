@@ -241,4 +241,17 @@ Evaluated on **1,272 Dev queries** and **318 independent Test queries** spanning
 | **Host ERP** | `Frappe Framework` / `ERPNext v15` | Business logic, customs documents, and desk copilot |
 
 ---
+
+## 🚀 Team Setup & Docker Quick Start
+
+To run the complete ERPNext + TradeRAG + Apache AGE + CLIProxyAPI stack locally on a new machine, follow [SETUP_TEAM.md](./SETUP_TEAM.md):
+
+```bash
+./scripts/setup-team.sh        # or .\scripts\setup-team.ps1 on Windows
+DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=0 docker compose up -d --build postgres
+./scripts/restore-rag-db.sh    # restores rag schema (pgvector) + Apache AGE graph
+DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=0 docker compose up -d --build
+```
+
+---
 *Maintained on branch `main`.*

@@ -24,7 +24,7 @@ RUN pip install --upgrade pip && \
 
 EXPOSE 8001
 
-HEALTHCHECK --interval=20s --timeout=10s --start-period=180s --retries=10 \
+HEALTHCHECK --interval=20s --timeout=10s --start-period=600s --retries=15 \
     CMD curl -sf http://127.0.0.1:8001/health || exit 1
 
 CMD ["uvicorn", "rag.api.http_server:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]
