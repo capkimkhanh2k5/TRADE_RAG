@@ -84,15 +84,22 @@ class ShipmentException(Document):
             if not getattr(self, "resolved_by", None):
                 self.resolved_by = _get_current_user()
 
+        if frappe and isinstance(getattr(getattr(frappe,'local',None),'site',None),str):
+            from logistics_wizard.exception_engine.operations import validate_exception
+            validate_exception(self)
+
     def _trigger_case_health_rollup(self):
         case_id = getattr(self, "trade_case", None)
         if not case_id:
+            return
+        if frappe and getattr(frappe.flags,'m6_batch',False):
             return
         try:
             from logistics_wizard.exception_engine.api import sync_trade_case_exception_and_health
             sync_trade_case_exception_and_health(case_id)
         except Exception:
-            pass
+            if frappe and isinstance(getattr(getattr(frappe,'local',None),'site',None),str):
+                raise
 
     def after_insert(self):
         self._trigger_case_health_rollup()
@@ -100,5 +107,5 @@ class ShipmentException(Document):
     def on_update(self):
         self._trigger_case_health_rollup()
 
-    def on_trash(self):
+    def after_delete(self):
         self._trigger_case_health_rollup()

@@ -39,6 +39,10 @@ doctype_js = {
 }
 
 doc_events = {
+    'Landed Cost Voucher': {
+        'on_submit': 'logistics_wizard.costing_engine.operations.on_lcv_event',
+        'on_cancel': 'logistics_wizard.costing_engine.operations.on_lcv_event',
+    },
     "Trade Case": {
         "after_insert": "logistics_wizard.document_engine.api.on_trade_case_after_insert"
     },

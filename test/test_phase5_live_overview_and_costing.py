@@ -206,10 +206,7 @@ class TestPhase5LiveOverviewAndCostDashboard(unittest.TestCase):
             "logistics_wizard.customs_engine.api.create_customs_declaration",
             "logistics_wizard.customs_engine.api.advance_customs_workflow",
             "logistics_wizard.costing_engine.api.add_cost_item_to_case",
-            "logistics_wizard.exception_engine.api.raise_exception_from_rule",
-            "logistics_wizard.exception_engine.api.create_action_item",
             "logistics_wizard.costing_engine.api.get_cost_dashboard_data",
-            "logistics_wizard.costing_engine.api.allocate_and_sync_lcv",
         ]
         forbidden_stubs = [
             "sẽ kết nối với Module Document Readiness",
@@ -222,6 +219,15 @@ class TestPhase5LiveOverviewAndCostDashboard(unittest.TestCase):
                 self.assertIn(rpc, content, f"Missing live RPC '{rpc}' in {os.path.basename(path)}")
             for stub in forbidden_stubs:
                 self.assertNotIn(stub, content, f"Old stub '{stub}' still present in {os.path.basename(path)}")
+            self.assertIn("exception_operations.bundle.js",content)
+        for helper,namespace,methods in (
+            ('exception_operations.js','logistics_wizard.exception_engine.api.',('raise_exception_from_rule','create_action_item','resolve_exception','update_action_item')),
+            ('cost_operations.js','logistics_wizard.costing_engine.api.',('preview_allocation','allocate_and_sync_lcv')),
+        ):
+            with open(os.path.join(APP_ROOT,'logistics_wizard','public','js',helper),encoding='utf-8') as fh:
+                content=fh.read()
+            self.assertIn(namespace,content)
+            for method in methods:self.assertIn("'"+method+"'",content)
 
 
 if __name__ == "__main__":

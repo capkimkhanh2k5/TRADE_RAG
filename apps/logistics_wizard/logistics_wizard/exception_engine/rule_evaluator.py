@@ -70,6 +70,20 @@ def parse_date_safe(val: Any) -> Optional[date]:
     return None
 
 
+def _canonical_threshold_keys(values: Dict[str, Any]) -> Dict[str, Any]:
+    """Keep legacy caller aliases; canonical keys win within the same config layer."""
+    normalized = dict(values)
+    for canonical, alias in (
+        ("eta_warning_days", "delay_warning_days"),
+        ("eta_critical_days", "delay_critical_days"),
+        ("cost_variance_warning_pct", "cost_variance_warn_pct"),
+        ("stale_threshold_hours", "tracking_stale_hours"),
+    ):
+        if canonical not in normalized and alias in normalized:
+            normalized[canonical] = normalized[alias]
+    return normalized
+
+
 def evaluate_8_exception_rules(
     case_id: str,
     signals: Dict[str, Any],
@@ -81,23 +95,46 @@ def evaluate_8_exception_rules(
     Returns a list of triggered exception candidate payloads ready for idempotent creation.
     """
     today_dt = parse_date_safe(as_of_date) or date.today()
-    cfg = dict(get_trade_thresholds())
+    # Evaluate every real shipment; case-level rules are emitted once. Keep the
+    # single-shipment contract for existing callers and pure standalone tests.
+    if 'shipments' in signals:
+        shipments = signals.get('shipments') or []
+        base = dict(signals)
+        base.pop('shipments', None)
+        hits = []
+        seen = set()
+        for shipment_row in shipments or [{}]:
+            current=dict(base,shipment=shipment_row)
+            if signals.get('customs_by_shipment'):
+                current['customs']=signals['customs_by_shipment'].get(shipment_row.get('shipment_id'),signals['customs_by_shipment'].get('',{}))
+            for hit in evaluate_8_exception_rules(case_id, current, as_of_date, thresholds):
+                is_shipment = hit['rule_code'] in ('RULE_01_ETA_DELAY','RULE_05_STALE_TRACKING','RULE_06_DEMURRAGE_RISK','RULE_08_WAREHOUSE_NOT_READY') or (hit['rule_code']=='RULE_03_CUSTOMS_OVERDUE' and bool(signals.get('customs_by_shipment')))
+                if is_shipment:
+                    hit['shipment_tracking'] = shipment_row.get('shipment_id')
+                key = (hit['rule_code'], hit.get('shipment_tracking') if is_shipment else None)
+                if key not in seen:
+                    seen.add(key)
+                    hits.append(hit)
+        return hits
+    cfg = _canonical_threshold_keys(get_trade_thresholds())
     if thresholds:
-        cfg.update(thresholds)
+        # Normalize overrides separately so an explicit legacy alias still overrides defaults.
+        cfg.update(_canonical_threshold_keys(thresholds))
 
-    delay_warn = int(cfg.get("delay_warning_days", 1))
-    delay_crit = int(cfg.get("delay_critical_days", 3))
-    cost_warn = float(cfg.get("cost_variance_warn_pct", 5.0))
+    delay_warn = int(cfg.get("eta_warning_days", 1))
+    delay_crit = int(cfg.get("eta_critical_days", 3))
+    cost_warn = float(cfg.get("cost_variance_warning_pct", 5.0))
     cost_crit = float(cfg.get("cost_variance_critical_pct", 15.0))
     customs_max_days = int(cfg.get("customs_max_processing_days", 3))
-    stale_hours_limit = float(cfg.get("tracking_stale_hours", 48))
+    stale_hours_limit = float(cfg.get("stale_threshold_hours", 48))
     demurrage_free_days = int(cfg.get("demurrage_free_days", 5))
 
     shipment = signals.get("shipment") or {}
     docs = signals.get("documents") or {}
     customs = signals.get("customs") or {}
     cost = signals.get("cost") or {}
-    warehouse = signals.get("warehouse") or {}
+    is_import = signals.get('trade_type', 'Import') != 'Export'
+    warehouse = (signals.get("warehouse") or {}) if is_import else {}
     current_stage = str(signals.get("current_stage") or "In Transit")
 
     triggered: List[Dict[str, Any]] = []
@@ -211,7 +248,7 @@ def evaluate_8_exception_rules(
     stale_hours = float(shipment.get("stale_hours") or 0.0)
     ship_status = str(shipment.get("status") or "")
     if (
-        (bool(shipment.get("is_stale")) or stale_hours >= stale_hours_limit)
+        (stale_hours >= stale_hours_limit if 'stale_hours' in shipment else bool(shipment.get("is_stale")))
         and ship_status not in ("Delivered", "Completed", "Closed")
     ):
         triggered.append(
@@ -231,11 +268,9 @@ def evaluate_8_exception_rules(
     # RULE 6: Demurrage / Detention Risk (including 48h Free-time Guardian early warning)
     effective_free_days = int(shipment.get("free_days_dem") or demurrage_free_days)
     days_at_port = int(shipment.get("days_at_port") or 0)
-    if days_at_port <= 0 and (
-        shipment.get("ata")
-        or ship_status in ("Arrived Destination Port", "Import Port", "At Destination Port")
-    ):
-        arr_dt = parse_date_safe(shipment.get("ata") or shipment.get("current_eta"))
+    if days_at_port <= 0 and ship_status in ("Arrived Destination Port", "Import Port", "At Destination Port", "Customs Clearance"):
+        # ETA is a forecast, not proof of actual port dwell time.
+        arr_dt = parse_date_safe(shipment.get("ata"))
         if arr_dt and today_dt > arr_dt:
             days_at_port = (today_dt - arr_dt).days
 
@@ -280,7 +315,7 @@ def evaluate_8_exception_rules(
         or ship_status in ("Delivered", "Completed")
         or current_stage in ("Cost Finalization",)
     )
-    if cargo_received and cost.get("invoices_total", 0) > 0 and cost_fin not in ("ALLOCATED", "FINALIZED", "COMPLETED"):
+    if is_import and cargo_received and cost.get("invoices_total", 0) > 0 and cost_fin not in ("ALLOCATED", "FINALIZED", "COMPLETED"):
         triggered.append(
             {
                 "rule_code": "RULE_07_COST_NOT_FINALIZED",
@@ -300,6 +335,9 @@ def evaluate_8_exception_rules(
         triggered.append(
             {
                 "rule_code": "RULE_08_WAREHOUSE_DISCREPANCY",
+                "shipment_tracking": warehouse.get("shipment_tracking"),
+                "reference_doctype": "Trade Warehouse Receipt",
+                "reference_name": warehouse.get("receipt_name"),
                 "exception_type": "Warehouse Discrepancy",
                 "severity": sev,
                 "title": f"Bất thường nhập kho: {warehouse.get('discrepancy_details') or 'Chênh lệch số lượng/hư hỏng'}",
@@ -315,7 +353,7 @@ def evaluate_8_exception_rules(
             eta_dt = parse_date_safe(shipment.get("current_eta") or warehouse.get("expected_arrival"))
             if eta_dt and 0 <= (eta_dt - today_dt).days <= 2:
                 arrived_or_imminent = True
-        if arrived_or_imminent and (
+        if is_import and arrived_or_imminent and (
             warehouse.get("receiving_status", "NOT READY") == "NOT READY"
             and not warehouse.get("space_reserved")
         ):
@@ -338,18 +376,22 @@ def evaluate_8_exception_rules(
 def compute_trade_case_health(
     signals: Optional[Dict[str, Any]] = None,
     open_exceptions: Optional[List[Dict[str, Any]]] = None,
+    thresholds: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Deterministically compute Trade Case overall_health (Healthy / Attention / Critical)
     purely from live child module signals and open exceptions (never manual input).
     """
     sigs = signals or {}
-    excs = open_exceptions or []
+    excs = [e for e in (open_exceptions or []) if e.get('status', 'Open') in ('Open','Investigating','Acknowledged','Pending Vendor','Escalated')]
+    cfg = _canonical_threshold_keys(get_trade_thresholds())
+    if thresholds:
+        cfg.update(_canonical_threshold_keys(thresholds))
     shipment = sigs.get("shipment") or {}
     docs = sigs.get("documents") or {}
     customs = sigs.get("customs") or {}
     cost = sigs.get("cost") or {}
-    warehouse = sigs.get("warehouse") or {}
+    warehouse = (sigs.get("warehouse") or {}) if sigs.get('trade_type','Import') != 'Export' else {}
 
     critical_reasons: List[str] = []
     attention_reasons: List[str] = []
@@ -365,16 +407,16 @@ def compute_trade_case_health(
         critical_reasons.append("Tờ khai Hải quan bị từ chối")
     if warehouse.get("discrepancy_alert"):
         critical_reasons.append("Phát hiện chênh lệch/hư hỏng hàng hóa khi nhập kho")
-    delay_days = int(shipment.get("delay_days") or 0)
-    if delay_days >= 3:
+    delay_days = max([int(s.get('delay_days') or 0) for s in sigs.get('shipments', [shipment])] or [0])
+    if delay_days >= int(cfg.get('eta_critical_days', 3)):
         critical_reasons.append(f"Lô hàng trễ nghiêm trọng +{delay_days} ngày")
-    elif delay_days >= 1:
+    elif delay_days >= int(cfg.get('eta_warning_days', 1)):
         attention_reasons.append(f"ETA trễ +{delay_days} ngày")
 
     var_pct = float(cost.get("variance_pct") or 0.0)
-    if var_pct >= 15.0:
+    if var_pct >= float(cfg.get('cost_variance_critical_pct', 15.0)):
         critical_reasons.append(f"Chi phí vượt dự toán nghiêm trọng +{var_pct:.1f}%")
-    elif var_pct >= 5.0:
+    elif var_pct >= float(cfg.get('cost_variance_warning_pct', 5.0)):
         attention_reasons.append(f"Chi phí vượt dự toán +{var_pct:.1f}%")
 
     missing_urgent = docs.get("missing_urgent") or []
@@ -384,6 +426,14 @@ def compute_trade_case_health(
         attention_reasons.append("Hải quan xử lý quá hạn SLA")
     if high_warn_excs:
         attention_reasons.append(f"Còn {len(high_warn_excs)} sự cố mức High/Warning đang xử lý")
+
+    # Include the same configured rules in dry-run, Overview and persisted health.
+    for candidate in evaluate_8_exception_rules('', sigs, as_of_date=sigs.get('as_of_date'), thresholds=cfg):
+        reason = candidate['title']
+        target = critical_reasons if candidate['severity'] == 'Critical' else attention_reasons
+        if reason not in target:
+            target.append(reason)
+    attention_reasons.extend(str(e) for e in sigs.get('evidence_errors', []))
 
     if critical_reasons:
         status = "Critical"
