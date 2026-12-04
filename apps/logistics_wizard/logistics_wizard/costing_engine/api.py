@@ -568,6 +568,7 @@ def add_cost_item_to_case(
         from logistics_wizard.costing_engine.operations import case_doc, permission, active_sheet
         case_doc(cid)
         doc = active_sheet(cid)
+        sheet_name = doc.name if doc is not None else None
         if doc is None:
             tc = (
                 frappe.db.get_value(

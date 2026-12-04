@@ -1,0 +1,133 @@
+{
+  "version": "1.0",
+  "verified_at": "2026-12-04",
+  "active_snapshot": "18bb51f94f63a6e2d17561dd",
+  "core_rag_cases": [
+    {
+      "id": "case_1_ch84_laptop_10kg",
+      "chapter": "Chương 84 (Phần XVI — Máy móc, thiết bị điện)",
+      "difficulty": "Trung bình – Khá",
+      "features_demonstrated": [
+        "Quantitative Grounding (ranh giới số học 10,000 kg vs 10,100 kg)",
+        "So sánh đa mặt hàng trong một câu hỏi",
+        "Trích dẫn Chú giải 6(A), 6(B), 6(E) Chương 84 & Chú giải phân nhóm"
+      ],
+      "prompt": "Hai máy tính xử lý dữ liệu tự động dạng xách tay, có CPU, bàn phím và màn hình tích hợp, chạy Windows, có pin và cùng công dụng. Máy A nặng chính xác 10,000 kg, máy B nặng 10,100 kg. Cả hai có được phân loại vào phân nhóm 8471.30 hay không? Xác định điều kiện pháp lý và hướng phân loại từng máy.",
+      "expected": {
+        "status": "ANSWERED",
+        "valid": true,
+        "codes": ["847130", "847141"]
+      },
+      "verified": {
+        "passed": true,
+        "status": "ANSWERED",
+        "valid": true,
+        "citations_count": 10,
+        "elapsed_ms": 183193.3
+      }
+    },
+    {
+      "id": "case_2_ch71_jewelry_comparison",
+      "chapter": "Chương 71 (Phần XIV — Đá quý, kim loại quý, đồ trang sức)",
+      "difficulty": "Khó",
+      "features_demonstrated": [
+        "So sánh 2 sản phẩm đồ trang sức dễ nhầm lẫn bởi lớp mạ vàng 18K",
+        "Suy luận Graph Note trên Chú giải 4(A), 5, 6, 7, 11 Chương 71",
+        "Phân biệt kim loại nền quý (Bạc 925) vs kim loại cơ bản (Thép không gỉ)"
+      ],
+      "prompt": "Hai chiếc dây chuyền được phủ vàng 18K bên ngoài và có màu sắc giống hệt nhau. Dây chuyền A được chế tác từ bạc Sterling 925, sau đó mạ vàng 18K. Dây chuyền B được chế tác từ thép không gỉ, sau đó mạ vàng 18K. Cả hai không đính đá và dùng làm trang sức đeo cổ. Hãy xác định nhóm HS của từng sản phẩm và giải thích vai trò của kim loại nền.",
+      "expected": {
+        "status": "ANSWERED",
+        "valid": true,
+        "codes": ["7113", "7117"]
+      },
+      "verified": {
+        "passed": true,
+        "status": "ANSWERED",
+        "valid": true,
+        "citations_count": 11,
+        "elapsed_ms": 108522.2
+      }
+    },
+    {
+      "id": "case_3_ch87_vf9_multiturn",
+      "chapter": "Chương 87 (Phần XVII — Phương tiện vận tải)",
+      "difficulty": "Cực khó (Multi-Turn Follow-Up + Proof Contract)",
+      "features_demonstrated": [
+        "Chống ảo giác: không đoán bừa mã 8 số khi thiếu dữ kiện CBU/CKD",
+        "Chủ động hỏi lại thông số quyết định (MISSING_PRODUCT_INFO + Quick Reply)",
+        "Tiếp thu bổ sung ở Lượt 2 (FOLLOW_UP) và chốt mã 8 số (RECOMMENDATION)"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "prompt": "Tôi cần nhập khẩu xe ô tô con VinFast VF 9, loại SUV 7 chỗ chở người, sử dụng hoàn toàn động cơ điện, dẫn động AWD, công suất 300 kW, pin lithium-ion 123 kWh. Mã HS 8 chữ số chính xác là bao nhiêu?",
+          "expected_status": "MISSING_PRODUCT_INFO",
+          "verified": {
+            "passed": true,
+            "status": "MISSING_PRODUCT_INFO",
+            "valid": true,
+            "elapsed_ms": 181880.3
+          }
+        },
+        {
+          "turn": 2,
+          "prompt_followup_ui": "Xe được nhập khẩu nguyên chiếc hoàn chỉnh (CBU), tình trạng mới 100%, không phải dạng CKD, khối lượng toàn bộ theo thiết kế 3,2 tấn.",
+          "expected_status": "RECOMMENDATION",
+          "expected_hs_code": "87038098",
+          "verified": {
+            "passed": true,
+            "status": "RECOMMENDATION",
+            "valid": true,
+            "recommended_hs_code": "87038098",
+            "citations_count": 22,
+            "elapsed_ms": 303823.4
+          }
+        }
+      ]
+    }
+  ],
+  "erp_hybrid_scenarios": [
+    {
+      "scenario_key": "SCENARIO_6_HYBRID_EV_VF9_IMPORT",
+      "trade_case_id": "IMP-2026-0004",
+      "chapter": "Chương 87 (Phần XVII)",
+      "title": "[DEMO-S6] Import Ocean FOB — Electric SUV VinFast VF 9 (CBU 7-Seater)",
+      "prompt": "Tóm tắt tình trạng chi phí và vận đơn của hồ sơ IMP-2026-0004, đồng thời xác định mã HS 8 chữ số cho xe điện VinFast VF 9 trong hồ sơ này.",
+      "expected_route": "HYBRID_ERP_RAG",
+      "verified": {
+        "passed": true,
+        "route": "HYBRID_ERP_RAG",
+        "route_confidence": 0.98,
+        "sources_count": 7,
+        "elapsed_ms": 254461.9
+      }
+    },
+    {
+      "scenario_key": "SCENARIO_7_HYBRID_JEWELRY_IMPORT",
+      "trade_case_id": "IMP-2026-0005",
+      "chapter": "Chương 71 (Phần XIV)",
+      "title": "[DEMO-S7] Import Air CIF — Gold-Plated Sterling Silver & Steel Necklaces",
+      "prompt": "Kiểm tra chứng từ, chi phí và đối chiếu mã HS cho 2 mặt hàng dây chuyền trong hồ sơ IMP-2026-0005 theo Thông tư 31/2022/TT-BTC.",
+      "expected_route": "HYBRID_ERP_RAG"
+    }
+  ],
+  "staging_hot_reload_demo": {
+    "docx_file": "DataDemo/TT31_Chuong_91_Dong_Ho_Demo.docx",
+    "document_no": "TT31-Chuong-91-Demo",
+    "doc_type_detected": "HS_NOMENCLATURE",
+    "parsed_chunks_count": 26,
+    "parsed_hs8_codes": [
+      "91011100", "91011900", "91012100", "91012900", "91019100", "91019900",
+      "91021100", "91021200", "91021900", "91022100", "91022900", "91029100", "91029900"
+    ],
+    "test_query": "Đồng hồ đeo tay chạy pin, vỏ bằng thép không gỉ, chỉ hiển thị bằng cơ học thuộc mã HS 8 chữ số nào theo Thông tư 31/2022/TT-BTC?",
+    "pre_ingest_verified": {
+      "passed": true,
+      "status": "INSUFFICIENT_LEGAL_EVIDENCE",
+      "recommended_hs_code": null,
+      "elapsed_ms": 301399.1
+    },
+    "post_ingest_expected_hs_code": "91021100"
+  }
+}

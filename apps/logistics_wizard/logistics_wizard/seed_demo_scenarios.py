@@ -141,6 +141,56 @@ DEMO_SCENARIO_SPECS: List[Dict[str, Any]] = [
         "qty": 80.0,
         "rate": 1200.0,
     },
+    {
+        "key": "SCENARIO_6_HYBRID_EV_VF9_IMPORT",
+        "case_title": "[DEMO-S6] Import Ocean FOB — Electric SUV VinFast VF 9 (CBU 7-Seater)",
+        "trade_type": "Import",
+        "shipping_mode": "Ocean",
+        "incoterm": "FOB",
+        "current_stage": "Customs",
+        "status": "Customs Clearance",
+        "origin_port": "Busan Port (KRPUS)",
+        "destination_port": "Hai Phong Port (VNHPH)",
+        "order_amount": 550000.0,
+        "expected_health": "Attention",
+        "supplier": "Korea EV Mobility Export Corp",
+        "item_code": "EV-VF9-CBU-7S",
+        "item_name": "Ô tô điện VinFast VF 9 SUV 7 chỗ nguyên chiếc CBU (300kW, pin 123kWh, mới 100%)",
+        "qty": 10.0,
+        "rate": 55000.0,
+    },
+    {
+        "key": "SCENARIO_7_HYBRID_JEWELRY_IMPORT",
+        "case_title": "[DEMO-S7] Import Air CIF — Gold-Plated Sterling Silver & Steel Necklaces",
+        "trade_type": "Import",
+        "shipping_mode": "Air",
+        "incoterm": "CIF",
+        "current_stage": "Customs",
+        "status": "Customs Clearance",
+        "origin_port": "Hong Kong Airport (HKG)",
+        "destination_port": "Tan Son Nhat Airport (SGN)",
+        "order_amount": 25000.0,
+        "expected_health": "Attention",
+        "supplier": "Hong Kong Fine Jewelry Trading Ltd",
+        "item_code": "JWL-AG925-AU18K",
+        "item_name": "Dây chuyền trang sức đeo cổ bằng bạc Sterling 925 mạ vàng 18K, không đính đá",
+        "qty": 100.0,
+        "rate": 200.0,
+        "items": [
+            {
+                "item_code": "JWL-AG925-AU18K",
+                "item_name": "Dây chuyền trang sức đeo cổ bằng bạc Sterling 925 mạ vàng 18K, không đính đá",
+                "qty": 100.0,
+                "rate": 200.0,
+            },
+            {
+                "item_code": "JWL-SS316-AU18K",
+                "item_name": "Dây chuyền trang sức đeo cổ bằng thép không gỉ mạ vàng 18K, không đính đá",
+                "qty": 200.0,
+                "rate": 25.0,
+            },
+        ],
+    },
 ]
 
 
@@ -153,18 +203,27 @@ def _ensure_partner_and_item(spec: Dict[str, Any], company: str) -> Dict[str, st
     if default_wh:
         out["warehouse"] = default_wh
 
-    item_code = spec.get("item_code")
-    if item_code and not frappe.db.exists("Item", item_code):
-        it_doc = frappe.get_doc({
-            "doctype": "Item",
-            "item_code": item_code,
-            "item_name": spec.get("item_name") or item_code,
-            "item_group": item_group,
-            "stock_uom": "Nos",
-            "is_stock_item": 1,
-            "standard_rate": float(spec.get("rate") or 100.0),
-        })
-        it_doc.insert(ignore_permissions=True)
+    spec_items = spec.get("items") or [
+        {
+            "item_code": spec.get("item_code"),
+            "item_name": spec.get("item_name"),
+            "qty": spec.get("qty"),
+            "rate": spec.get("rate"),
+        }
+    ]
+    for item_spec in spec_items:
+        item_code = item_spec.get("item_code")
+        if item_code and not frappe.db.exists("Item", item_code):
+            it_doc = frappe.get_doc({
+                "doctype": "Item",
+                "item_code": item_code,
+                "item_name": item_spec.get("item_name") or item_code,
+                "item_group": item_group,
+                "stock_uom": "Nos",
+                "is_stock_item": 1,
+                "standard_rate": float(item_spec.get("rate") or 100.0),
+            })
+            it_doc.insert(ignore_permissions=True)
 
     if spec["trade_type"] == "Import":
         sup = spec.get("supplier")
@@ -221,6 +280,14 @@ def _ensure_po_or_so(case_id: str, spec: Dict[str, Any], meta: Dict[str, str]) -
                 "name",
             )
         if not existing:
+            spec_items = spec.get("items") or [
+                {
+                    "item_code": spec["item_code"],
+                    "item_name": spec["item_name"],
+                    "qty": spec["qty"],
+                    "rate": spec["rate"],
+                }
+            ]
             po = frappe.get_doc({
                 "doctype": "Purchase Order",
                 "company": company,
@@ -230,14 +297,17 @@ def _ensure_po_or_so(case_id: str, spec: Dict[str, Any], meta: Dict[str, str]) -
                 "buying_price_list": price_list,
                 "transaction_date": str(date.today() - timedelta(days=12)),
                 "schedule_date": str(date.today() + timedelta(days=3)),
-                "items": [{
-                    "item_code": spec["item_code"],
-                    "item_name": spec["item_name"],
-                    "qty": float(spec["qty"]),
-                    "rate": float(spec["rate"]),
-                    "schedule_date": str(date.today() + timedelta(days=3)),
-                    **({"warehouse": wh} if wh else {}),
-                }],
+                "items": [
+                    {
+                        "item_code": item_spec["item_code"],
+                        "item_name": item_spec["item_name"],
+                        "qty": float(item_spec["qty"]),
+                        "rate": float(item_spec["rate"]),
+                        "schedule_date": str(date.today() + timedelta(days=3)),
+                        **({"warehouse": wh} if wh else {}),
+                    }
+                    for item_spec in spec_items
+                ],
             })
             po.insert(ignore_permissions=True)
             po.submit()
@@ -645,6 +715,100 @@ def seed_all_demo_scenarios() -> Dict[str, Any]:
     for ex_name in frappe.get_all("Shipment Exception", filters={"trade_case": s5_id, "status": ["in", ["Open", "Investigating"]]}, pluck="name"):
         frappe.db.set_value("Shipment Exception", ex_name, "status", "Resolved", update_modified=False)
     frappe.db.set_value("Trade Case", s5_id, {"overall_health": "Healthy", "open_exceptions_count": 0, "critical_exceptions_count": 0}, update_modified=False)
+
+    # ---------------- SCENARIO 6: Hybrid ERP+RAG — Electric SUV VinFast VF 9 (Section XVII / Ch.87) ----------------
+    company_currency = frappe.get_cached_value("Company", company, "default_currency") or "VND"
+    usd_fx_rate = 1.0 if company_currency == "USD" else float(
+        frappe.db.get_value("Trade Cost Sheet", {"currency": "USD", "conversion_rate": [">", 0]}, "conversion_rate")
+        or frappe.db.get_value("Purchase Order", {"currency": "USD", "docstatus": 1}, "conversion_rate")
+        or 25400.0
+    )
+
+    s6_spec = DEMO_SCENARIO_SPECS[5]
+    s6_meta = _ensure_partner_and_item(s6_spec, company)
+    s6_id = _get_or_create_trade_case(s6_spec, str(today + timedelta(days=4)))
+    if frappe.db.has_column("Trade Case", "company") and not frappe.db.get_value("Trade Case", s6_id, "company"):
+        frappe.db.set_value("Trade Case", s6_id, "company", company, update_modified=False)
+    s6_po = _ensure_po_or_so(s6_id, s6_spec, s6_meta)
+    seeded_cases["scenario_6"] = s6_id
+    _ensure_shipment(s6_id, "Import", "HMM", "HMM HANBADA 028W", "Ocean", s6_spec["origin_port"], s6_spec["destination_port"], "Customs Clearance", 1, f"HDMU-{s6_id}", po_name=s6_po)
+    for d in get_case_documents_list(s6_id):
+        if d.get("status") not in ("N/A", "Verified"):
+            u = upload_trade_document_version(s6_id, d["document_code"], f"/files/{s6_id}_{d['document_code']}.pdf")
+            verify_trade_document(u["name"], action="verify", notes="Verified Demo S6")
+    if not get_case_customs_declarations(s6_id):
+        c6 = create_customs_declaration(
+            s6_id,
+            customs_office_code="03CC",
+            co_form="Form AK (AKFTA)",
+            items=[{
+                "item_code": s6_spec["item_code"],
+                "item_name": s6_spec["item_name"],
+                "description": s6_spec["item_name"],
+                "qty": 10,
+                "unit_price": 55000,
+                "import_duty_rate": 0,
+                "vat_rate": 10.0,
+            }],
+        )
+        propose_hs_code(
+            c6["name"],
+            1,
+            "87038098",
+            confidence_score=93.5,
+            legal_basis="[Phân tích AI/GIR] Xe ô tô chở người 7 chỗ chạy thuần điện, nhập khẩu nguyên chiếc (CBU) — GIR 1 & GIR 6, mã 8703.80.98 (TT31/2022/TT-BTC).",
+        )
+    if not frappe.db.exists("Trade Cost Sheet", {"trade_case": s6_id}):
+        add_cost_item_to_case(s6_id, "Freight", estimated_cost=18000, actual_cost=19170, invoice_number=f"HMM-EV-{s6_id}", cost_description="Ro-Ro / Container Ocean Freight Busan - Hai Phong (+6.5% BAF)", status="Verified", currency="USD", exchange_rate=usd_fx_rate)
+        add_cost_item_to_case(s6_id, "Insurance", estimated_cost=1650, actual_cost=1650, invoice_number=f"INS-EV-{s6_id}", cost_description="Marine Cargo Insurance (EV CBU)", status="Verified", currency="USD", exchange_rate=usd_fx_rate)
+    evaluate_case_exceptions(s6_id, auto_create=True)
+
+    # ---------------- SCENARIO 7: Hybrid ERP+RAG — Jewelry Silver 925 vs Steel Gold-Plated (Section XIV / Ch.71) ----------------
+    s7_spec = DEMO_SCENARIO_SPECS[6]
+    s7_meta = _ensure_partner_and_item(s7_spec, company)
+    s7_id = _get_or_create_trade_case(s7_spec, str(today + timedelta(days=3)))
+    if frappe.db.has_column("Trade Case", "company") and not frappe.db.get_value("Trade Case", s7_id, "company"):
+        frappe.db.set_value("Trade Case", s7_id, "company", company, update_modified=False)
+    s7_po = _ensure_po_or_so(s7_id, s7_spec, s7_meta)
+    seeded_cases["scenario_7"] = s7_id
+    _ensure_shipment(s7_id, "Import", "Cathay Cargo", "CX3190 A330F", "Air", s7_spec["origin_port"], s7_spec["destination_port"], "Customs Clearance", 0, f"CX-{s7_id}", po_name=s7_po)
+    for d in get_case_documents_list(s7_id):
+        if d["document_code"] == "DOC-CO":
+            verify_trade_document(d["name"], action="mark_missing", notes="Chờ Supplier bổ sung C/O Form E / Giấy kiểm định hàm lượng bạc 925")
+        elif d.get("status") not in ("N/A", "Verified"):
+            u = upload_trade_document_version(s7_id, d["document_code"], f"/files/{s7_id}_{d['document_code']}.pdf")
+            verify_trade_document(u["name"], action="verify", notes="Verified Demo S7")
+    if not get_case_customs_declarations(s7_id):
+        c7 = create_customs_declaration(
+            s7_id,
+            customs_office_code="02CI",
+            items=[
+                {
+                    "item_code": s7_spec["items"][0]["item_code"],
+                    "item_name": s7_spec["items"][0]["item_name"],
+                    "description": s7_spec["items"][0]["item_name"],
+                    "qty": 100,
+                    "unit_price": 200,
+                    "import_duty_rate": 15.0,
+                    "vat_rate": 10.0,
+                },
+                {
+                    "item_code": s7_spec["items"][1]["item_code"],
+                    "item_name": s7_spec["items"][1]["item_name"],
+                    "description": s7_spec["items"][1]["item_name"],
+                    "qty": 200,
+                    "unit_price": 25,
+                    "import_duty_rate": 20.0,
+                    "vat_rate": 10.0,
+                },
+            ],
+        )
+        propose_hs_code(c7["name"], 1, "71131190", confidence_score=91.0, legal_basis="[Phân tích AI/GIR] Dây chuyền bạc Sterling 925 mạ vàng 18K: nền là kim loại quý (bạc) nên thuộc nhóm 71.13 (Chú giải Chương 71).")
+        propose_hs_code(c7["name"], 2, "71171990", confidence_score=91.0, legal_basis="[Phân tích AI/GIR] Dây chuyền thép không gỉ mạ vàng 18K: nền kim loại cơ bản chỉ mạ vàng nên thuộc nhóm 71.17 (đồ trang sức làm bằng chất liệu khác).")
+    if not frappe.db.exists("Trade Cost Sheet", {"trade_case": s7_id}):
+        add_cost_item_to_case(s7_id, "Freight", estimated_cost=950, actual_cost=1020, invoice_number=f"CX-JWL-{s7_id}", cost_description="Valuable Air Cargo Freight HKG - SGN", status="Verified", currency="USD", exchange_rate=usd_fx_rate)
+        add_cost_item_to_case(s7_id, "Port", estimated_cost=280, actual_cost=280, invoice_number=f"SGN-JWL-{s7_id}", cost_description="SGN Airport Security Handling", status="Verified", currency="USD", exchange_rate=usd_fx_rate)
+    evaluate_case_exceptions(s7_id, auto_create=True)
 
     frappe.db.commit()
     return {"success": True, "seeded_cases": seeded_cases, "count": len(seeded_cases)}

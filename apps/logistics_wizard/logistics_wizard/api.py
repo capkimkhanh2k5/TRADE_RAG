@@ -3766,11 +3766,20 @@ def rag_staging_upload_docx(file_name=None, file_base64=None, file_path=None, do
         if not file_bytes:
             return {"success": False, "error": "No file data received. Provide file upload, file_base64, or file_path."}
 
-        # Write to temporary file for parser
-        suffix = ".docx" if (file_name and file_name.lower().endswith(".docx")) else ".docx"
-        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        # Write to temporary directory preserving original filename so Staging UI displays & lists it properly
+        safe_name = os.path.basename(str(file_name or "uploaded_document.docx")).strip() or "uploaded_document.docx"
+        if not safe_name.lower().endswith(".docx"):
+            safe_name += ".docx"
+        tmp_dir = tempfile.mkdtemp(prefix="rag_upload_")
+        tmp_path = os.path.join(tmp_dir, safe_name)
+        with open(tmp_path, "wb") as tmp:
             tmp.write(file_bytes)
-            tmp_path = tmp.name
+
+        if not document_no or not str(document_no).strip():
+            inferred_no = os.path.splitext(safe_name)[0]
+            if inferred_no.upper().startswith("TEST-"):
+                inferred_no = f"DOC-{inferred_no}"
+            document_no = inferred_no
 
         from rag.ingestion.staging.staging_service import StagingService
         service = StagingService()
