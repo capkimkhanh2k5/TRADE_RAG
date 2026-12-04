@@ -265,25 +265,42 @@ def evaluate_8_exception_rules(
             }
         )
 
-    # RULE 6: Demurrage / Detention Risk
+    # RULE 6: Demurrage / Detention Risk (including 48h Free-time Guardian early warning)
+    effective_free_days = int(shipment.get("free_days_dem") or demurrage_free_days)
     days_at_port = int(shipment.get("days_at_port") or 0)
     if days_at_port <= 0 and ship_status in ("Arrived Destination Port", "Import Port", "At Destination Port", "Customs Clearance"):
         # ETA is a forecast, not proof of actual port dwell time.
         arr_dt = parse_date_safe(shipment.get("ata"))
         if arr_dt and today_dt > arr_dt:
             days_at_port = (today_dt - arr_dt).days
-    if (
-        days_at_port >= demurrage_free_days
-        and customs.get("clearance_status") != "CLEARED"
+
+    not_cleared = (
+        customs.get("clearance_status") != "CLEARED"
         and warehouse.get("receiving_status") != "COMPLETED"
-    ):
+    )
+    remaining_days = effective_free_days - days_at_port
+    if not_cleared and days_at_port >= effective_free_days:
         triggered.append(
             {
                 "rule_code": "RULE_06_DEMURRAGE_RISK",
                 "exception_type": "Demurrage/Detention Risk",
-                "severity": "Critical" if days_at_port >= demurrage_free_days + 2 else "High",
+                "severity": "Critical" if days_at_port >= effective_free_days + 2 else "High",
                 "title": f"Nguy cơ phát sinh phí lưu bãi/lưu cont (DEM/DET — {days_at_port} ngày tại cảng)",
-                "description": f"Hàng đã lưu cảng {days_at_port} ngày (vượt mốc miễn lưu {demurrage_free_days} ngày) nhưng chưa thông quan/lấy hàng.",
+                "description": f"Hàng đã lưu cảng {days_at_port} ngày (vượt mốc miễn lưu {effective_free_days} ngày) nhưng chưa thông quan/lấy hàng.",
+                "department": "Logistics",
+                "source_module": "Shipment",
+                "shipment_tracking": shipment.get("shipment_id"),
+                "due_date": str(today_dt),
+            }
+        )
+    elif not_cleared and days_at_port > 0 and remaining_days <= 2:
+        triggered.append(
+            {
+                "rule_code": "RULE_06_DEMURRAGE_RISK",
+                "exception_type": "Demurrage/Detention Risk",
+                "severity": "High",
+                "title": f"Cảnh báo Free-time 48h (còn <= {remaining_days * 24}h miễn lưu DEM/DET)",
+                "description": f"Hàng đã lưu cảng {days_at_port}/{effective_free_days} ngày, chỉ còn <= 48 giờ trước khi phát sinh phí lưu bãi/lưu cont.",
                 "department": "Logistics",
                 "source_module": "Shipment",
                 "shipment_tracking": shipment.get("shipment_id"),

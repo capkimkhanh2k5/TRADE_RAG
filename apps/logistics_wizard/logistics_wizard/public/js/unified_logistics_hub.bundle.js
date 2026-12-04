@@ -58,14 +58,6 @@ class UnifiedLogisticsHub {
         else if (targetKey === 'cost') targetSelector = '#tab-pane-trade-cost';
         else if (targetKey === 'copilot') targetSelector = '#tab-pane-ai-copilot';
 
-        // Toggle floating chatbot widget visibility (hidden on dedicated copilot page to prevent overlap)
-        if (targetKey === 'copilot' || (typeof frappe !== 'undefined' && frappe.get_route && (frappe.get_route()[1] === 'logistics-ai-copilot' || frappe.get_route()[1] === 'logistics_ai_copilot'))) {
-            $('#logistics-ai-fab-container').hide();
-            $('#logistics-ai-drawer').hide();
-        } else {
-            $('#logistics-ai-fab-container').show();
-        }
-
         const $target = $page.find(targetSelector);
         if ($target.length) {
             void $target[0].offsetWidth; // trigger reflow
@@ -137,22 +129,10 @@ function make_page_full_bleed(wrapper) {
         const $pageContainer = $w.closest('.page-container');
         if ($pageContainer.length) {
             $pageContainer.addClass('logistics-full-width');
-            $pageContainer.css({ 'max-width': '100%', 'padding': '0', 'margin': '0', 'width': '100%', 'background-color': '#f8fafc' });
-            $pageContainer.find('.page-head').hide();
-            $pageContainer.find('.page-body, .page-content, .layout-main-section-wrapper, .layout-main-section, .layout-main, .container-fluid, .container').css({
-                'max-width': '100%',
-                'width': '100%',
-                'padding': '0',
-                'margin': '0',
-                'border': 'none',
-                'box-shadow': 'none',
-                'background': '#f8fafc',
-                'background-color': '#f8fafc'
-            });
+            $pageContainer.css({ 'max-width': '100%', 'padding': '0', 'margin': '0', 'width': '100%' });
         }
         $w.find('.page-content.container').removeClass('container').addClass('container-fluid');
         $w.find('.container').removeClass('container').addClass('container-fluid');
-        $w.find('.page-head').hide();
         $w.find('.page-body, .page-content, .container-fluid, .layout-main-section-wrapper, .layout-main-section, .layout-main').css({
             'max-width': '100%',
             'width': '100%',
@@ -160,8 +140,7 @@ function make_page_full_bleed(wrapper) {
             'margin': '0',
             'border': 'none',
             'box-shadow': 'none',
-            'background': '#f8fafc',
-            'background-color': '#f8fafc'
+            'background': 'transparent'
         });
     } catch (e) {
         console.warn('make_page_full_bleed warning:', e);
@@ -536,22 +515,26 @@ class ExecutiveDashboardController {
 
         // 5. Render Corridors
         if (d.corridors && d.corridors.length > 0) {
+            const shipSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 1v4"/></svg>';
+            const planeSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>';
             const html = d.corridors.map(c => {
-                const icon = c.mode === 'Air' ? 'fa-plane' : 'fa-ship';
-                const badgeClass = c.health_level === 'warning' ? 'exec-badge-amber' : 'exec-badge-success';
+                const iconSvg = c.mode === 'Air' ? planeSvg : shipSvg;
+                const badgeClass = c.health_level === 'danger'
+                    ? 'exec-badge-danger'
+                    : (c.health_level === 'warning' ? 'exec-badge-amber' : 'exec-badge-success');
                 return `
                     <div class="corridor-item">
                         <div class="corridor-main">
                             <div class="corridor-mode-icon">
-                                <i class="fa ${icon}"></i>
+                                ${iconSvg}
                             </div>
                             <div>
-                                <span class="corridor-name">${c.route}</span>
-                                <span class="corridor-meta">${c.active_voyages} chuyến đang chạy • Thời gian: ${c.avg_transit}</span>
+                                <span class="corridor-name">${frappe.utils.escape_html(c.route || '')}</span>
+                                <span class="corridor-meta">${Number(c.active_voyages || 0)} chuyến đang chạy • Thời gian: ${frappe.utils.escape_html(c.avg_transit || '')}</span>
                             </div>
                         </div>
                         <div class="corridor-status">
-                            <span class="exec-badge ${badgeClass}">${c.status}</span>
+                            <span class="exec-badge ${badgeClass}">${frappe.utils.escape_html(c.status || '')}</span>
                         </div>
                     </div>
                 `;
@@ -560,33 +543,43 @@ class ExecutiveDashboardController {
         }
 
         // 6. Render Actionable Alerts
-        if (d.action_alerts && d.action_alerts.length > 0) {
-            const html = d.action_alerts.map(a => {
+        const alertsList = Array.isArray(d.action_alerts) ? d.action_alerts : [];
+        $('#tab-pane-executive .exec-subhead-badge').text(`${alertsList.length} Vấn đề`);
+        if (alertsList.length > 0) {
+            const html = alertsList.map(a => {
                 const isCrit = a.severity === 'critical';
                 const cardClass = isCrit ? 'alert-critical' : 'alert-warning';
                 const iconColor = isCrit ? 'text-coral' : 'text-amber';
                 const iconName = isCrit ? 'fa-exclamation-circle' : 'fa-exclamation-triangle';
                 const btnClass = isCrit ? 'btn-primary' : 'btn-default';
+                const shpTag = a.shipment_id ? ` (${frappe.utils.escape_html(a.shipment_id)})` : '';
+                const titleStr = (a.title || '').trim();
+                const descStr = (a.description || '').trim();
+                const descHtml = (descStr && !titleStr.includes(descStr))
+                    ? `<p class="exec-alert-desc">${frappe.utils.escape_html(descStr)}</p>`
+                    : '';
                 return `
                     <div class="exec-alert-card ${cardClass}">
                         <div class="exec-alert-top">
                             <span class="exec-alert-title">
                                 <i class="fa ${iconName} ${iconColor}"></i>
-                                ${a.title}
+                                ${frappe.utils.escape_html(titleStr)}
                             </span>
-                            <span class="exec-badge ${isCrit ? 'exec-badge-amber' : 'exec-badge-info'}">${a.badge_label}</span>
+                            <span class="exec-badge ${isCrit ? 'exec-badge-danger' : 'exec-badge-amber'}">${frappe.utils.escape_html(a.badge_label || '')}</span>
                         </div>
-                        <p class="exec-alert-desc">${a.description}</p>
+                        ${descHtml}
                         <div class="exec-alert-footer">
-                            <span class="exec-alert-tags">Hồ sơ: <strong>${a.case_id}</strong> (${a.shipment_id})</span>
-                            <button class="btn btn-xs ${btnClass} exec-action-btn" data-case="${a.case_id}">
-                                ${a.action_text} &rarr;
+                            <span class="exec-alert-tags">Hồ sơ: <strong>${frappe.utils.escape_html(a.case_id || '')}</strong>${shpTag}</span>
+                            <button class="btn btn-xs ${btnClass} exec-action-btn" data-case="${frappe.utils.escape_html(a.case_id || '')}">
+                                ${frappe.utils.escape_html(a.action_text || 'Mở Hồ Sơ')} &rarr;
                             </button>
                         </div>
                     </div>
                 `;
             }).join('');
             $('#exec-alerts-container').html(html);
+        } else {
+            $('#exec-alerts-container').html('<div class="text-muted" style="padding: 12px 0;">Không có sự cố nào cần can thiệp ngay.</div>');
         }
     }
 }
@@ -724,6 +717,15 @@ class TradeCaseOverviewController {
         // Quick action: Close Case with Stage-Gate validation
         $root.off('click' + ns, '#tc-btn-close-case').on('click' + ns, '#tc-btn-close-case', function () {
             self.attempt_close_case();
+        });
+
+        $(document).on('click', '#tc-btn-view-docs', function () {
+            const caseId = (self.currentData && self.currentData.case_id) || self.currentCaseId;
+            if (caseId) {
+                frappe.set_route('List', 'Trade Document', { trade_case: caseId });
+            } else {
+                frappe.set_route('List', 'Trade Document');
+            }
         });
 
         // Quick actions: Wired to real Phase 2-5 Backend APIs
@@ -1012,6 +1014,8 @@ class TradeCaseOverviewController {
     
     load_case(caseId) {
         const self = this;
+        this._loadSeq = (this._loadSeq || 0) + 1;
+        const reqSeq = this._loadSeq;
         this.currentCaseId = caseId || this.currentCaseId || "";
         $("#tc-current-case-badge").text(this.currentCaseId || "--");
         if (this.currentCaseId && $("#tc-case-selector").val() !== this.currentCaseId) {
@@ -1030,6 +1034,7 @@ class TradeCaseOverviewController {
             method: "logistics_wizard.api.get_trade_case_overview_data",
             args: { case_id: this.currentCaseId || undefined },
             callback: function (r) {
+                if (reqSeq !== self._loadSeq) return;
                 if (r && r.message) {
                     const resolvedId = (r.message.header && r.message.header.case_id) || r.message.case_id || self.currentCaseId;
                     if (resolvedId) {
@@ -1064,6 +1069,28 @@ class TradeCaseOverviewController {
         $("#tc-route-text, #tc-meta-route").text(`${h.origin || "N/A"} ➔ ${h.destination || "N/A"}`);
         $("#tc-owner-text, #tc-meta-owner").text(`${h.owner || "Nguyen Van A"} (${h.department || "Logistics"})`);
         $("#tc-expected-close, #tc-meta-expected-close").text(h.expected_close || "N/A");
+
+        // 1b. Executive Case Digest Banner (M1)
+        const digest = data.executive_digest || {};
+        const digestSummary = (digest.summary || "").trim();
+        let $digestBanner = $("#tc-executive-digest-banner");
+        if (digestSummary) {
+            if (!$digestBanner.length) {
+                $digestBanner = $(`<div id="tc-executive-digest-banner" style="margin: 12px 0 16px 0; padding: 12px 16px; border-radius: 10px; border: 1px solid #bae6fd; background: #f0f9ff; color: #0c4a6e; font-size: 13.5px; line-height: 1.6; display: flex; gap: 10px; align-items: flex-start;"></div>`);
+                const $anchor = $("#tc-current-stage-callout").first();
+                if ($anchor.length) {
+                    $anchor.after($digestBanner);
+                } else {
+                    $("#tab-pane-overview").prepend($digestBanner);
+                }
+            }
+            const sourceLabel = digest.source === "llm" ? "AI Digest" : (digest.source === "cache" ? "AI Digest (Cached)" : "Tóm tắt điều hành");
+            const safeSummary = frappe.utils.escape_html(digestSummary);
+            $digestBanner.html(`<span style="font-weight: 700; white-space: nowrap; color: #0369a1;">[${sourceLabel}]</span><span>${safeSummary}</span>`);
+            $digestBanner.show();
+        } else if ($digestBanner.length) {
+            $digestBanner.hide();
+        }
 
         // 2. Lifecycle Stepper
         if (data.lifecycle) {
@@ -1127,6 +1154,8 @@ class TradeCaseOverviewController {
                     <tr><td class="tc-kv-key">Lịch dự kiến ban đầu (Original ETA):</td><td class="tc-kv-val">${s.original_eta || 'N/A'}</td></tr>
                     <tr><td class="tc-kv-key">ETA hiện tại:</td><td class="tc-kv-val text-primary font-weight-bold">${s.current_eta || 'N/A'}</td></tr>
                     <tr><td class="tc-kv-key">Độ trễ hành trình (Delay):</td><td class="tc-kv-val ${s.delay_days > 0 ? 'text-danger' : 'text-success'} font-weight-bold">${s.delay_days > 0 ? '+' + s.delay_days + ' ngày (Delay)' : 'Đúng hạn (On-time)'}</td></tr>
+                    ${s.predictive_delay ? `<tr><td class="tc-kv-key">Dự báo trễ (Predictive AI):</td><td class="tc-kv-val ${s.predictive_delay.risk_level === 'High' ? 'text-danger' : (s.predictive_delay.risk_level === 'Medium' ? 'text-warning' : 'text-success')} font-weight-bold">${s.predictive_delay.predicted_delay_days} ngày (${frappe.utils.escape_html(s.predictive_delay.risk_level)})</td></tr>` : ''}
+                    ${s.free_time_guardian ? `<tr><td class="tc-kv-key">Free-time DEM/DET:</td><td class="tc-kv-val ${s.free_time_guardian.at_risk ? 'text-danger font-weight-bold' : 'text-muted'}">${frappe.utils.escape_html(s.free_time_guardian.message)}</td></tr>` : ''}
                 </table>
                 ${multiText}
             `;
@@ -1163,6 +1192,11 @@ class TradeCaseOverviewController {
                 <div class="tc-doc-cat-grid">
                     ${catsHtml}
                 </div>
+                ${doc.cross_check ? `
+                <div class="alert alert-${doc.cross_check.status === 'Match' ? 'success' : (doc.cross_check.status === 'Mismatch' ? 'danger' : 'secondary')}" style="margin-top: 10px; margin-bottom: 0; padding: 8px 12px; font-size: 12px;">
+                    <strong>3-Way Cross-Check:</strong> ${frappe.utils.escape_html(doc.cross_check.status || 'Not Checked')}
+                    ${doc.cross_check.summary ? ` — ${frappe.utils.escape_html(doc.cross_check.summary)}` : ''}
+                </div>` : ''}
                 <div style="margin-top: 14px; text-align: right;">
                     <button class="btn btn-xs btn-default" id="tc-btn-view-docs"><i class="fa fa-folder-open-o"></i> Quản lý Hồ sơ Chi tiết</button>
                 </div>

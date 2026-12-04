@@ -2,6 +2,9 @@
 # For license information, please see license.txt
 
 from datetime import datetime, date
+import logging
+
+logger = logging.getLogger("logistics_wizard.trade_case")
 
 try:
     import frappe
@@ -113,8 +116,8 @@ class TradeCase(Document):
                     self.order_amount = order_data.get("grand_total")
                 if not getattr(self, "company", None):
                     self.company = order_data.get("company")
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to sync %s metadata for %s: %s", doctype, order_name, exc)
 
     def validate(self):
         if not getattr(self, "trade_type", None):
