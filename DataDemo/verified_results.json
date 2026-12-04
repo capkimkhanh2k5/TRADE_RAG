@@ -1,0 +1,2557 @@
+{
+  "ran_at_epoch": 1796352963.993411,
+  "cases": [
+    {
+      "id": "case_1_ch84_laptop_10kg",
+      "passed": true,
+      "query": "Hai máy tính xử lý dữ liệu tự động dạng xách tay, có CPU, bàn phím và màn hình tích hợp, chạy Windows, có pin và cùng công dụng. Máy A nặng chính xác 10,000 kg, máy B nặng 10,100 kg. Cả hai có được phân loại vào phân nhóm 8471.30 hay không? Xác định điều kiện pháp lý và hướng phân loại từng máy.",
+      "response": {
+        "success": true,
+        "status": "ANSWERED",
+        "valid": true,
+        "answer_text": "Các mặt hàng có khác mã ở cấp 6 số: I1: 847130; I2: 847141. [S1] [S2] [S10] [S11] [S12] [S13] Nội dung tham khảo theo nguồn trong hệ thống; chưa xác minh hiệu lực hiện hành.\n\nTheo nhóm 84.71 và Chú giải 6(A) Chương 84, máy xử lý dữ liệu tự động phải có khả năng lưu trữ chương trình và dữ liệu cần ngay, lập chương trình và thực hiện phép tính số học theo yêu cầu người sử dụng, đồng thời thực hiện chương trình có biến đổi quy trình bằng quyết định lôgíc mà không cần sự can thiệp của con người. Theo Chú giải 6(E) Chương 84, máy thực hiện chức năng riêng biệt không phải xử lý dữ liệu sẽ phân loại theo chức năng tương ứng hoặc nhóm còn lại. [S2] [S41] [S45] Điều kiện phân loại vào phân nhóm 8471.30 yêu cầu hàng hóa phải là máy xử lý dữ liệu tự động loại xách tay, có khối lượng không quá 10 kg, và gồm ít nhất một đơn vị xử lý dữ liệu trung tâm, một bàn phím và một màn hình. [S1] Trường hợp máy xử lý dữ liệu tự động có CPU, bàn phím và màn hình tích hợp trong cùng một vỏ nhưng vượt quá ngưỡng 10 kg của phân nhóm 8471.30, phân nhóm 8471.41 được áp dụng cho loại chứa trong cùng một vỏ có ít nhất một đơn vị xử lý trung tâm, một đơn vị nhập và một đơn vị xuất, phân biệt với dạng hệ thống gồm các khối chức năng riêng biệt của phân nhóm 8471.49 theo Chú giải phân nhóm 8471.49 và Chú giải 6(B) Chương 84. [S11] [S12] [S50] [S42] Ranh giới pháp lý quyết định đối với trường hợp này là tính chất loại xách tay và ngưỡng khối lượng không quá 10 kg của phân nhóm 8471.30; khi vượt quá 10 kg nhưng vẫn tích hợp CPU, đơn vị nhập và đơn vị xuất trong cùng một vỏ thì chuyển sang phân nhóm 8471.41. [S1] [S11] Nội dung tham khảo theo nguồn trong hệ thống; chưa xác minh hiệu lực hiện hành.\n\nMáy A: Đề xuất phân loại theo mã đã được kiểm tra từ dữ kiện và nguồn. [S1] [S2] [S10] [S11] [S12] [S13] Nội dung tham khảo theo nguồn trong hệ thống; chưa xác minh hiệu lực hiện hành. Mã HS 6 số đề xuất: 847130.\nHạng 1 — Ứng viên 847130 — Đủ căn cứ đề xuất trong nguồn hiện có: Đề xuất phân loại theo mã đã được kiểm tra từ dữ kiện và nguồn. [S1] [S2] [S10] [S11] [S12] [S13]\nĐủ căn cứ qua review; thứ hạng không thay thế điều kiện phát hành mã.\n\nmáy B: Đề xuất phân loại theo mã đã được kiểm tra từ dữ kiện và nguồn. [S1] [S2] [S10] [S11] [S12] [S13] Nội dung tham khảo theo nguồn trong hệ thống; chưa xác minh hiệu lực hiện hành. Mã HS 6 số đề xuất: 847141.\nHạng 1 — Ứng viên 847141 — Đủ căn cứ đề xuất trong nguồn hiện có: Đề xuất phân loại theo mã đã được kiểm tra từ dữ kiện và nguồn. [S1] [S2] [S10] [S11] [S12] [S13]\nĐủ căn cứ qua review; thứ hạng không thay thế điều kiện phát hành mã.",
+        "recommended_hs_code": null,
+        "hs_candidates": [
+          {
+            "id": "tt31:SXVI-T-84713020",
+            "hs_code": "84713020",
+            "hs_code_formatted": "8471.30.20",
+            "dataset": "tt31",
+            "chapter": "84",
+            "heading": "8471",
+            "heading_text": "Máy xử lý dữ liệu tự động và các khối chức năng của chúng; đầu đọc từ tính hoặc đầu đọc quang học, máy truyền dữ liệu lên các phương tiện truyền dữ liệu dưới dạng mã hóa và máy xử lý những dữ liệu này, chưa được chi tiết",
+            "subheading_text": "Máy xử lý dữ liệu tự động loại xách tay, có khối lượng không quá 10 kg, gồm ít nhất một đơn vị xử lý dữ liệu trung tâm, một bàn phím và một màn hình",
+            "branch_context": "",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 84 → Nhóm 84.71 → Phân nhóm 8471.30 → Mã HS 8471.30.20",
+            "description": "Máy tính xách tay kể cả notebook và subnotebook",
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 91,
+            "score": 0.6455
+          },
+          {
+            "id": "tt31:SXVI-T-84713090",
+            "hs_code": "84713090",
+            "hs_code_formatted": "8471.30.90",
+            "dataset": "tt31",
+            "chapter": "84",
+            "heading": "8471",
+            "heading_text": "Máy xử lý dữ liệu tự động và các khối chức năng của chúng; đầu đọc từ tính hoặc đầu đọc quang học, máy truyền dữ liệu lên các phương tiện truyền dữ liệu dưới dạng mã hóa và máy xử lý những dữ liệu này, chưa được chi tiết",
+            "subheading_text": "Máy xử lý dữ liệu tự động loại xách tay, có khối lượng không quá 10 kg, gồm ít nhất một đơn vị xử lý dữ liệu trung tâm, một bàn phím và một màn hình",
+            "branch_context": "",
+            "is_residual": true,
+            "other_branch_contexts": [],
+            "sibling_total_count": 1,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8471.30.20",
+                "description": "Máy tính xách tay kể cả notebook và subnotebook"
+              }
+            ],
+            "breadcrumb": "Chương 84 → Nhóm 84.71 → Phân nhóm 8471.30 → Mã HS 8471.30.90",
+            "description": "Loại khác",
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 91,
+            "score": 76.7951
+          },
+          {
+            "id": "tt31:SXVI-T-84714110",
+            "hs_code": "84714110",
+            "hs_code_formatted": "8471.41.10",
+            "dataset": "tt31",
+            "chapter": "84",
+            "heading": "8471",
+            "heading_text": "Máy xử lý dữ liệu tự động và các khối chức năng của chúng; đầu đọc từ tính hoặc đầu đọc quang học, máy truyền dữ liệu lên các phương tiện truyền dữ liệu dưới dạng mã hóa và máy xử lý những dữ liệu này, chưa được chi tiết",
+            "subheading_text": "Chứa trong cùng một vỏ có ít nhất một đơn vị xử lý trung tâm, một đơn vị nhập và một đơn vị xuất, kết hợp hoặc không kết hợp với nhau",
+            "branch_context": "Máy xử lý dữ liệu tự động khác",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 84 → Nhóm 84.71 → Phân nhóm 8471.41 → Nhánh: Máy xử lý dữ liệu tự động khác → Mã HS 8471.41.10",
+            "description": "Máy tính cá nhân trừ máy tính loại xách tay của phân nhóm 8471.30",
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 91,
+            "score": 0.7091
+          },
+          {
+            "id": "tt31:SXVI-T-84714910",
+            "hs_code": "84714910",
+            "hs_code_formatted": "8471.49.10",
+            "dataset": "tt31",
+            "chapter": "84",
+            "heading": "8471",
+            "heading_text": "Máy xử lý dữ liệu tự động và các khối chức năng của chúng; đầu đọc từ tính hoặc đầu đọc quang học, máy truyền dữ liệu lên các phương tiện truyền dữ liệu dưới dạng mã hóa và máy xử lý những dữ liệu này, chưa được chi tiết",
+            "subheading_text": "Loại khác, ở dạng hệ thống",
+            "branch_context": "Máy xử lý dữ liệu tự động khác",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 84 → Nhóm 84.71 → Phân nhóm 8471.49 → Nhánh: Máy xử lý dữ liệu tự động khác → Mã HS 8471.49.10",
+            "description": "Máy tính cá nhân trừ máy tính loại xách tay của phân nhóm 8471.30",
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 91,
+            "score": 0.7057
+          },
+          {
+            "id": "tt31:SXVI-T-84715010",
+            "hs_code": "84715010",
+            "hs_code_formatted": "8471.50.10",
+            "dataset": "tt31",
+            "chapter": "84",
+            "heading": "8471",
+            "heading_text": "Máy xử lý dữ liệu tự động và các khối chức năng của chúng; đầu đọc từ tính hoặc đầu đọc quang học, máy truyền dữ liệu lên các phương tiện truyền dữ liệu dưới dạng mã hóa và máy xử lý những dữ liệu này, chưa được chi tiết",
+            "subheading_text": "Bộ xử lý trừ loại của phân nhóm 8471.41 hoặc 8471.49, có hoặc không chứa trong cùng vỏ của một hoặc hai thiết bị sau: bộ lưu trữ, bộ nhập, bộ xuất",
+            "branch_context": "",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 84 → Nhóm 84.71 → Phân nhóm 8471.50 → Mã HS 8471.50.10",
+            "description": "Bộ xử lý dùng cho máy tính cá nhân (kể cả loại máy xách tay)",
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 92,
+            "score": 0.6529
+          },
+          {
+            "id": "tt31:SXVI-T-84716030",
+            "hs_code": "84716030",
+            "hs_code_formatted": "8471.60.30",
+            "dataset": "tt31",
+            "chapter": "84",
+            "heading": "8471",
+            "heading_text": "Máy xử lý dữ liệu tự động và các khối chức năng của chúng; đầu đọc từ tính hoặc đầu đọc quang học, máy truyền dữ liệu lên các phương tiện truyền dữ liệu dưới dạng mã hóa và máy xử lý những dữ liệu này, chưa được chi tiết",
+            "subheading_text": "Bộ nhập hoặc bộ xuất, có hoặc không chứa bộ lưu trữ trong cùng một vỏ",
+            "branch_context": "",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 84 → Nhóm 84.71 → Phân nhóm 8471.60 → Mã HS 8471.60.30",
+            "description": "Bàn phím máy tính",
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 92,
+            "score": 0.5951
+          }
+        ],
+        "missing_information": [],
+        "missing_legal_evidence": [],
+        "diagnostics": {},
+        "sources": [
+          {
+            "id": "tt31:SXVI-T-847130",
+            "label": "S1",
+            "labels": [
+              "S1",
+              "S2",
+              "S11",
+              "S12"
+            ],
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 91,
+            "pages": [
+              91
+            ],
+            "printed_page": null,
+            "code": "847130",
+            "title": "TT_31-Section-XVI.pdf | trang PDF 91",
+            "snippet": "Máy xử lý dữ liệu tự động loại xách tay, có khối lượng không quá 10 kg, gồm ít nhất một đơn vị xử lý dữ liệu trung tâm, một bàn phím và một màn hình:",
+            "excerpts": [
+              {
+                "id": "tt31:SXVI-T-847130",
+                "label": "S1",
+                "code": "847130",
+                "snippet": "Máy xử lý dữ liệu tự động loại xách tay, có khối lượng không quá 10 kg, gồm ít nhất một đơn vị xử lý dữ liệu trung tâm, một bàn phím và một màn hình:",
+                "pages": [
+                  91
+                ]
+              },
+              {
+                "id": "tt31:SXVI-T-8471",
+                "label": "S2",
+                "code": "8471",
+                "snippet": "Máy xử lý dữ liệu tự động và các khối chức năng của chúng; đầu đọc từ tính hoặc đầu đọc quang học, máy truyền dữ liệu lên các phương tiện truyền dữ liệu dưới dạng mã hóa và máy xử lý những dữ liệu này, chưa được chi tiết hoặc ghi ở nơi khác.",
+                "pages": [
+                  91
+                ]
+              },
+              {
+                "id": "tt31:SXVI-T-847141",
+                "label": "S11",
+                "code": "847141",
+                "snippet": "Chứa trong cùng một vỏ có ít nhất một đơn vị xử lý trung tâm, một đơn vị nhập và một đơn vị xuất, kết hợp hoặc không kết hợp với nhau:",
+                "pages": [
+                  91
+                ]
+              },
+              {
+                "id": "tt31:SXVI-T-847149",
+                "label": "S12",
+                "code": "847149",
+                "snippet": "Loại khác, ở dạng hệ thống:",
+                "pages": [
+                  91
+                ]
+              }
+            ],
+            "chunk_count": 4
+          },
+          {
+            "id": "tt31:SXVI-T-847150",
+            "label": "S10",
+            "labels": [
+              "S10",
+              "S13"
+            ],
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 92,
+            "pages": [
+              92
+            ],
+            "printed_page": null,
+            "code": "847150",
+            "title": "TT_31-Section-XVI.pdf | trang PDF 92",
+            "snippet": "Bộ xử lý trừ loại của phân nhóm 8471.41 hoặc 8471.49, có hoặc không chứa trong cùng vỏ của một hoặc hai thiết bị sau: bộ lưu trữ, bộ nhập, bộ xuất:",
+            "excerpts": [
+              {
+                "id": "tt31:SXVI-T-847150",
+                "label": "S10",
+                "code": "847150",
+                "snippet": "Bộ xử lý trừ loại của phân nhóm 8471.41 hoặc 8471.49, có hoặc không chứa trong cùng vỏ của một hoặc hai thiết bị sau: bộ lưu trữ, bộ nhập, bộ xuất:",
+                "pages": [
+                  92
+                ]
+              },
+              {
+                "id": "tt31:SXVI-T-847160",
+                "label": "S13",
+                "code": "847160",
+                "snippet": "Bộ nhập hoặc bộ xuất, có hoặc không chứa bộ lưu trữ trong cùng một vỏ:",
+                "pages": [
+                  92
+                ]
+              }
+            ],
+            "chunk_count": 2
+          },
+          {
+            "id": "tt31:SXVI-N-CH84_NOTE_6A",
+            "label": "S41",
+            "labels": [
+              "S41",
+              "S45",
+              "S42"
+            ],
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 13,
+            "pages": [
+              13,
+              15,
+              17
+            ],
+            "printed_page": null,
+            "code": "",
+            "title": "TT_31-Section-XVI.pdf | trang PDF 13, 15",
+            "snippet": "(A) Theo mục đích của nhóm 84.71, khái niệm \"máy xử lý dữ liệu tự động\" là máy có khả năng: (i) Lưu trữ chương trình xử lý hoặc các chương trình và ít nhất lưu trữ các dữ liệu cần ngay cho việc thực hiện chương trình; (ii) Lập chương trình tùy theo yêu cầu của người sử dụng; (iii) Thực hiện các phép tính số học tùy the",
+            "excerpts": [
+              {
+                "id": "tt31:SXVI-N-CH84_NOTE_6A",
+                "label": "S41",
+                "code": "",
+                "snippet": "(A) Theo mục đích của nhóm 84.71, khái niệm \"máy xử lý dữ liệu tự động\" là máy có khả năng: (i) Lưu trữ chương trình xử lý hoặc các chương trình và ít nhất lưu trữ các dữ liệu cần ngay cho việc thực hiện chương trình; (ii) Lập chương trình tùy theo yêu cầu của người sử dụng; (iii) Thực hiện các phép tính số học tùy the",
+                "pages": [
+                  13,
+                  15,
+                  17
+                ]
+              },
+              {
+                "id": "tt31:SXVI-N-CH84_NOTE_6E",
+                "label": "S45",
+                "code": "",
+                "snippet": "(E) Các máy kết hợp hoặc làm việc kết hợp với một máy xử lý dữ liệu tự động và thực hiện một chức năng riêng biệt không phải là chức năng xử lý dữ liệu được phân loại vào nhóm thích hợp với chức năng tương ứng của chúng hoặc, nếu không, sẽ được phân loại vào các nhóm còn lại.",
+                "pages": [
+                  13,
+                  15,
+                  17
+                ]
+              },
+              {
+                "id": "tt31:SXVI-N-CH84_NOTE_6B",
+                "label": "S42",
+                "code": "",
+                "snippet": "(B) Máy xử lý dữ liệu tự động có thể ở dạng hệ thống bao gồm một số lượng biến thiên các khối chức năng riêng biệt.",
+                "pages": [
+                  13,
+                  15
+                ]
+              }
+            ],
+            "chunk_count": 3
+          },
+          {
+            "id": "tt31:SXVI-N-CH84_SUBNOTE_2",
+            "label": "S50",
+            "labels": [
+              "S50"
+            ],
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 19,
+            "pages": [
+              19,
+              21
+            ],
+            "printed_page": null,
+            "code": "",
+            "title": "TT_31-Section-XVI.pdf | trang PDF 19, 21",
+            "snippet": "Theo mục đích của phân nhóm 8471.49, khái niệm “hệ thống” nghĩa là các máy xử lý dữ liệu tự động mà các khối chức năng của nó đáp ứng các điều kiện nêu tại Chú giải 6 (C) Chương 84 và nó gồm ít nhất một bộ xử lý trung tâm, một bộ nhập (ví dụ, bàn phím hoặc bộ quét), và một bộ xuất (ví dụ, một bộ hiển thị hoặc máy in).",
+            "excerpts": [
+              {
+                "id": "tt31:SXVI-N-CH84_SUBNOTE_2",
+                "label": "S50",
+                "code": "",
+                "snippet": "Theo mục đích của phân nhóm 8471.49, khái niệm “hệ thống” nghĩa là các máy xử lý dữ liệu tự động mà các khối chức năng của nó đáp ứng các điều kiện nêu tại Chú giải 6 (C) Chương 84 và nó gồm ít nhất một bộ xử lý trung tâm, một bộ nhập (ví dụ, bàn phím hoặc bộ quét), và một bộ xuất (ví dụ, một bộ hiển thị hoặc máy in).",
+                "pages": [
+                  19,
+                  21
+                ]
+              }
+            ],
+            "chunk_count": 1
+          }
+        ],
+        "raw_sources_count": 10,
+        "citations": [
+          {
+            "label": "S1",
+            "quote": "Máy xử lý dữ liệu tự động loại xách tay, có khối lượng không quá 10 kg, gồm ít nhất một đơn vị xử lý dữ liệu trung tâm, một bàn phím và một màn hình:"
+          },
+          {
+            "label": "S2",
+            "quote": "Máy xử lý dữ liệu tự động và các khối chức năng của chúng; đầu đọc từ tính hoặc đầu đọc quang học, máy truyền dữ liệu lên các phương tiện truyền dữ liệu dưới dạng mã hóa và máy xử lý những dữ liệu này, chưa được chi tiết hoặc ghi ở nơi khác."
+          },
+          {
+            "label": "S10",
+            "quote": "Bộ xử lý trừ loại của phân nhóm 8471.41 hoặc 8471.49, có hoặc không chứa trong cùng vỏ của một hoặc hai thiết bị sau: bộ lưu trữ, bộ nhập, bộ xuất:"
+          },
+          {
+            "label": "S11",
+            "quote": "Chứa trong cùng một vỏ có ít nhất một đơn vị xử lý trung tâm, một đơn vị nhập và một đơn vị xuất, kết hợp hoặc không kết hợp với nhau:"
+          },
+          {
+            "label": "S12",
+            "quote": "Loại khác, ở dạng hệ thống:"
+          },
+          {
+            "label": "S13",
+            "quote": "Bộ nhập hoặc bộ xuất, có hoặc không chứa bộ lưu trữ trong cùng một vỏ:"
+          },
+          {
+            "label": "S41",
+            "quote": "(A) Theo mục đích của nhóm 84.71, khái niệm \"máy xử lý dữ liệu tự động\" là máy có khả năng: (i) Lưu trữ chương trình xử lý hoặc các chương trình và ít nhất lưu trữ các dữ liệu cần ngay cho việc thực hiện chương trình; (ii) Lập chương trình tùy theo yêu cầu của người sử dụng; (iii) Thực hiện các phép tính số học tùy theo yêu cầu của người sử dụng; và (iv) Thực hiện một chương trình xử lý đòi hỏi máy phải biến đổi quy trình thực hiện, bằng các quyết định lôgíc trong quá trình chạy chương trình, mà không có sự can thiệp của con người."
+          },
+          {
+            "label": "S45",
+            "quote": "(E) Các máy kết hợp hoặc làm việc kết hợp với một máy xử lý dữ liệu tự động và thực hiện một chức năng riêng biệt không phải là chức năng xử lý dữ liệu được phân loại vào nhóm thích hợp với chức năng tương ứng của chúng hoặc, nếu không, sẽ được phân loại vào các nhóm còn lại."
+          },
+          {
+            "label": "S50",
+            "quote": "Theo mục đích của phân nhóm 8471.49, khái niệm “hệ thống” nghĩa là các máy xử lý dữ liệu tự động mà các khối chức năng của nó đáp ứng các điều kiện nêu tại Chú giải 6 (C) Chương 84 và nó gồm ít nhất một bộ xử lý trung tâm, một bộ nhập (ví dụ, bàn phím hoặc bộ quét), và một bộ xuất (ví dụ, một bộ hiển thị hoặc máy in)."
+          },
+          {
+            "label": "S42",
+            "quote": "(B) Máy xử lý dữ liệu tự động có thể ở dạng hệ thống bao gồm một số lượng biến thiên các khối chức năng riêng biệt."
+          }
+        ],
+        "snapshot": "18bb51f94f63a6e2d17561dd",
+        "model": "gemini-3.5-flash-lite",
+        "provider": "cliproxyapi",
+        "fallback_used": true,
+        "cache_hit": false,
+        "elapsed_ms": 183193.3,
+        "timings": {
+          "retrieval": {
+            "retrieval_ms": 6618.111627000186,
+            "reranking_ms": 27010.409762999872,
+            "total_ms": 33628.52139000006,
+            "m3_ms": 63.674958999854425,
+            "qwen_ms": 26946.665928999893,
+            "initialization_ms": 0.0,
+            "query_planning_ms": 1716.1206250000305,
+            "planner_ms": 1712.6
+          },
+          "generation": {
+            "llm_ms": 148081.17060999986,
+            "answer_llm_ms": 46982.950730999844,
+            "product_review_llm_ms": 101098.21987900001,
+            "decision_review_llm_ms": 0,
+            "validation_ms": 93.3017090001158,
+            "total_ms": 148238.19290099983
+          }
+        }
+      }
+    },
+    {
+      "id": "case_2_ch71_jewelry_comparison",
+      "passed": true,
+      "query": "Hai chiếc dây chuyền được phủ vàng 18K bên ngoài và có màu sắc giống hệt nhau. Dây chuyền A được chế tác từ bạc Sterling 925, sau đó mạ vàng 18K. Dây chuyền B được chế tác từ thép không gỉ, sau đó mạ vàng 18K. Cả hai không đính đá và dùng làm trang sức đeo cổ. Hãy xác định nhóm HS của từng sản phẩm và giải thích vai trò của kim loại nền.",
+      "response": {
+        "success": true,
+        "status": "ANSWERED",
+        "valid": true,
+        "answer_text": "Dây chuyền A: Đề xuất phân loại theo mã đã được kiểm tra từ dữ kiện và nguồn. [S1] [S3] [S4] [S6] [S7] [S8] Nội dung tham khảo theo nguồn trong hệ thống; chưa xác minh hiệu lực hiện hành. Mã HS 4 số đề xuất: 7113.\nHạng 1 — Ứng viên 7113 — Đủ căn cứ đề xuất trong nguồn hiện có: Đề xuất phân loại theo mã đã được kiểm tra từ dữ kiện và nguồn. [S1] [S3] [S4] [S6] [S7] [S8]\nĐủ căn cứ qua review; thứ hạng không thay thế điều kiện phát hành mã.\n\nDây chuyền B: Đề xuất phân loại theo mã đã được kiểm tra từ dữ kiện và nguồn. [S1] [S3] [S4] [S6] [S7] [S8] Nội dung tham khảo theo nguồn trong hệ thống; chưa xác minh hiệu lực hiện hành. Mã HS 4 số đề xuất: 7117.\nHạng 1 — Ứng viên 7117 — Đủ căn cứ đề xuất trong nguồn hiện có: Đề xuất phân loại theo mã đã được kiểm tra từ dữ kiện và nguồn. [S1] [S3] [S4] [S6] [S7] [S8]\nĐủ căn cứ qua review; thứ hạng không thay thế điều kiện phát hành mã.\n\nTrong Chương 71, Chú giải 4(A), Chú giải 5 và Chú giải 6 xác định bạc, vàng, bạch kim và các hợp kim đạt ngưỡng từ 2% tính theo khối lượng trở lên là kim loại quý. Chú giải 7 phân biệt kim loại được dát phủ kim loại quý bằng phương pháp hàn hoặc bọc phủ cơ khí với trường hợp tráng mạ thông thường. Theo Chú giải 11 Chương 71, đồ trang sức cá nhân không đính đá quý hay ngọc trai chỉ bị loại khỏi nhóm đồ trang sức bằng kim loại quý để xếp vào nhóm đồ trang sức bằng chất liệu khác khi phần kim loại quý chỉ ở dạng tráng mạ hoặc thành phần phụ. [S14] [S15] [S16] [S17] [S8] Đối với Dây chuyền A, bản thân kim loại nền là bạc Sterling 925 đã là kim loại quý nên sản phẩm đáp ứng điều kiện của nhóm 7113 (đồ trang sức bằng kim loại quý, kể cả trường hợp bằng bạc đã mạ kim loại quý khác), không phụ thuộc vào lớp mạ vàng 18K bên ngoài. [S1] [S5] [S14] Đối với Dây chuyền B, kim loại nền là thép không gỉ (kim loại cơ bản, không phải kim loại quý) và lớp vàng 18K bên ngoài chỉ là lớp tráng mạ chứ không phải dát phủ cơ khí; do đó theo Chú giải 11 Chương 71, sản phẩm thuộc nhóm 7117 về đồ trang sức làm bằng chất liệu khác. [S7] [S8] [S17] Như vậy, dù hai dây chuyền có lớp phủ vàng 18K bên ngoài và màu sắc giống hệt nhau, kim loại nền đóng vai trò quyết định ranh giới phân loại: nền kim loại quý đưa sản phẩm vào nhóm đồ trang sức bằng kim loại quý, còn nền kim loại cơ bản chỉ tráng mạ kim loại quý đưa sản phẩm vào nhóm đồ trang sức làm bằng chất liệu khác. [S1] [S7] [S8] Nội dung tham khảo theo nguồn trong hệ thống; chưa xác minh hiệu lực hiện hành.",
+        "recommended_hs_code": null,
+        "hs_candidates": [
+          {
+            "id": "tt31:HS8:71159020",
+            "hs_code": "71159020",
+            "hs_code_formatted": "7115.90.20",
+            "dataset": "tt31",
+            "chapter": "71",
+            "heading": "7115",
+            "heading_text": "Các sản phẩm khác bằng kim loại quý hoặc kim loại dát phủ kim loại quý.",
+            "subheading_text": "Loại khác",
+            "branch_context": "",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 71 → Nhóm 71.15 → Phân nhóm 7115.90 → Mã HS 7115.90.20",
+            "description": "Bằng kim loại dát phủ vàng hoặc bạc",
+            "document": "TT31-Section-XIV.pdf",
+            "page": 20,
+            "score": 0.5538
+          },
+          {
+            "id": "tt31:HS8:71090000",
+            "hs_code": "71090000",
+            "hs_code_formatted": "7109.00.00",
+            "dataset": "tt31",
+            "chapter": "71",
+            "heading": "7109",
+            "heading_text": "Mã 71.09.",
+            "subheading_text": "Mã 7109.00.",
+            "branch_context": "",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 71 → Nhóm 71.09 → Phân nhóm 7109.00 → Mã HS 7109.00.00",
+            "description": "Kim loại cơ bản hoặc bạc, dát phủ vàng, chưa được gia công quá mức bán thành phẩm.",
+            "document": "TT31-Section-XIV.pdf",
+            "page": 17,
+            "score": 0.5715
+          },
+          {
+            "id": "tt31:HS8:71171920",
+            "hs_code": "71171920",
+            "hs_code_formatted": "7117.19.20",
+            "dataset": "tt31",
+            "chapter": "71",
+            "heading": "7117",
+            "heading_text": "Đồ trang sức làm bằng chất liệu khác.",
+            "subheading_text": "Loại khác",
+            "branch_context": "Bằng kim loại cơ bản, đã hoặc chưa mạ kim loại quý",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 71 → Nhóm 71.17 → Phân nhóm 7117.19 → Nhánh: Bằng kim loại cơ bản, đã hoặc chưa mạ kim loại quý → Mã HS 7117.19.20",
+            "description": "Các đồ trang sức khác",
+            "document": "TT31-Section-XIV.pdf",
+            "page": 20,
+            "score": 0.5166
+          },
+          {
+            "id": "tt31:HS8:71110090",
+            "hs_code": "71110090",
+            "hs_code_formatted": "7111.00.90",
+            "dataset": "tt31",
+            "chapter": "71",
+            "heading": "7111",
+            "heading_text": "Kim loại cơ bản, bạc hoặc vàng, dát phủ bạch kim, chưa gia công quá mức bán thành phẩm.",
+            "subheading_text": "Mã 7111.00.",
+            "branch_context": "",
+            "is_residual": true,
+            "other_branch_contexts": [],
+            "sibling_total_count": 1,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "7111.00.10",
+                "description": "Bạc hoặc vàng, mạ bạch kim"
+              }
+            ],
+            "breadcrumb": "Chương 71 → Nhóm 71.11 → Phân nhóm 7111.00 → Mã HS 7111.00.90",
+            "description": "Loại khác",
+            "document": "TT31-Section-XIV.pdf",
+            "page": 18,
+            "score": 42.8461
+          },
+          {
+            "id": "tt31:HS8:71131190",
+            "hs_code": "71131190",
+            "hs_code_formatted": "7113.11.90",
+            "dataset": "tt31",
+            "chapter": "71",
+            "heading": "7113",
+            "heading_text": "Đồ trang sức và các bộ phận của đồ trang sức, bằng kim loại quý hoặc kim loại được dát phủ kim loại quý.",
+            "subheading_text": "Bằng bạc, đã hoặc chưa mạ hoặc dát phủ kim loại quý khác",
+            "branch_context": "Bằng kim loại quý đã hoặc chưa mạ hoặc dát phủ kim loại quý",
+            "is_residual": true,
+            "other_branch_contexts": [],
+            "sibling_total_count": 1,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "7113.11.10",
+                "description": "Bộ phận"
+              }
+            ],
+            "breadcrumb": "Chương 71 → Nhóm 71.13 → Phân nhóm 7113.11 → Nhánh: Bằng kim loại quý đã hoặc chưa mạ hoặc dát phủ kim loại quý → Mã HS 7113.11.90",
+            "description": "Loại khác",
+            "document": "TT31-Section-XIV.pdf",
+            "page": 19,
+            "score": 46.5968
+          },
+          {
+            "id": "tt31:HS8:71110010",
+            "hs_code": "71110010",
+            "hs_code_formatted": "7111.00.10",
+            "dataset": "tt31",
+            "chapter": "71",
+            "heading": "7111",
+            "heading_text": "Kim loại cơ bản, bạc hoặc vàng, dát phủ bạch kim, chưa gia công quá mức bán thành phẩm.",
+            "subheading_text": "Mã 7111.00.",
+            "branch_context": "",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 71 → Nhóm 71.11 → Phân nhóm 7111.00 → Mã HS 7111.00.10",
+            "description": "Bạc hoặc vàng, mạ bạch kim",
+            "document": "TT31-Section-XIV.pdf",
+            "page": 18,
+            "score": 0.5026
+          }
+        ],
+        "missing_information": [],
+        "missing_legal_evidence": [],
+        "diagnostics": {},
+        "sources": [
+          {
+            "id": "tt31:HS4:7113",
+            "label": "S1",
+            "labels": [
+              "S1",
+              "S4",
+              "S5"
+            ],
+            "document": "TT31-Section-XIV.pdf",
+            "page": 19,
+            "pages": [
+              19
+            ],
+            "printed_page": 655,
+            "code": "7113",
+            "title": "TT31-Section-XIV.pdf | trang PDF 19 | trang in 655",
+            "snippet": "Đồ trang sức và các bộ phận của đồ trang sức, bằng kim loại quý hoặc kim loại được dát phủ kim loại quý.",
+            "excerpts": [
+              {
+                "id": "tt31:HS4:7113",
+                "label": "S1",
+                "code": "7113",
+                "snippet": "Đồ trang sức và các bộ phận của đồ trang sức, bằng kim loại quý hoặc kim loại được dát phủ kim loại quý.",
+                "pages": [
+                  19
+                ]
+              },
+              {
+                "id": "tt31:HS4:7114",
+                "label": "S4",
+                "code": "7114",
+                "snippet": "Đồ kỹ nghệ vàng hoặc bạc và các bộ phận của đồ kỹ nghệ vàng bạc, bằng kim loại quý hoặc kim loại dát phủ kim loại quý.",
+                "pages": [
+                  19
+                ]
+              },
+              {
+                "id": "tt31:HS6:711311",
+                "label": "S5",
+                "code": "711311",
+                "snippet": "Bằng bạc, đã hoặc chưa mạ hoặc dát phủ kim loại quý khác:",
+                "pages": [
+                  19
+                ]
+              }
+            ],
+            "chunk_count": 3
+          },
+          {
+            "id": "tt31:HS4:7115",
+            "label": "S3",
+            "labels": [
+              "S3",
+              "S7"
+            ],
+            "document": "TT31-Section-XIV.pdf",
+            "page": 20,
+            "pages": [
+              20
+            ],
+            "printed_page": 656,
+            "code": "7115",
+            "title": "TT31-Section-XIV.pdf | trang PDF 20 | trang in 656",
+            "snippet": "Các sản phẩm khác bằng kim loại quý hoặc kim loại dát phủ kim loại quý.",
+            "excerpts": [
+              {
+                "id": "tt31:HS4:7115",
+                "label": "S3",
+                "code": "7115",
+                "snippet": "Các sản phẩm khác bằng kim loại quý hoặc kim loại dát phủ kim loại quý.",
+                "pages": [
+                  20
+                ]
+              },
+              {
+                "id": "tt31:HS4:7117",
+                "label": "S7",
+                "code": "7117",
+                "snippet": "Đồ trang sức làm bằng chất liệu khác.",
+                "pages": [
+                  20
+                ]
+              }
+            ],
+            "chunk_count": 2
+          },
+          {
+            "id": "tt31:HS4:7111",
+            "label": "S6",
+            "labels": [
+              "S6"
+            ],
+            "document": "TT31-Section-XIV.pdf",
+            "page": 18,
+            "pages": [
+              18
+            ],
+            "printed_page": 654,
+            "code": "7111",
+            "title": "TT31-Section-XIV.pdf | trang PDF 18 | trang in 654",
+            "snippet": "Kim loại cơ bản, bạc hoặc vàng, dát phủ bạch kim, chưa gia công quá mức bán thành phẩm.",
+            "excerpts": [
+              {
+                "id": "tt31:HS4:7111",
+                "label": "S6",
+                "code": "7111",
+                "snippet": "Kim loại cơ bản, bạc hoặc vàng, dát phủ bạch kim, chưa gia công quá mức bán thành phẩm.",
+                "pages": [
+                  18
+                ]
+              }
+            ],
+            "chunk_count": 1
+          },
+          {
+            "id": "tt31:XIV_CH71_NOTE_11",
+            "label": "S8",
+            "labels": [
+              "S8"
+            ],
+            "document": "TT31-Section-XIV.pdf",
+            "page": 10,
+            "pages": [
+              10,
+              12,
+              14
+            ],
+            "printed_page": null,
+            "code": "",
+            "title": "TT31-Section-XIV.pdf | trang PDF 10, 12, 14",
+            "snippet": "11. Theo mục đích của nhóm 71.17, khái niệm \"đồ trang sức làm bằng chất liệu khác\" có nghĩa là các sản phẩm trang sức như đã mô tả trong nội dung của mục (a) Chú giải 9 ở trên (nhưng không kể các loại khuy cài hoặc các sản phẩm khác thuộc nhóm 96.06, hoặc lược chải, trâm cài tóc hoặc các loại tương tự, hoặc ghim cài tó",
+            "excerpts": [
+              {
+                "id": "tt31:XIV_CH71_NOTE_11",
+                "label": "S8",
+                "code": "",
+                "snippet": "11. Theo mục đích của nhóm 71.17, khái niệm \"đồ trang sức làm bằng chất liệu khác\" có nghĩa là các sản phẩm trang sức như đã mô tả trong nội dung của mục (a) Chú giải 9 ở trên (nhưng không kể các loại khuy cài hoặc các sản phẩm khác thuộc nhóm 96.06, hoặc lược chải, trâm cài tóc hoặc các loại tương tự, hoặc ghim cài tó",
+                "pages": [
+                  10,
+                  12,
+                  14
+                ]
+              }
+            ],
+            "chunk_count": 1
+          },
+          {
+            "id": "tt31:XIV_CH71_NOTE_04",
+            "label": "S14",
+            "labels": [
+              "S14",
+              "S15"
+            ],
+            "document": "TT31-Section-XIV.pdf",
+            "page": 4,
+            "pages": [
+              4,
+              6,
+              8
+            ],
+            "printed_page": null,
+            "code": "",
+            "title": "TT31-Section-XIV.pdf | trang PDF 4, 6, 8",
+            "snippet": "4. (A) Khái niệm \"kim loại quý\" nghĩa là bạc, vàng và bạch kim. (B) Khái niệm \"bạch kim\" nghĩa là platin, iridi, osmi, palladi, rodi và rutheni. (C) Khái niệm \"đá quý hoặc đá bán quý\" không bao gồm bất cứ một loại nào đã được ghi trong Chú giải 2(b) của Chương 96.",
+            "excerpts": [
+              {
+                "id": "tt31:XIV_CH71_NOTE_04",
+                "label": "S14",
+                "code": "",
+                "snippet": "4. (A) Khái niệm \"kim loại quý\" nghĩa là bạc, vàng và bạch kim. (B) Khái niệm \"bạch kim\" nghĩa là platin, iridi, osmi, palladi, rodi và rutheni. (C) Khái niệm \"đá quý hoặc đá bán quý\" không bao gồm bất cứ một loại nào đã được ghi trong Chú giải 2(b) của Chương 96.",
+                "pages": [
+                  4,
+                  6,
+                  8
+                ]
+              },
+              {
+                "id": "tt31:XIV_CH71_NOTE_05",
+                "label": "S15",
+                "code": "",
+                "snippet": "5. Theo mục đích của Chương này, hợp kim bất kỳ (kể cả hỗn hợp thiêu kết và hợp chất liên kết kim loại) có chứa kim loại quý được xem như là một hợp kim của kim loại quý nếu kim loại quý đó cấu thành bằng 2% tính theo khối lượng của hợp kim. Các hợp kim của kim loại quý được phân loại theo các quy tắc sau: (a) Một hợp ",
+                "pages": [
+                  4,
+                  6,
+                  8
+                ]
+              }
+            ],
+            "chunk_count": 2
+          },
+          {
+            "id": "tt31:XIV_CH71_NOTE_06",
+            "label": "S16",
+            "labels": [
+              "S16",
+              "S17"
+            ],
+            "document": "TT31-Section-XIV.pdf",
+            "page": 6,
+            "pages": [
+              6,
+              8
+            ],
+            "printed_page": null,
+            "code": "",
+            "title": "TT31-Section-XIV.pdf | trang PDF 6, 8",
+            "snippet": "6. Trong Danh mục này, trừ khi có yêu cầu khác, khi đề cập đến kim loại quý hoặc bất kỳ một kim loại quý cụ thể cần đề cập đến cả các hợp kim đã được coi như hợp kim của kim loại quý hoặc của kim loại quý cụ thể đó theo quy định đã nêu trong Chú giải 5 trên đây, nhưng không áp dụng với kim loại được dát phủ kim loại qu",
+            "excerpts": [
+              {
+                "id": "tt31:XIV_CH71_NOTE_06",
+                "label": "S16",
+                "code": "",
+                "snippet": "6. Trong Danh mục này, trừ khi có yêu cầu khác, khi đề cập đến kim loại quý hoặc bất kỳ một kim loại quý cụ thể cần đề cập đến cả các hợp kim đã được coi như hợp kim của kim loại quý hoặc của kim loại quý cụ thể đó theo quy định đã nêu trong Chú giải 5 trên đây, nhưng không áp dụng với kim loại được dát phủ kim loại qu",
+                "pages": [
+                  6,
+                  8
+                ]
+              },
+              {
+                "id": "tt31:XIV_CH71_NOTE_07",
+                "label": "S17",
+                "code": "",
+                "snippet": "7. Trong toàn bộ Danh mục này khái niệm \"kim loại được dát phủ kim loại quý\" có nghĩa là vật liệu có nền là kim loại mà trên một mặt hoặc nhiều mặt của kim loại đó được phủ kim loại quý bằng cách hàn thiếc, hàn hơi, hàn điện, cán nóng hoặc các phương pháp bọc phủ cơ khí tương tự. Trừ khi có yêu cầu khác, thuật ngữ này ",
+                "pages": [
+                  6,
+                  8
+                ]
+              }
+            ],
+            "chunk_count": 2
+          }
+        ],
+        "raw_sources_count": 11,
+        "citations": [
+          {
+            "label": "S1",
+            "quote": "Đồ trang sức và các bộ phận của đồ trang sức, bằng kim loại quý hoặc kim loại được dát phủ kim loại quý."
+          },
+          {
+            "label": "S3",
+            "quote": "Các sản phẩm khác bằng kim loại quý hoặc kim loại dát phủ kim loại quý."
+          },
+          {
+            "label": "S4",
+            "quote": "Đồ kỹ nghệ vàng hoặc bạc và các bộ phận của đồ kỹ nghệ vàng bạc, bằng kim loại quý hoặc kim loại dát phủ kim loại quý."
+          },
+          {
+            "label": "S6",
+            "quote": "Kim loại cơ bản, bạc hoặc vàng, dát phủ bạch kim, chưa gia công quá mức bán thành phẩm."
+          },
+          {
+            "label": "S7",
+            "quote": "Đồ trang sức làm bằng chất liệu khác."
+          },
+          {
+            "label": "S8",
+            "quote": "11. Theo mục đích của nhóm 71.17, khái niệm \"đồ trang sức làm bằng chất liệu khác\" có nghĩa là các sản phẩm trang sức như đã mô tả trong nội dung của mục (a) Chú giải 9 ở trên (nhưng không kể các loại khuy cài hoặc các sản phẩm khác thuộc nhóm 96.06, hoặc lược chải, trâm cài tóc hoặc các loại tương tự, hoặc ghim cài tóc, thuộc nhóm 96.15), không gắn ngọc trai tự nhiên hoặc nuôi cấy, đá quý hoặc đá bán quý (tự nhiên, tổng hợp hoặc tái tạo) cũng không gắn kim loại quý hoặc kim loại dát phủ kim loại quý (trừ trường hợp tráng mạ hoặc chỉ là thành phần phụ)."
+          },
+          {
+            "label": "S14",
+            "quote": "4. (A) Khái niệm \"kim loại quý\" nghĩa là bạc, vàng và bạch kim. (B) Khái niệm \"bạch kim\" nghĩa là platin, iridi, osmi, palladi, rodi và rutheni. (C) Khái niệm \"đá quý hoặc đá bán quý\" không bao gồm bất cứ một loại nào đã được ghi trong Chú giải 2(b) của Chương 96."
+          },
+          {
+            "label": "S15",
+            "quote": "5. Theo mục đích của Chương này, hợp kim bất kỳ (kể cả hỗn hợp thiêu kết và hợp chất liên kết kim loại) có chứa kim loại quý được xem như là một hợp kim của kim loại quý nếu kim loại quý đó cấu thành bằng 2% tính theo khối lượng của hợp kim. Các hợp kim của kim loại quý được phân loại theo các quy tắc sau: (a) Một hợp kim có chứa 2% trở lên, tính theo khối lượng, là bạch kim thì được coi là một hợp kim của bạch kim; (b) Một hợp kim có chứa 2% trở lên, tính theo khối lượng, là vàng, nhưng không có bạch kim, hoặc có dưới 2% tính theo khối lượng, là bạch kim, thì được coi là hợp kim vàng; (c) Các hợp kim khác chứa 2% trở lên, tính theo khối lượng, là bạc thì được coi là hợp kim bạc."
+          },
+          {
+            "label": "S16",
+            "quote": "6. Trong Danh mục này, trừ khi có yêu cầu khác, khi đề cập đến kim loại quý hoặc bất kỳ một kim loại quý cụ thể cần đề cập đến cả các hợp kim đã được coi như hợp kim của kim loại quý hoặc của kim loại quý cụ thể đó theo quy định đã nêu trong Chú giải 5 trên đây, nhưng không áp dụng với kim loại được dát phủ kim loại quý hoặc kim loại cơ bản hoặc phi kim loại dát phủ kim loại quý."
+          },
+          {
+            "label": "S17",
+            "quote": "7. Trong toàn bộ Danh mục này khái niệm \"kim loại được dát phủ kim loại quý\" có nghĩa là vật liệu có nền là kim loại mà trên một mặt hoặc nhiều mặt của kim loại đó được phủ kim loại quý bằng cách hàn thiếc, hàn hơi, hàn điện, cán nóng hoặc các phương pháp bọc phủ cơ khí tương tự. Trừ khi có yêu cầu khác, thuật ngữ này cũng bao gồm kim loại cơ bản được khảm dát kim loại quý."
+          },
+          {
+            "label": "S5",
+            "quote": "Bằng bạc, đã hoặc chưa mạ hoặc dát phủ kim loại quý khác:"
+          }
+        ],
+        "snapshot": "18bb51f94f63a6e2d17561dd",
+        "model": "gemini-4-hydrogen-xhigh",
+        "provider": "cliproxyapi",
+        "fallback_used": false,
+        "cache_hit": false,
+        "elapsed_ms": 108522.2,
+        "timings": {
+          "retrieval": {
+            "retrieval_ms": 2140.017418000296,
+            "reranking_ms": 18155.184882999947,
+            "total_ms": 20295.202301000245,
+            "m3_ms": 35.51320900010069,
+            "qwen_ms": 18119.645009000124,
+            "initialization_ms": 0.0,
+            "query_planning_ms": 1629.3884590002108,
+            "planner_ms": 1623.2
+          },
+          "generation": {
+            "llm_ms": 88102.27549899992,
+            "answer_llm_ms": 38485.18455899989,
+            "product_review_llm_ms": 49617.090940000024,
+            "decision_review_llm_ms": 0,
+            "validation_ms": 32.7023330000884,
+            "total_ms": 88148.90203999994
+          }
+        }
+      }
+    },
+    {
+      "id": "case_3_ch87_vf9_turn1_missing_info",
+      "passed": true,
+      "query": "Tôi cần nhập khẩu xe ô tô con VinFast VF 9, loại SUV 7 chỗ chở người, sử dụng hoàn toàn động cơ điện, dẫn động AWD, công suất 300 kW, pin lithium-ion 123 kWh. Mã HS 8 chữ số chính xác là bao nhiêu?",
+      "response": {
+        "success": true,
+        "status": "MISSING_PRODUCT_INFO",
+        "valid": true,
+        "answer_text": "xe ô tô con VinFast VF 9: Chưa đủ dữ kiện để chọn duy nhất một mã. Xe ô tô con VinFast VF 9 được nhập khẩu ở dạng CKD (linh kiện rời chưa lắp ráp) hay dạng nguyên chiếc / loại khác? Xe ô tô điện VinFast VF 9 dự kiến nhập khẩu ở dạng tháo rời đồng bộ (CKD) hay ở dạng khác (ví dụ: xe nguyên chiếc)?\nHạng 1 (đồng hạng) — Ứng viên 87038018 — Có điều kiện — cần bổ sung dữ kiện: Chưa đủ dữ kiện để xác nhận điều kiện quyết định. [S2] [S5] [S10] [S11] [S54] [S55] [S56] [S57] [S58] [S59] [S60] [S61] [S62] [S63] [S64] [S65] [S66] [S67] [S68] [S69] [S70] [S71]\nChưa đủ căn cứ phân biệt thứ tự trong nhóm đồng hạng.\nĐiều kiện chưa xác nhận: Loại khác: [S11]; Dạng CKD (SEN): [S55]\nCần xác nhận: Xe ô tô con VinFast VF 9 được nhập khẩu ở dạng CKD (linh kiện rời chưa lắp ráp) hay dạng nguyên chiếc / loại khác?\nHạng 1 (đồng hạng) — Ứng viên 87038098 — Có điều kiện — cần bổ sung dữ kiện: Chưa đủ dữ kiện để xác nhận điều kiện quyết định. [S2] [S5] [S10] [S11] [S54] [S55] [S56] [S57] [S58] [S59] [S60] [S61] [S62] [S63] [S64] [S65] [S66] [S67] [S68] [S69] [S70] [S71]\nChưa đủ căn cứ phân biệt thứ tự trong nhóm đồng hạng.\nĐiều kiện chưa xác nhận: Loại khác: [S11]; Dạng CKD (SEN): [S55]",
+        "recommended_hs_code": null,
+        "hs_candidates": [
+          {
+            "id": "tt31:SXVII_HS8_87024091",
+            "hs_code": "87024091",
+            "hs_code_formatted": "8702.40.91",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8702",
+            "heading_text": "Xe có động cơ chở 10 người trở lên, kể cả lái xe.",
+            "subheading_text": "Loại chỉ sử dụng động cơ điện để tạo động lực",
+            "branch_context": "Loại khác",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)",
+              "Dạng CKD (SEN) → Loại khác, chở từ 30 người trở lên",
+              "Dạng CKD (SEN) → Ô tô khách (1) (motor coaches, buses hoặc minibuses) khác",
+              "Dạng CKD (SEN) → Loại khác",
+              "Loại khác → Loại khác, chở từ 30 người trở lên và được thiêt kê đặc biệt đê sử dụng trong sân bay (SEN)"
+            ],
+            "sibling_total_count": 2,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8702.40.50",
+                "description": "Ô tô (bao gồm cả ô tô limousine kéo dài nhưng không bao gồm ô tô khách (1) (coaches, buses, minibuses) hoặc ô tô van)"
+              },
+              {
+                "hs_code": "8702.40.99",
+                "description": "Loại khác"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.02 → Phân nhóm 8702.40 → Nhánh: Loại khác → Mã HS 8702.40.91",
+            "description": "------ Khối lượng toàn bộ theo thiết kế (SEN) trên 24 tấn",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 18,
+            "score": 0.5761
+          },
+          {
+            "id": "tt31:SXVII_HS8_87038096",
+            "hs_code": "87038096",
+            "hs_code_formatted": "8703.80.96",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8703",
+            "heading_text": "o tô và các loại xe khác có động cơ được thiết kế chủ yếu để chở người (trừ các loại thuộc nhóm 87.02), kể cả ô tô chở người có khoang hành lý chung (station wagons) và ô tô đua.",
+            "subheading_text": "Xe khác, loại chỉ sử dụng động cơ điện để tạo động lực",
+            "branch_context": "Loại khác",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)"
+            ],
+            "sibling_total_count": 8,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8703.80.95",
+                "description": "Ô tô chở phạm nhân"
+              },
+              {
+                "hs_code": "8703.80.93",
+                "description": "Ô tô cứu thương"
+              },
+              {
+                "hs_code": "8703.80.91",
+                "description": "Xe đua cỡ nhỏ (SEN)"
+              },
+              {
+                "hs_code": "8703.80.98",
+                "description": "Ô tô khác (kể cả ô tô chở người có khoang chở hành lý chung (station wagons) và ô tô thể thao, nhưng không kể ô tô van)"
+              },
+              {
+                "hs_code": "8703.80.94",
+                "description": "Ô tô tang lễ"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.03 → Phân nhóm 8703.80 → Nhánh: Loại khác → Mã HS 8703.80.96",
+            "description": "---- Ô tô nhà ở lưu động (có nội thât được thiết kế như căn hộ) (Motor-homes)",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 49,
+            "score": 27.6963
+          },
+          {
+            "id": "tt31:SXVII_HS8_87046092",
+            "hs_code": "87046092",
+            "hs_code_formatted": "8704.60.92",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8704",
+            "heading_text": "Xe có động cơ dùng để chở hàng.",
+            "subheading_text": "Loại khác, chỉ sử dụng động cơ điện để tạo động lực",
+            "branch_context": "Loại khác",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)",
+              "Loại khác, khối lượng toàn bộ theo thiêt kê (SEN) không quá 5 tân"
+            ],
+            "sibling_total_count": 3,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8704.60.91",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 5 tấn nhưng không quá 10 tấn"
+              },
+              {
+                "hs_code": "8704.60.93",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 20 tấn nhưng không quá 45 tấn"
+              },
+              {
+                "hs_code": "8704.60.94",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 45 tấn"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.04 → Phân nhóm 8704.60 → Nhánh: Loại khác → Mã HS 8704.60.92",
+            "description": "-----Khối lượng toàn bộ theo thiết kế (SEN) trên 10 tấn nhưng không quá 20 tấn",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 62,
+            "score": 0.5457
+          },
+          {
+            "id": "tt31:SXVII_HS8_87046091",
+            "hs_code": "87046091",
+            "hs_code_formatted": "8704.60.91",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8704",
+            "heading_text": "Xe có động cơ dùng để chở hàng.",
+            "subheading_text": "Loại khác, chỉ sử dụng động cơ điện để tạo động lực",
+            "branch_context": "Loại khác",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)",
+              "Loại khác, khối lượng toàn bộ theo thiêt kê (SEN) không quá 5 tân"
+            ],
+            "sibling_total_count": 3,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8704.60.92",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 10 tấn nhưng không quá 20 tấn"
+              },
+              {
+                "hs_code": "8704.60.93",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 20 tấn nhưng không quá 45 tấn"
+              },
+              {
+                "hs_code": "8704.60.94",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 45 tấn"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.04 → Phân nhóm 8704.60 → Nhánh: Loại khác → Mã HS 8704.60.91",
+            "description": "---- Khối lượng toàn bộ theo thiết kế (SEN) trên 5 tấn nhưng không quá 10 tấn",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 62,
+            "score": 0.5578
+          },
+          {
+            "id": "tt31:SXVII_HS8_87046093",
+            "hs_code": "87046093",
+            "hs_code_formatted": "8704.60.93",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8704",
+            "heading_text": "Xe có động cơ dùng để chở hàng.",
+            "subheading_text": "Loại khác, chỉ sử dụng động cơ điện để tạo động lực",
+            "branch_context": "Loại khác",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)",
+              "Loại khác, khối lượng toàn bộ theo thiêt kê (SEN) không quá 5 tân"
+            ],
+            "sibling_total_count": 3,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8704.60.91",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 5 tấn nhưng không quá 10 tấn"
+              },
+              {
+                "hs_code": "8704.60.92",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 10 tấn nhưng không quá 20 tấn"
+              },
+              {
+                "hs_code": "8704.60.94",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 45 tấn"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.04 → Phân nhóm 8704.60 → Nhánh: Loại khác → Mã HS 8704.60.93",
+            "description": "---- Khối lượng toàn bộ theo thiết kế (SEN) trên 20 tấn nhưng không quá 45 tấn",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 62,
+            "score": 0.5498
+          },
+          {
+            "id": "tt31:SXVII_HS8_87022022",
+            "hs_code": "87022022",
+            "hs_code_formatted": "8702.20.22",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8702",
+            "heading_text": "Xe có động cơ chở 10 người trở lên, kể cả lái xe.",
+            "subheading_text": "Loại kết hợp động cơ đốt trong kiểu piston cháy do nén (diesel hoặc bán diesel) và động cơ điện để tạo động lực",
+            "branch_context": "Dạng CKD (SEN) → Loại khác, chở từ 30 người trở lên",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)",
+              "Dạng CKD (SEN) → Ô tô khách (1) (motor coaches, buses hoặc minibuses) khác",
+              "Dạng CKD (SEN) → Loại khác",
+              "Loại khác",
+              "Loại khác → Loại khác, chở từ 30 người trở lên và được thiết kế đặc biệt để sử dụng trong sân bay (SEN)"
+            ],
+            "sibling_total_count": 2,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8702.20.23",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 24 tấn"
+              },
+              {
+                "hs_code": "8702.20.29",
+                "description": "Loại khác"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.02 → Phân nhóm 8702.20 → Nhánh: Dạng CKD (SEN) → Loại khác, chở từ 30 người trở lên → Mã HS 8702.20.22",
+            "description": "- Khối lượng toàn bộ theo thiết kế (SEN) từ 6 tấn trở lên nhưng không quá 18 tấn",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 15,
+            "score": 0.5923
+          }
+        ],
+        "missing_information": [
+          "Xe ô tô con VinFast VF 9 được nhập khẩu ở dạng CKD (linh kiện rời chưa lắp ráp) hay dạng nguyên chiếc / loại khác?",
+          "Xe ô tô điện VinFast VF 9 dự kiến nhập khẩu ở dạng tháo rời đồng bộ (CKD) hay ở dạng khác (ví dụ: xe nguyên chiếc)?"
+        ],
+        "missing_legal_evidence": [],
+        "diagnostics": {
+          "candidate_hs_code": ""
+        },
+        "sources": [
+          {
+            "id": "tt31:SXVII_HS6_870380",
+            "label": "S2",
+            "labels": [
+              "S2",
+              "S11",
+              "S54",
+              "S55",
+              "S56",
+              "S57",
+              "S58",
+              "S59",
+              "S60",
+              "S61",
+              "S62",
+              "S63",
+              "S64",
+              "S65",
+              "S66",
+              "S67"
+            ],
+            "document": "TT31-Section-XVII.pdf",
+            "page": 48,
+            "pages": [
+              48
+            ],
+            "printed_page": null,
+            "code": "870380",
+            "title": "TT31-Section-XVII.pdf | trang PDF 48",
+            "snippet": "- Xe khác, loại chỉ sử dụng động cơ điện để tạo động lực:",
+            "excerpts": [
+              {
+                "id": "tt31:SXVII_HS6_870380",
+                "label": "S2",
+                "code": "870380",
+                "snippet": "- Xe khác, loại chỉ sử dụng động cơ điện để tạo động lực:",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:PDF_CTX:954a36cffccab0a86f0e21a4",
+                "label": "S11",
+                "code": "",
+                "snippet": "Loại khác:",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038011",
+                "label": "S54",
+                "code": "87038011",
+                "snippet": "— Xe đua cỡ nhỏ (SEN)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:PDF_CTX:768a574100e130fa18febb7a",
+                "label": "S55",
+                "code": "",
+                "snippet": "Dạng CKD (SEN):",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038012",
+                "label": "S56",
+                "code": "87038012",
+                "snippet": "---- Xe địa hình ATV (All-Terrain Vehicles)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038013",
+                "label": "S57",
+                "code": "87038013",
+                "snippet": "— Ô tô cứu thương",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038014",
+                "label": "S58",
+                "code": "87038014",
+                "snippet": "— Ô tô tang lễ",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038015",
+                "label": "S59",
+                "code": "87038015",
+                "snippet": "---- Ô tô chở phạm nhân",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038016",
+                "label": "S60",
+                "code": "87038016",
+                "snippet": "---- Ô tô nhà ở lưu động (có nội thất được thiết kế như căn hộ) (Motor-homes)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038017",
+                "label": "S61",
+                "code": "87038017",
+                "snippet": "— Ô tô kiểu Sedan (SEN) (1)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038018",
+                "label": "S62",
+                "code": "87038018",
+                "snippet": "----Ô tô khác (kể cả ô tô chở người có khoang chở hành lý chung (station wagons) và ô tô thể thao, nhưng không kể ô tô van)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038019",
+                "label": "S63",
+                "code": "87038019",
+                "snippet": "— Loại khác",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038091",
+                "label": "S64",
+                "code": "87038091",
+                "snippet": "— Xe đua cỡ nhỏ (SEN)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038092",
+                "label": "S65",
+                "code": "87038092",
+                "snippet": "---- Xe địa hình ATV (All-Terrain Vehicles)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038093",
+                "label": "S66",
+                "code": "87038093",
+                "snippet": "— Ô tô cứu thương",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038094",
+                "label": "S67",
+                "code": "87038094",
+                "snippet": "— Ô tô tang lễ",
+                "pages": [
+                  48
+                ]
+              }
+            ],
+            "chunk_count": 16
+          },
+          {
+            "id": "tt31:SXVII_HEADING4_8703",
+            "label": "S5",
+            "labels": [
+              "S5"
+            ],
+            "document": "TT31-Section-XVII.pdf",
+            "page": 19,
+            "pages": [
+              19
+            ],
+            "printed_page": null,
+            "code": "8703",
+            "title": "TT31-Section-XVII.pdf | trang PDF 19",
+            "snippet": "o tô và các loại xe khác có động cơ được thiết kế chủ yếu để chở người (trừ các loại thuộc nhóm 87.02), kể cả ô tô chở người có khoang hành lý chung (station wagons) và ô tô đua.",
+            "excerpts": [
+              {
+                "id": "tt31:SXVII_HEADING4_8703",
+                "label": "S5",
+                "code": "8703",
+                "snippet": "o tô và các loại xe khác có động cơ được thiết kế chủ yếu để chở người (trừ các loại thuộc nhóm 87.02), kể cả ô tô chở người có khoang hành lý chung (station wagons) và ô tô đua.",
+                "pages": [
+                  19
+                ]
+              }
+            ],
+            "chunk_count": 1
+          },
+          {
+            "id": "tt31:SXVII_HS8_87038096",
+            "label": "S10",
+            "labels": [
+              "S10",
+              "S68",
+              "S69",
+              "S70",
+              "S71"
+            ],
+            "document": "TT31-Section-XVII.pdf",
+            "page": 49,
+            "pages": [
+              49
+            ],
+            "printed_page": null,
+            "code": "87038096",
+            "title": "TT31-Section-XVII.pdf | trang PDF 49",
+            "snippet": "---- Ô tô nhà ở lưu động (có nội thât được thiết kế như căn hộ) (Motor-homes)",
+            "excerpts": [
+              {
+                "id": "tt31:SXVII_HS8_87038096",
+                "label": "S10",
+                "code": "87038096",
+                "snippet": "---- Ô tô nhà ở lưu động (có nội thât được thiết kế như căn hộ) (Motor-homes)",
+                "pages": [
+                  49
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038095",
+                "label": "S68",
+                "code": "87038095",
+                "snippet": "---- Ô tô chở phạm nhân",
+                "pages": [
+                  49
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038097",
+                "label": "S69",
+                "code": "87038097",
+                "snippet": "— Ô tô kiểu Sedan (SEN) (1)",
+                "pages": [
+                  49
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038098",
+                "label": "S70",
+                "code": "87038098",
+                "snippet": "----Ô tô khác (kể cả ô tô chở người có khoang chở hành lý chung (station wagons) và ô tô thể thao, nhưng không kể ô tô van)",
+                "pages": [
+                  49
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038099",
+                "label": "S71",
+                "code": "87038099",
+                "snippet": "— Loại khác",
+                "pages": [
+                  49
+                ]
+              }
+            ],
+            "chunk_count": 5
+          }
+        ],
+        "raw_sources_count": 22,
+        "citations": [
+          {
+            "label": "S2",
+            "quote": "- Xe khác, loại chỉ sử dụng động cơ điện để tạo động lực:"
+          },
+          {
+            "label": "S5",
+            "quote": "o tô và các loại xe khác có động cơ được thiết kế chủ yếu để chở người (trừ các loại thuộc nhóm 87.02), kể cả ô tô chở người có khoang hành lý chung (station wagons) và ô tô đua."
+          },
+          {
+            "label": "S10",
+            "quote": "---- Ô tô nhà ở lưu động (có nội thât được thiết kế như căn hộ) (Motor-homes)"
+          },
+          {
+            "label": "S11",
+            "quote": "Loại khác:"
+          },
+          {
+            "label": "S54",
+            "quote": "— Xe đua cỡ nhỏ (SEN)"
+          },
+          {
+            "label": "S55",
+            "quote": "Dạng CKD (SEN):"
+          },
+          {
+            "label": "S56",
+            "quote": "---- Xe địa hình ATV (All-Terrain Vehicles)"
+          },
+          {
+            "label": "S57",
+            "quote": "— Ô tô cứu thương"
+          },
+          {
+            "label": "S58",
+            "quote": "— Ô tô tang lễ"
+          },
+          {
+            "label": "S59",
+            "quote": "---- Ô tô chở phạm nhân"
+          },
+          {
+            "label": "S60",
+            "quote": "---- Ô tô nhà ở lưu động (có nội thất được thiết kế như căn hộ) (Motor-homes)"
+          },
+          {
+            "label": "S61",
+            "quote": "— Ô tô kiểu Sedan (SEN) (1)"
+          },
+          {
+            "label": "S62",
+            "quote": "----Ô tô khác (kể cả ô tô chở người có khoang chở hành lý chung (station wagons) và ô tô thể thao, nhưng không kể ô tô van)"
+          },
+          {
+            "label": "S63",
+            "quote": "— Loại khác"
+          },
+          {
+            "label": "S64",
+            "quote": "— Xe đua cỡ nhỏ (SEN)"
+          },
+          {
+            "label": "S65",
+            "quote": "---- Xe địa hình ATV (All-Terrain Vehicles)"
+          },
+          {
+            "label": "S66",
+            "quote": "— Ô tô cứu thương"
+          },
+          {
+            "label": "S67",
+            "quote": "— Ô tô tang lễ"
+          },
+          {
+            "label": "S68",
+            "quote": "---- Ô tô chở phạm nhân"
+          },
+          {
+            "label": "S69",
+            "quote": "— Ô tô kiểu Sedan (SEN) (1)"
+          },
+          {
+            "label": "S70",
+            "quote": "----Ô tô khác (kể cả ô tô chở người có khoang chở hành lý chung (station wagons) và ô tô thể thao, nhưng không kể ô tô van)"
+          },
+          {
+            "label": "S71",
+            "quote": "— Loại khác"
+          }
+        ],
+        "snapshot": "18bb51f94f63a6e2d17561dd",
+        "model": "gemini-4-hydrogen-xhigh",
+        "provider": "cliproxyapi",
+        "fallback_used": false,
+        "cache_hit": false,
+        "elapsed_ms": 181880.3,
+        "timings": {
+          "retrieval": {
+            "retrieval_ms": 3359.0609600000826,
+            "reranking_ms": 54996.0539839999,
+            "total_ms": 58355.11494399998,
+            "m3_ms": 35255.7342240002,
+            "qwen_ms": 19739.832508999825,
+            "initialization_ms": 0.0,
+            "query_planning_ms": 1481.204833999982,
+            "planner_ms": 1474.0
+          },
+          "generation": {
+            "llm_ms": 117303.0310929994,
+            "answer_llm_ms": 18505.81454899975,
+            "product_review_llm_ms": 98797.21654399965,
+            "decision_review_llm_ms": 0,
+            "validation_ms": 56.101291999766545,
+            "total_ms": 117407.38376099989
+          }
+        }
+      }
+    },
+    {
+      "id": "case_3_ch87_vf9_turn2_recommendation",
+      "passed": true,
+      "query": "Tôi cần nhập khẩu xe ô tô con VinFast VF 9, loại SUV 7 chỗ chở người, sử dụng hoàn toàn động cơ điện, dẫn động AWD, công suất 300 kW, pin lithium-ion 123 kWh. Mã HS 8 chữ số chính xác là bao nhiêu?",
+      "supplements": [
+        "Xe được nhập khẩu nguyên chiếc hoàn chỉnh (CBU), tình trạng mới 100%, không phải dạng CKD, khối lượng toàn bộ theo thiết kế 3,2 tấn."
+      ],
+      "response": {
+        "success": true,
+        "status": "RECOMMENDATION",
+        "valid": true,
+        "answer_text": "xe ô tô con VinFast VF 9: Đề xuất phân loại theo mã đã được kiểm tra từ dữ kiện và nguồn. [S1] [S2] [S3] [S4] [S5] [S22] [S23] [S24] [S25] [S26] [S27] [S28] [S29] [S30] [S31] [S32] [S33] [S34] [S35] [S36] [S37] [S38] Nội dung tham khảo theo nguồn trong hệ thống; chưa xác minh hiệu lực hiện hành. Mã HS 8 số đề xuất: 87038098.\nHạng 1 — Ứng viên 87038098 — Đủ căn cứ đề xuất trong nguồn hiện có: Đề xuất phân loại theo mã đã được kiểm tra từ dữ kiện và nguồn. [S1] [S2] [S3] [S4] [S5] [S22] [S23] [S24] [S25] [S26] [S27] [S28] [S29] [S30] [S31] [S32] [S33] [S34] [S35] [S36] [S37] [S38]\nĐủ căn cứ qua review; thứ hạng không thay thế điều kiện phát hành mã.",
+        "recommended_hs_code": "87038098",
+        "hs_candidates": [
+          {
+            "id": "tt31:SXVII_HS8_87038098",
+            "hs_code": "87038098",
+            "hs_code_formatted": "8703.80.98",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8703",
+            "heading_text": "o tô và các loại xe khác có động cơ được thiết kế chủ yếu để chở người (trừ các loại thuộc nhóm 87.02), kể cả ô tô chở người có khoang hành lý chung (station wagons) và ô tô đua.",
+            "subheading_text": "Xe khác, loại chỉ sử dụng động cơ điện để tạo động lực",
+            "branch_context": "Loại khác",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)"
+            ],
+            "sibling_total_count": 8,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8703.80.95",
+                "description": "Ô tô chở phạm nhân"
+              },
+              {
+                "hs_code": "8703.80.93",
+                "description": "Ô tô cứu thương"
+              },
+              {
+                "hs_code": "8703.80.92",
+                "description": "Xe địa hình ATV (All-Terrain Vehicles)"
+              },
+              {
+                "hs_code": "8703.80.94",
+                "description": "Ô tô tang lễ"
+              },
+              {
+                "hs_code": "8703.80.91",
+                "description": "Xe đua cỡ nhỏ (SEN)"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.03 → Phân nhóm 8703.80 → Nhánh: Loại khác → Mã HS 8703.80.98",
+            "description": "----Ô tô khác (kể cả ô tô chở người có khoang chở hành lý chung (station wagons) và ô tô thể thao, nhưng không kể ô tô van)",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 49,
+            "score": 0.0
+          },
+          {
+            "id": "tt31:SXVII_HS8_87024091",
+            "hs_code": "87024091",
+            "hs_code_formatted": "8702.40.91",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8702",
+            "heading_text": "Xe có động cơ chở 10 người trở lên, kể cả lái xe.",
+            "subheading_text": "Loại chỉ sử dụng động cơ điện để tạo động lực",
+            "branch_context": "Loại khác",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)",
+              "Dạng CKD (SEN) → Loại khác, chở từ 30 người trở lên",
+              "Dạng CKD (SEN) → Ô tô khách (1) (motor coaches, buses hoặc minibuses) khác",
+              "Dạng CKD (SEN) → Loại khác",
+              "Loại khác → Loại khác, chở từ 30 người trở lên và được thiêt kê đặc biệt đê sử dụng trong sân bay (SEN)"
+            ],
+            "sibling_total_count": 2,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8702.40.50",
+                "description": "Ô tô (bao gồm cả ô tô limousine kéo dài nhưng không bao gồm ô tô khách (1) (coaches, buses, minibuses) hoặc ô tô van)"
+              },
+              {
+                "hs_code": "8702.40.99",
+                "description": "Loại khác"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.02 → Phân nhóm 8702.40 → Nhánh: Loại khác → Mã HS 8702.40.91",
+            "description": "------ Khối lượng toàn bộ theo thiết kế (SEN) trên 24 tấn",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 18,
+            "score": 0.5807
+          },
+          {
+            "id": "tt31:SXVII_HS8_87024021",
+            "hs_code": "87024021",
+            "hs_code_formatted": "8702.40.21",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8702",
+            "heading_text": "Xe có động cơ chở 10 người trở lên, kể cả lái xe.",
+            "subheading_text": "Loại chỉ sử dụng động cơ điện để tạo động lực",
+            "branch_context": "Dạng CKD (SEN) → Loại khác, chở từ 30 người trở lên",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)",
+              "Dạng CKD (SEN) → Ô tô khách (1) (motor coaches, buses hoặc minibuses) khác",
+              "Dạng CKD (SEN) → Loại khác",
+              "Loại khác",
+              "Loại khác → Loại khác, chở từ 30 người trở lên và được thiêt kê đặc biệt đê sử dụng trong sân bay (SEN)"
+            ],
+            "sibling_total_count": 1,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8702.40.29",
+                "description": "Loại khác"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.02 → Phân nhóm 8702.40 → Nhánh: Dạng CKD (SEN) → Loại khác, chở từ 30 người trở lên → Mã HS 8702.40.21",
+            "description": "------ Khối lượng toàn bộ theo thiết kế (SEN) trên 24 tấn",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 17,
+            "score": 0.566
+          },
+          {
+            "id": "tt31:SXVII_HS8_87046091",
+            "hs_code": "87046091",
+            "hs_code_formatted": "8704.60.91",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8704",
+            "heading_text": "Xe có động cơ dùng để chở hàng.",
+            "subheading_text": "Loại khác, chỉ sử dụng động cơ điện để tạo động lực",
+            "branch_context": "Loại khác",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)",
+              "Loại khác, khối lượng toàn bộ theo thiêt kê (SEN) không quá 5 tân"
+            ],
+            "sibling_total_count": 3,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8704.60.92",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 10 tấn nhưng không quá 20 tấn"
+              },
+              {
+                "hs_code": "8704.60.93",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 20 tấn nhưng không quá 45 tấn"
+              },
+              {
+                "hs_code": "8704.60.94",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 45 tấn"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.04 → Phân nhóm 8704.60 → Nhánh: Loại khác → Mã HS 8704.60.91",
+            "description": "---- Khối lượng toàn bộ theo thiết kế (SEN) trên 5 tấn nhưng không quá 10 tấn",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 62,
+            "score": 0.6006
+          },
+          {
+            "id": "tt31:SXVII_HS8_87046092",
+            "hs_code": "87046092",
+            "hs_code_formatted": "8704.60.92",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8704",
+            "heading_text": "Xe có động cơ dùng để chở hàng.",
+            "subheading_text": "Loại khác, chỉ sử dụng động cơ điện để tạo động lực",
+            "branch_context": "Loại khác",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)",
+              "Loại khác, khối lượng toàn bộ theo thiêt kê (SEN) không quá 5 tân"
+            ],
+            "sibling_total_count": 3,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8704.60.91",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 5 tấn nhưng không quá 10 tấn"
+              },
+              {
+                "hs_code": "8704.60.93",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 20 tấn nhưng không quá 45 tấn"
+              },
+              {
+                "hs_code": "8704.60.94",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 45 tấn"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.04 → Phân nhóm 8704.60 → Nhánh: Loại khác → Mã HS 8704.60.92",
+            "description": "-----Khối lượng toàn bộ theo thiết kế (SEN) trên 10 tấn nhưng không quá 20 tấn",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 62,
+            "score": 0.5899
+          },
+          {
+            "id": "tt31:SXVII_HS8_87046094",
+            "hs_code": "87046094",
+            "hs_code_formatted": "8704.60.94",
+            "dataset": "tt31",
+            "chapter": "87",
+            "heading": "8704",
+            "heading_text": "Xe có động cơ dùng để chở hàng.",
+            "subheading_text": "Loại khác, chỉ sử dụng động cơ điện để tạo động lực",
+            "branch_context": "Loại khác",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Dạng CKD (SEN)",
+              "Loại khác, khối lượng toàn bộ theo thiêt kê (SEN) không quá 5 tân"
+            ],
+            "sibling_total_count": 3,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8704.60.91",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 5 tấn nhưng không quá 10 tấn"
+              },
+              {
+                "hs_code": "8704.60.92",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 10 tấn nhưng không quá 20 tấn"
+              },
+              {
+                "hs_code": "8704.60.93",
+                "description": "Khối lượng toàn bộ theo thiết kế (SEN) trên 20 tấn nhưng không quá 45 tấn"
+              }
+            ],
+            "breadcrumb": "Chương 87 → Nhóm 87.04 → Phân nhóm 8704.60 → Nhánh: Loại khác → Mã HS 8704.60.94",
+            "description": "---- Khối lượng toàn bộ theo thiết kế (SEN) trên 45 tấn",
+            "document": "TT31-Section-XVII.pdf",
+            "page": 62,
+            "score": 0.5828
+          }
+        ],
+        "missing_information": [],
+        "missing_legal_evidence": [],
+        "diagnostics": {},
+        "sources": [
+          {
+            "id": "tt31:SXVII_HS8_87038018",
+            "label": "S1",
+            "labels": [
+              "S1",
+              "S3",
+              "S4",
+              "S5",
+              "S22",
+              "S23",
+              "S24",
+              "S25",
+              "S26",
+              "S27",
+              "S28",
+              "S29",
+              "S30",
+              "S31",
+              "S32",
+              "S33"
+            ],
+            "document": "TT31-Section-XVII.pdf",
+            "page": 48,
+            "pages": [
+              48
+            ],
+            "printed_page": null,
+            "code": "87038018",
+            "title": "TT31-Section-XVII.pdf | trang PDF 48",
+            "snippet": "----Ô tô khác (kể cả ô tô chở người có khoang chở hành lý chung (station wagons) và ô tô thể thao, nhưng không kể ô tô van)",
+            "excerpts": [
+              {
+                "id": "tt31:SXVII_HS8_87038018",
+                "label": "S1",
+                "code": "87038018",
+                "snippet": "----Ô tô khác (kể cả ô tô chở người có khoang chở hành lý chung (station wagons) và ô tô thể thao, nhưng không kể ô tô van)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS6_870380",
+                "label": "S3",
+                "code": "870380",
+                "snippet": "- Xe khác, loại chỉ sử dụng động cơ điện để tạo động lực:",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:PDF_CTX:768a574100e130fa18febb7a",
+                "label": "S4",
+                "code": "",
+                "snippet": "Dạng CKD (SEN):",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038016",
+                "label": "S5",
+                "code": "87038016",
+                "snippet": "---- Ô tô nhà ở lưu động (có nội thất được thiết kế như căn hộ) (Motor-homes)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038011",
+                "label": "S22",
+                "code": "87038011",
+                "snippet": "— Xe đua cỡ nhỏ (SEN)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038012",
+                "label": "S23",
+                "code": "87038012",
+                "snippet": "---- Xe địa hình ATV (All-Terrain Vehicles)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038013",
+                "label": "S24",
+                "code": "87038013",
+                "snippet": "— Ô tô cứu thương",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038014",
+                "label": "S25",
+                "code": "87038014",
+                "snippet": "— Ô tô tang lễ",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038015",
+                "label": "S26",
+                "code": "87038015",
+                "snippet": "---- Ô tô chở phạm nhân",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038017",
+                "label": "S27",
+                "code": "87038017",
+                "snippet": "— Ô tô kiểu Sedan (SEN) (1)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038019",
+                "label": "S28",
+                "code": "87038019",
+                "snippet": "— Loại khác",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038091",
+                "label": "S29",
+                "code": "87038091",
+                "snippet": "— Xe đua cỡ nhỏ (SEN)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:PDF_CTX:954a36cffccab0a86f0e21a4",
+                "label": "S30",
+                "code": "",
+                "snippet": "Loại khác:",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038092",
+                "label": "S31",
+                "code": "87038092",
+                "snippet": "---- Xe địa hình ATV (All-Terrain Vehicles)",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038093",
+                "label": "S32",
+                "code": "87038093",
+                "snippet": "— Ô tô cứu thương",
+                "pages": [
+                  48
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038094",
+                "label": "S33",
+                "code": "87038094",
+                "snippet": "— Ô tô tang lễ",
+                "pages": [
+                  48
+                ]
+              }
+            ],
+            "chunk_count": 16
+          },
+          {
+            "id": "tt31:SXVII_HEADING4_8703",
+            "label": "S2",
+            "labels": [
+              "S2"
+            ],
+            "document": "TT31-Section-XVII.pdf",
+            "page": 19,
+            "pages": [
+              19
+            ],
+            "printed_page": null,
+            "code": "8703",
+            "title": "TT31-Section-XVII.pdf | trang PDF 19",
+            "snippet": "o tô và các loại xe khác có động cơ được thiết kế chủ yếu để chở người (trừ các loại thuộc nhóm 87.02), kể cả ô tô chở người có khoang hành lý chung (station wagons) và ô tô đua.",
+            "excerpts": [
+              {
+                "id": "tt31:SXVII_HEADING4_8703",
+                "label": "S2",
+                "code": "8703",
+                "snippet": "o tô và các loại xe khác có động cơ được thiết kế chủ yếu để chở người (trừ các loại thuộc nhóm 87.02), kể cả ô tô chở người có khoang hành lý chung (station wagons) và ô tô đua.",
+                "pages": [
+                  19
+                ]
+              }
+            ],
+            "chunk_count": 1
+          },
+          {
+            "id": "tt31:SXVII_HS8_87038095",
+            "label": "S34",
+            "labels": [
+              "S34",
+              "S35",
+              "S36",
+              "S37",
+              "S38"
+            ],
+            "document": "TT31-Section-XVII.pdf",
+            "page": 49,
+            "pages": [
+              49
+            ],
+            "printed_page": null,
+            "code": "87038095",
+            "title": "TT31-Section-XVII.pdf | trang PDF 49",
+            "snippet": "---- Ô tô chở phạm nhân",
+            "excerpts": [
+              {
+                "id": "tt31:SXVII_HS8_87038095",
+                "label": "S34",
+                "code": "87038095",
+                "snippet": "---- Ô tô chở phạm nhân",
+                "pages": [
+                  49
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038096",
+                "label": "S35",
+                "code": "87038096",
+                "snippet": "---- Ô tô nhà ở lưu động (có nội thât được thiết kế như căn hộ) (Motor-homes)",
+                "pages": [
+                  49
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038097",
+                "label": "S36",
+                "code": "87038097",
+                "snippet": "— Ô tô kiểu Sedan (SEN) (1)",
+                "pages": [
+                  49
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038098",
+                "label": "S37",
+                "code": "87038098",
+                "snippet": "----Ô tô khác (kể cả ô tô chở người có khoang chở hành lý chung (station wagons) và ô tô thể thao, nhưng không kể ô tô van)",
+                "pages": [
+                  49
+                ]
+              },
+              {
+                "id": "tt31:SXVII_HS8_87038099",
+                "label": "S38",
+                "code": "87038099",
+                "snippet": "— Loại khác",
+                "pages": [
+                  49
+                ]
+              }
+            ],
+            "chunk_count": 5
+          }
+        ],
+        "raw_sources_count": 22,
+        "citations": [
+          {
+            "label": "S1",
+            "quote": "----Ô tô khác (kể cả ô tô chở người có khoang chở hành lý chung (station wagons) và ô tô thể thao, nhưng không kể ô tô van)"
+          },
+          {
+            "label": "S2",
+            "quote": "o tô và các loại xe khác có động cơ được thiết kế chủ yếu để chở người (trừ các loại thuộc nhóm 87.02), kể cả ô tô chở người có khoang hành lý chung (station wagons) và ô tô đua."
+          },
+          {
+            "label": "S3",
+            "quote": "- Xe khác, loại chỉ sử dụng động cơ điện để tạo động lực:"
+          },
+          {
+            "label": "S4",
+            "quote": "Dạng CKD (SEN):"
+          },
+          {
+            "label": "S5",
+            "quote": "---- Ô tô nhà ở lưu động (có nội thất được thiết kế như căn hộ) (Motor-homes)"
+          },
+          {
+            "label": "S22",
+            "quote": "— Xe đua cỡ nhỏ (SEN)"
+          },
+          {
+            "label": "S23",
+            "quote": "---- Xe địa hình ATV (All-Terrain Vehicles)"
+          },
+          {
+            "label": "S24",
+            "quote": "— Ô tô cứu thương"
+          },
+          {
+            "label": "S25",
+            "quote": "— Ô tô tang lễ"
+          },
+          {
+            "label": "S26",
+            "quote": "---- Ô tô chở phạm nhân"
+          },
+          {
+            "label": "S27",
+            "quote": "— Ô tô kiểu Sedan (SEN) (1)"
+          },
+          {
+            "label": "S28",
+            "quote": "— Loại khác"
+          },
+          {
+            "label": "S29",
+            "quote": "— Xe đua cỡ nhỏ (SEN)"
+          },
+          {
+            "label": "S30",
+            "quote": "Loại khác:"
+          },
+          {
+            "label": "S31",
+            "quote": "---- Xe địa hình ATV (All-Terrain Vehicles)"
+          },
+          {
+            "label": "S32",
+            "quote": "— Ô tô cứu thương"
+          },
+          {
+            "label": "S33",
+            "quote": "— Ô tô tang lễ"
+          },
+          {
+            "label": "S34",
+            "quote": "---- Ô tô chở phạm nhân"
+          },
+          {
+            "label": "S35",
+            "quote": "---- Ô tô nhà ở lưu động (có nội thât được thiết kế như căn hộ) (Motor-homes)"
+          },
+          {
+            "label": "S36",
+            "quote": "— Ô tô kiểu Sedan (SEN) (1)"
+          },
+          {
+            "label": "S37",
+            "quote": "----Ô tô khác (kể cả ô tô chở người có khoang chở hành lý chung (station wagons) và ô tô thể thao, nhưng không kể ô tô van)"
+          },
+          {
+            "label": "S38",
+            "quote": "— Loại khác"
+          }
+        ],
+        "snapshot": "18bb51f94f63a6e2d17561dd",
+        "model": "gemini-3.5-flash-lite",
+        "provider": "cliproxyapi",
+        "fallback_used": true,
+        "cache_hit": false,
+        "elapsed_ms": 303823.4,
+        "timings": {
+          "retrieval": {
+            "retrieval_ms": 3772.84312699976,
+            "reranking_ms": 58755.98819300012,
+            "total_ms": 62528.83131999988,
+            "m3_ms": 37381.03497500015,
+            "qwen_ms": 21374.86829999989,
+            "initialization_ms": 0.0,
+            "query_planning_ms": 1467.5137089998316,
+            "planner_ms": 1459.3
+          },
+          "generation": {
+            "llm_ms": 183536.4308749995,
+            "answer_llm_ms": 52780.8528569999,
+            "product_review_llm_ms": 130755.57801799958,
+            "decision_review_llm_ms": 0,
+            "validation_ms": 52.221459000520554,
+            "total_ms": 236665.25227500004
+          }
+        }
+      }
+    },
+    {
+      "id": "case_4_ch91_pre_ingest_gap",
+      "passed": true,
+      "query": "Đồng hồ đeo tay chạy pin, vỏ bằng thép không gỉ, chỉ hiển thị bằng cơ học thuộc mã HS 8 chữ số nào theo Thông tư 31/2022/TT-BTC?",
+      "response": {
+        "success": true,
+        "status": "INSUFFICIENT_LEGAL_EVIDENCE",
+        "valid": true,
+        "answer_text": "Đồng hồ đeo tay chạy pin, vỏ bằng thép không gỉ, chỉ hiển thị bằng cơ học: Đồng hồ đeo tay chạy pin / vỏ bằng thép không gỉ Nguồn hiện có chưa chứng minh đầy đủ nhận định đang xét.",
+        "recommended_hs_code": null,
+        "hs_candidates": [
+          {
+            "id": "tt31:SXVI-T-84818097",
+            "hs_code": "84818097",
+            "hs_code_formatted": "8481.80.97",
+            "dataset": "tt31",
+            "chapter": "84",
+            "heading": "8481",
+            "heading_text": "Vòi, van và các thiết bị tương tự dùng cho đường ống, thân nồi hơi, bể chứa hoặc các loại tương tự, kể cả van giảm áp và van điều chỉnh bằng nhiệt.",
+            "subheading_text": "Thiêt bị khác",
+            "branch_context": "Loại khác",
+            "is_residual": true,
+            "other_branch_contexts": [
+              "Van dùng cho săm",
+              "Van dùng cho lốp không săm",
+              "Van xi lanh khí dầu mỏ hóa lỏng (LPG) bằng đồng hoặc hợp kim đồng",
+              "Van cho chai chất lỏng có ga; van cho bộ phận rót bia hoạt động bằng ga",
+              "Van và vòi có khoang pha trộn lưu chất"
+            ],
+            "sibling_total_count": 6,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8481.80.30",
+                "description": "Van, đã hoặc chưa lắp bộ phận đánh lửa điện từ, dùng cho các bếp nấu hoặc bếp có lò nướng bằng ga"
+              },
+              {
+                "hs_code": "8481.80.99",
+                "description": "Loại khác"
+              },
+              {
+                "hs_code": "8481.80.84",
+                "description": "Van ngắt nhiên liệu bằng plastic dùng cho xe thuộc nhóm 87.02, 87.03 hoặc 87.04, với đường kính trong cửa nạp từ 1 cm đế"
+              },
+              {
+                "hs_code": "8481.80.83",
+                "description": "Van ngắt nhiên liệu bằng plastic dùng cho xe thuộc nhóm 87.02, 87.03 hoặc 87.04, với đường kính trong cửa nạp dưới 1 cm"
+              },
+              {
+                "hs_code": "8481.80.93",
+                "description": "Van ngắt nhiên liệu bằng vật liệu khác dùng cho xe thuộc nhóm 87.02, 87.03 hoặc 87.04"
+              }
+            ],
+            "breadcrumb": "Chương 84 → Nhóm 84.81 → Phân nhóm 8481.80 → Nhánh: Loại khác → Mã HS 8481.80.97",
+            "description": "Loại khác, điều khiển bằng tay, khối lượng dưới 3 kg, đã được xử lý bề mặt hoặc làm bằng thép không gỉ hoặc niken",
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 104,
+            "score": 0.519
+          },
+          {
+            "id": "tt31:SXVI-T-84213930",
+            "hs_code": "84213930",
+            "hs_code_formatted": "8421.39.30",
+            "dataset": "tt31",
+            "chapter": "84",
+            "heading": "8421",
+            "heading_text": "Máy ly tâm, kể cả máy làm khô bằng ly tâm; máy và thiết bị lọc hoặc tinh chế chất lỏng hoặc chất khí.",
+            "subheading_text": "Loại khác",
+            "branch_context": "Máy và thiết bị lọc hoặc tinh chế các loại khí",
+            "is_residual": true,
+            "other_branch_contexts": [],
+            "sibling_total_count": 2,
+            "sibling_specific_codes": [
+              {
+                "hs_code": "8421.39.20",
+                "description": "Máy lọc không khí"
+              },
+              {
+                "hs_code": "8421.39.90",
+                "description": "Loại khác"
+              }
+            ],
+            "breadcrumb": "Chương 84 → Nhóm 84.21 → Phân nhóm 8421.39 → Nhánh: Máy và thiết bị lọc hoặc tinh chế các loại khí → Mã HS 8421.39.30",
+            "description": "Loại khác, có vỏ bằng thép không gỉ và có lỗ ống đầu vào và đầu ra có đường kính trong không quá 1,3 cm",
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 52,
+            "score": 0.5051
+          },
+          {
+            "id": "tt31:SXVI-T-85287210",
+            "hs_code": "85287210",
+            "hs_code_formatted": "8528.72.10",
+            "dataset": "tt31",
+            "chapter": "85",
+            "heading": "8528",
+            "heading_text": "Màn hình và máy chiếu, không gắn với thiết bị thu dùng trong truyền hình; thiết bị thu dùng trong truyền hình, có hoặc không gắn với máy thu thanh sóng vô tuyến hoặc thiết bị ghi hoặc tái tạo âm thanh hoặc hình ảnh.",
+            "subheading_text": "Loại khác, màu",
+            "branch_context": "Thiết bị thu dùng trong truyền hình, có hoặc không gắn với thiết bị thu thanh sóng vô tuyến hoặc thiết bị ghi hoặc tái tạo âm thanh hoặc hình ảnh",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 85 → Nhóm 85.28 → Phân nhóm 8528.72 → Nhánh: Thiết bị thu dùng trong truyền hình, có hoặc không gắn với thiết bị thu thanh sóng vô tuyến hoặc thiết bị ghi hoặc tái tạo âm thanh hoặc hình ảnh → Mã HS 8528.72.10",
+            "description": "Hoạt động bằng pin",
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 175,
+            "score": 0.5399
+          },
+          {
+            "id": "tt31:HS8:71171990",
+            "hs_code": "71171990",
+            "hs_code_formatted": "7117.19.90",
+            "dataset": "tt31",
+            "chapter": "71",
+            "heading": "7117",
+            "heading_text": "Đồ trang sức làm bằng chất liệu khác.",
+            "subheading_text": "Loại khác",
+            "branch_context": "Bằng kim loại cơ bản, đã hoặc chưa mạ kim loại quý",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 71 → Nhóm 71.17 → Phân nhóm 7117.19 → Nhánh: Bằng kim loại cơ bản, đã hoặc chưa mạ kim loại quý → Mã HS 7117.19.90",
+            "description": "Bộ phận",
+            "document": "TT31-Section-XIV.pdf",
+            "page": 20,
+            "score": 0.5202
+          },
+          {
+            "id": "tt31:SXVI-T-85493100",
+            "hs_code": "85493100",
+            "hs_code_formatted": "8549.31.00",
+            "dataset": "tt31",
+            "chapter": "85",
+            "heading": "8549",
+            "heading_text": "Phế liệu và phế thải điện và điện tử.",
+            "subheading_text": "",
+            "branch_context": "Các cụm điện và điện tử đã lắp ráp và tấm mạch in khác",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 85 → Nhóm 85.49 → Phân nhóm 8549.31 → Nhánh: Các cụm điện và điện tử đã lắp ráp và tấm mạch in khác → Mã HS 8549.31.00",
+            "description": "Chứa pin, bộ pin, ắc qui điện, công tắc thủy ngân, thủy tinh từ ống tia ca-tốt hoặc thủy tinh hoạt hóa khác, hoặc các thành phần điện hoặc điện tử có chứa cadmium, thủy ngân, chì hoặc polychlorinated biphenyls (PCB)",
+            "document": "TT_31-Section-XVI.pdf",
+            "page": 200,
+            "score": 0.5412
+          },
+          {
+            "id": "tt31:HS8:71090000",
+            "hs_code": "71090000",
+            "hs_code_formatted": "7109.00.00",
+            "dataset": "tt31",
+            "chapter": "71",
+            "heading": "7109",
+            "heading_text": "Mã 71.09.",
+            "subheading_text": "Mã 7109.00.",
+            "branch_context": "",
+            "is_residual": false,
+            "other_branch_contexts": [],
+            "sibling_total_count": 0,
+            "sibling_specific_codes": [],
+            "breadcrumb": "Chương 71 → Nhóm 71.09 → Phân nhóm 7109.00 → Mã HS 7109.00.00",
+            "description": "Kim loại cơ bản hoặc bạc, dát phủ vàng, chưa được gia công quá mức bán thành phẩm.",
+            "document": "TT31-Section-XIV.pdf",
+            "page": 17,
+            "score": 0.5174
+          }
+        ],
+        "missing_information": [],
+        "missing_legal_evidence": [
+          "Nguồn hiện có chưa chứng minh đầy đủ nhận định đang xét."
+        ],
+        "diagnostics": {
+          "candidate_hs_code": ""
+        },
+        "sources": [
+          {
+            "id": "vbhn05_bgtvt:p33",
+            "label": "S1",
+            "labels": [
+              "S1",
+              "S2"
+            ],
+            "document": "05/VBHN-BGTVT (2025)",
+            "page": null,
+            "pages": [],
+            "printed_page": null,
+            "code": "",
+            "title": "05/VBHN-BGTVT (2025)",
+            "snippet": "3. Trường hợp sản phẩm, hàng hóa chỉ thể hiện mã HS 6 số thì toàn bộ các mã 8 số thuộc nhóm mã 6 số được áp dụng nếu phù hợp với tên gọi nêu trong Giấy chứng nhận chất lượng.",
+            "excerpts": [
+              {
+                "id": "vbhn05_bgtvt:p33",
+                "label": "S1",
+                "code": "",
+                "snippet": "3. Trường hợp sản phẩm, hàng hóa chỉ thể hiện mã HS 6 số thì toàn bộ các mã 8 số thuộc nhóm mã 6 số được áp dụng nếu phù hợp với tên gọi nêu trong Giấy chứng nhận chất lượng.",
+                "pages": []
+              },
+              {
+                "id": "vbhn05_bgtvt:p32",
+                "label": "S2",
+                "code": "",
+                "snippet": "2. Trường hợp sản phẩm, hàng hóa chỉ thể hiện mã HS 4 số thì toàn bộ các mã 8 số thuộc nhóm mã 4 số được áp dụng nếu phù hợp với tên gọi nêu trong Giấy chứng nhận chất lượng.",
+                "pages": []
+              }
+            ],
+            "chunk_count": 2
+          },
+          {
+            "id": "tt02_btttt:p16",
+            "label": "S3",
+            "labels": [
+              "S3"
+            ],
+            "document": "02/2024/TT-BTTTT",
+            "page": null,
+            "pages": [],
+            "printed_page": null,
+            "code": "",
+            "title": "02/2024/TT-BTTTT",
+            "snippet": "2. Thông tư này chỉ áp dụng đối với sản phẩm, hàng hóa có mã số HS và mô tả sản phẩm, hàng hóa quy định tại Danh mục sản phẩm, hàng hóa nhóm 2.",
+            "excerpts": [
+              {
+                "id": "tt02_btttt:p16",
+                "label": "S3",
+                "code": "",
+                "snippet": "2. Thông tư này chỉ áp dụng đối với sản phẩm, hàng hóa có mã số HS và mô tả sản phẩm, hàng hóa quy định tại Danh mục sản phẩm, hàng hóa nhóm 2.",
+                "pages": []
+              }
+            ],
+            "chunk_count": 1
+          },
+          {
+            "id": "tt31:SXVII_HS8_86011000",
+            "label": "S4",
+            "labels": [
+              "S4"
+            ],
+            "document": "TT31-Section-XVII.pdf",
+            "page": 7,
+            "pages": [
+              7
+            ],
+            "printed_page": null,
+            "code": "86011000",
+            "title": "TT31-Section-XVII.pdf | trang PDF 7",
+            "snippet": "- Loại chạy bằng nguồn điện bên ngoài",
+            "excerpts": [
+              {
+                "id": "tt31:SXVII_HS8_86011000",
+                "label": "S4",
+                "code": "86011000",
+                "snippet": "- Loại chạy bằng nguồn điện bên ngoài",
+                "pages": [
+                  7
+                ]
+              }
+            ],
+            "chunk_count": 1
+          }
+        ],
+        "raw_sources_count": 4,
+        "citations": [],
+        "snapshot": "18bb51f94f63a6e2d17561dd",
+        "model": "gemini-4-hydrogen-xhigh",
+        "provider": "cliproxyapi",
+        "fallback_used": false,
+        "cache_hit": false,
+        "elapsed_ms": 301399.1,
+        "timings": {
+          "retrieval": {
+            "retrieval_ms": 2146.5273750002325,
+            "reranking_ms": 109965.33338299992,
+            "total_ms": 112111.86075800016,
+            "m3_ms": 48503.439396999966,
+            "qwen_ms": 61461.354485999895,
+            "initialization_ms": 0.0,
+            "query_planning_ms": 1332.0618330001253,
+            "planner_ms": 1326.2
+          },
+          "generation": {
+            "llm_ms": 91093.04883299979,
+            "answer_llm_ms": 62713.760778999815,
+            "product_review_llm_ms": 28379.28805399997,
+            "decision_review_llm_ms": 0,
+            "validation_ms": 18.73424999985218,
+            "total_ms": 157547.63490499975
+          }
+        }
+      }
+    },
+    {
+      "id": "case_5_hybrid_erp_rag_imp_2026_0004",
+      "passed": true,
+      "query": "Tóm tắt tình trạng chi phí và vận đơn của hồ sơ IMP-2026-0004, đồng thời xác định mã HS 8 chữ số cho xe điện VinFast VF 9 trong hồ sơ này.",
+      "case_id": "IMP-2026-0004",
+      "response": {
+        "success": true,
+        "request_id": "abff6d24-855c-4254-9d19-354cee3956a6",
+        "session_id": "COPS-2026-00055",
+        "query": "Tóm tắt tình trạng chi phí và vận đơn của hồ sơ IMP-2026-0004, đồng thời xác định mã HS 8 chữ số cho xe điện VinFast VF 9 trong hồ sơ này.",
+        "case_id": "IMP-2026-0004",
+        "route": "HYBRID_ERP_RAG",
+        "route_label": "Liên miền ERPNext + DeepRAG",
+        "route_confidence": 0.98,
+        "router_engine": "llm_gate(cliproxyapi/gemini-3.5-flash-lite)",
+        "turn_action": "NEW_QUESTION",
+        "sub_tools": {
+          "need_costing": true,
+          "need_tracking": true,
+          "need_docs_customs": true
+        },
+        "cache_hit": false,
+        "elapsed_ms": 254461.9,
+        "llm": {
+          "provider": "cliproxyapi",
+          "model": "gemini-3.5-flash-lite"
+        },
+        "rag_status": "",
+        "active_question": "Tóm tắt tình trạng chi phí và vận đơn của hồ sơ IMP-2026-0004, đồng thời xác định mã HS 8 chữ số cho xe điện VinFast VF 9 trong hồ sơ này.",
+        "attachments": [],
+        "pending_questions": [
+          "Ngữ cảnh hồ sơ hiện chưa có dữ liệu về chi phí và vận đơn của hồ sơ IMP-2026-0004; vui lòng cung cấp thông tin chi tiết về tình trạng chi phí và vận đơn để thực hiện tóm tắt."
+        ],
+        "answer": "<p>Dưới đây là tổng hợp chi tiết về hồ sơ <strong>IMP-2026-0004</strong> dựa trên dữ liệu hệ thống ERPNext và phân tích pháp lý hải quan:</p><p><strong>(I) Tình trạng hồ sơ ERPNext</strong></p><ul><li><strong>Thông tin chung:</strong></li><li>Mã hồ sơ: <code>IMP-2026-0004</code> ([DEMO-S6] Import Ocean FOB — Electric SUV VinFast VF 9 CBU 7-Seater).</li><li>Đối tác/Nhà cung cấp: Korea EV Mobility Export Corp.</li><li>Lộ trình: Cảng đi <strong>Busan Port (KRPUS)</strong> đến cảng đến <strong>Hai Phong Port (VNHPH)</strong>.</li><li>Phương thức vận chuyển: Đường biển (Ocean) | Tàu: <code>HMM HANBADA 028W</code> | Hãng tàu: HMM.</li><li>Trạng thái hiện tại: Đang làm thủ tục hải quan (<code>Customs Clearance</code>).</li><li><strong>Vận đơn &amp; Lịch trình (Tracking):</strong></li><li>Mã vận đơn/Tracking: <code>HDMU-IMP-2026-0004</code> (Mã chuyến hàng: <code>SHP-IMP-2026-0004</code>).</li><li>Ngày khởi hành (ETD): <code>2026-11-27</code> | Ngày dự kiến đến (ETA): <code>2026-12-08</code> (Chậm trễ: 1 ngày).</li><li><strong>Tình trạng Chi phí (Costing):</strong></li><li>Tổng chi phí ước tính (Estimated Cost): <code>19,650.0 USD</code>.</li><li>Tổng chi phí thực tế (Actual Cost): <code>20,820.0 USD</code> (Chênh lệch: <code>1,170.0 USD</code> tương đương <code>6.0%</code>).</li><li>Trạng thái chi phí: <code>ALMOST READY</code> (Phiếu chi phí LCV: <em>Chưa phát hành LCV</em>).</li><li>Chi tiết các khoản phí:</li></ul><p>1. <em>Freight — Ro-Ro / Container Ocean Freight Busan - Hai Phong (+6.5% BAF)</em>: Ước tính <code>18,000.0 USD</code> | Thực tế <code>19,170.0 USD</code> (Hóa đơn: <code>HMM-EV-IMP-2026-0004</code>, Trạng thái: <code>Verified</code>).</p><p>2. <em>Insurance — Marine Cargo Insurance (EV CBU)</em>: Ước tính <code>1,650.0 USD</code> | Thực tế <code>1,650.0 USD</code> (Hóa đơn: <code>INS-EV-IMP-2026-0004</code>, Trạng thái: <code>Verified</code>).</p><p>---</p><p><strong>(II) Phân tích Mã HS &amp; Pháp lý Hải quan</strong></p><ul><li><strong>Mã HS đề xuất trong tờ khai:</strong> <code>8703.80.98</code> (Đang ở trạng thái <code>Proposed</code> trên tờ khai <code>CDEC-2026-00016</code>).</li><li><strong>Trạng thái phân tích từ DeepRAG:</strong> <code>MISSING_PRODUCT_INFO</code></li><li><strong>Căn cứ pháp lý và các câu hỏi cần bổ sung:</strong></li><li>Nguồn dữ liệu hiện tại chưa đủ căn cứ pháp lý vững chắc để chính thức ấn định mã HS tuyệt đối cho dòng xe điện nguyên chiếc CBU này.</li><li>Cần bổ sung thêm các thông tin chi tiết về tài liệu kỹ thuật, giấy chứng nhận chất lượng hoặc cấu hình chi tiết (đặc biệt là các tiêu chí về công suất động cơ, dung lượng pin và các quy chuẩn kiểm tra chất lượng chuyên ngành) để hoàn tất việc xác định mã HS chính thức theo biểu thuế XNK hiện hành.</li></ul>",
+        "thinking": "1. Tầng 0 (llm_gate(cliproxyapi/gemini-3.5-flash-lite), 1009.2ms): route=HYBRID_ERP_RAG (98%) | turn=NEW_QUESTION [LLM Confidence Gate]\n2. Nhánh HYBRID_ERP_RAG — Bước A: Đang đọc hồ sơ IMP-2026-0004 & danh sách mặt hàng từ MariaDB...\n3. Bước B: Gửi ngữ cảnh mặt hàng & câu hỏi vào DeepRAG (BGE-M3 + Cascade + Apache AGE)...\nĐang kiểm tra bộ nhớ đệm tri thức (Redis Cache)...\nĐang lập kế hoạch truy vấn pháp lý & phân tích thuật ngữ hải quan...\nĐang truy xuất Hybrid 5 kênh (BGE-M3 Dense/Sparse + BM25 + FTS + Apache AGE) và chấm điểm Cascade (m3 -> Qwen3)...\nĐang đóng gói ngữ cảnh đồ thị pháp lý (Chú giải, GIR, phân cấp HS)...\nĐang tổng hợp câu trả lời có căn cứ & kiểm chứng Proof Contract (chống ảo giác)...\n4. Bước C: Tổng hợp báo cáo liên miền (MariaDB + DeepRAG).",
+        "sources": [
+          {
+            "id": "case-IMP-2026-0004",
+            "title": "Trade Case IMP-2026-0004",
+            "snippet": "Import | Đối tác: Korea EV Mobility Export Corp | Busan Port (KRPUS) -> Hai Phong Port (VNHPH) | Giai đoạn: Customs"
+          },
+          {
+            "id": "cost-IMP-2026-0004",
+            "title": "Trade Cost Sheet #IMP-2026-0004",
+            "snippet": "Dự toán: 19,650.00 | Thực tế: 20,820.00 | Chênh lệch: +1,170.00 (+6.0%)"
+          },
+          {
+            "id": "ship-SHP-IMP-2026-0004",
+            "title": "Shipment Tracking SHP-IMP-2026-0004",
+            "snippet": "Vận đơn: HDMU-IMP-2026-0004 | Hãng: HMM | Trạng thái: Customs Clearance | ETA: 2026-12-08 | Delay: 1 ngày"
+          },
+          {
+            "id": "docs-IMP-2026-0004",
+            "title": "Chứng từ & Hải quan (IMP-2026-0004)",
+            "snippet": "Chứng từ: 6/10 đã duyệt | Tờ khai: 1 | Đầu việc mở: 0"
+          },
+          {
+            "id": "tt31:SXVII_HEADING4_8703",
+            "label": "S1",
+            "labels": [
+              "S1"
+            ],
+            "document": "TT31-Section-XVII.pdf",
+            "page": 19,
+            "pages": [
+              19
+            ],
+            "title": "TT31-Section-XVII.pdf · Trang 19",
+            "raw_title": "TT31-Section-XVII.pdf | trang PDF 19",
+            "snippet": "o tô và các loại xe khác có động cơ được thiết kế chủ yếu để chở người (trừ các loại thuộc nhóm 87.02), kể cả ô tô chở người có khoang hành lý chung (station wagons) và ô tô đua.",
+            "excerpts": [
+              {
+                "id": "tt31:SXVII_HEADING4_8703",
+                "label": "S1",
+                "code": "8703",
+                "snippet": "o tô và các loại xe khác có động cơ được thiết kế chủ yếu để chở người (trừ các loại thuộc nhóm 87.02), kể cả ô tô chở người có khoang hành lý chung (station wagons) và ô tô đua.",
+                "pages": [
+                  19
+                ]
+              }
+            ],
+            "chunk_count": 1,
+            "pdf_url": "/api/method/logistics_wizard.api.get_rag_source_pdf?doc=TT31-Section-XVII.pdf#page=19"
+          },
+          {
+            "id": "nd26_cp:p50",
+            "label": "S2",
+            "labels": [
+              "S2",
+              "S4"
+            ],
+            "document": "26/2023/NĐ-CP",
+            "page": null,
+            "pages": [],
+            "title": "26/2023/NĐ-CP",
+            "raw_title": "26/2023/NĐ-CP",
+            "snippet": "2. Xe ô tô chở người đã qua sử dụng từ 09 chỗ ngồi trở xuống có dung tích xi lanh trên 1.000cc thuộc nhóm hàng 87.03 và từ 10 đến 15 chỗ ngồi thuộc nhóm hàng 87.02 áp dụng mức thuế hỗn hợp quy định tại Phụ lục III ban hành kèm theo Nghị định này.",
+            "excerpts": [
+              {
+                "id": "nd26_cp:p50",
+                "label": "S2",
+                "code": "",
+                "snippet": "2. Xe ô tô chở người đã qua sử dụng từ 09 chỗ ngồi trở xuống có dung tích xi lanh trên 1.000cc thuộc nhóm hàng 87.03 và từ 10 đến 15 chỗ ngồi thuộc nhóm hàng 87.02 áp dụng mức thuế hỗn hợp quy định tại Phụ lục III ban hành kèm theo Nghị định này.",
+                "pages": []
+              },
+              {
+                "id": "nd26_cp:p49",
+                "label": "S4",
+                "code": "",
+                "snippet": "1. Xe ô tô chở người đã qua sử dụng từ 09 chỗ ngồi trở xuống có dung tích xi lanh không quá 1.000cc thuộc nhóm hàng 87.03 áp dụng mức thuế tuyệt đối quy định tại Phụ lục III ban hành kèm theo Nghị định này.",
+                "pages": []
+              }
+            ],
+            "chunk_count": 2,
+            "pdf_url": ""
+          },
+          {
+            "id": "vbhn05_bgtvt:t2-r9",
+            "label": "S3",
+            "labels": [
+              "S3"
+            ],
+            "document": "05/VBHN-BGTVT (2025)",
+            "page": null,
+            "pages": [],
+            "title": "05/VBHN-BGTVT (2025)",
+            "raw_title": "05/VBHN-BGTVT (2025)",
+            "snippet": "7 Ô tô con kiểu limousine (dưới 10 chỗ ngồi kể cả lái xe) 87.03",
+            "excerpts": [
+              {
+                "id": "vbhn05_bgtvt:t2-r9",
+                "label": "S3",
+                "code": "",
+                "snippet": "7 Ô tô con kiểu limousine (dưới 10 chỗ ngồi kể cả lái xe) 87.03",
+                "pages": []
+              }
+            ],
+            "chunk_count": 1,
+            "pdf_url": ""
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0
+  }
+}
