@@ -130,14 +130,19 @@
 
         // 3. Phân tách rõ nghĩa vụ PO chưa ghi nhận nhập kho (PR ERPNext) và số thiếu vật lý khi kiểm đếm
         let obligationHtml = '';
-        if (recovery.po_remaining_qty != null) {
-            const rem = Number(recovery.po_remaining_qty);
+        const remaining = s.po_remaining_qty ?? recovery.po_remaining_qty;
+        if (remaining != null) {
+            const rem = Number(remaining);
             const hasPhysicalGap = Number(s.missing_qty || 0) > 0 || Number(s.damaged_qty || 0) > 0;
             const gapNote = hasPhysicalGap
                 ? ` <span class="text-muted">(Chỉ số kế toán PR/PO — tách biệt với số thiếu vật lý <strong>${qty(s.missing_qty || 0)}</strong>${Number(s.damaged_qty || 0) > 0 ? `, hỏng <strong>${qty(s.damaged_qty)}</strong>` : ''} ở bảng kiểm đếm trên${!s.stock_receipt_effective ? ' do chưa lập PR nhập kho' : ''}.)</span>`
                 : '';
-            if (rem > 0) {
-                obligationHtml = `<div class="m5-obligation-banner warn"><strong>Nghĩa vụ PO chưa ghi nhận nhập kho (theo PR ERPNext):</strong> Còn <strong>${qty(recovery.po_remaining_qty)}</strong> đơn vị chưa hạch toán qua PR Submitted. Tiếp tục theo dõi giao bổ sung; không tự đóng PO.${gapNote}</div>`;
+            if ((s.po_status || recovery.po_status) === 'Closed') {
+                const unreceived = s.po_unreceived_qty ?? recovery.po_unreceived_qty;
+                const uom = s.stock_uom || recovery.stock_uom;
+                obligationHtml = `<div class="m5-obligation-banner"><strong>PO đã đóng.</strong> Ghi nhận <strong>${unreceived == null ? 'Chưa xác minh' : qty(unreceived)}</strong> ${esc(uom === 'Nos' ? 'sản phẩm' : (uom || 'đơn vị'))} chưa nhập theo đơn đặt mua ban đầu; không còn nghĩa vụ giao bổ sung.${gapNote}</div>`;
+            } else if (rem > 0) {
+                obligationHtml = `<div class="m5-obligation-banner warn"><strong>Nghĩa vụ PO chưa ghi nhận nhập kho (theo PR ERPNext):</strong> Còn <strong>${qty(rem)}</strong> đơn vị chưa hạch toán qua PR Submitted. Tiếp tục theo dõi giao bổ sung; không tự đóng PO.${gapNote}</div>`;
             } else if (s.stock_receipt_effective) {
                 obligationHtml = `<div class="m5-obligation-banner"><strong>Nghĩa vụ PO chưa ghi nhận nhập kho (theo PR ERPNext):</strong> Đã đối soát đủ trên PR đã duyệt (0 đơn vị còn lại).${gapNote}</div>`;
             } else {

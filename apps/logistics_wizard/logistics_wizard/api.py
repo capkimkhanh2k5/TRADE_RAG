@@ -2359,7 +2359,7 @@ def _build_live_trade_case_overview(tc_doc, available_cases, include_ai_digest=T
 
     case_status_val = getattr(tc_doc, "status", None) or "Active"
     if current_stage == "Closed" or case_status_val in ("Closed", "Completed"):
-        prev_ms = {"title": "Hoàn tất hồ sơ XNK", "date": str(primary_shp.get("ata") or getattr(tc_doc, "modified", ""))[:10]}
+        prev_ms = {"title": "Hoàn tất hồ sơ XNK", "date": str(tc_doc.get("closed_date") or tc_doc.get("actual_completion_date") or tc_doc.get("modified") or "")[:10]}
         next_ms = {"title": "Hồ sơ đã đóng", "eta": "Đã đạt điều kiện hoàn tất"}
     elif shp_status in ("Completed", "Delivered", "Closed") or primary_shp.get("ata"):
         prev_ms = {"title": f"Đã cập bến: {dest_label}", "date": str(primary_shp.get("ata") or shipment_summary.get("current_eta") or "")[:10]}

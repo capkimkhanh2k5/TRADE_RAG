@@ -76,3 +76,23 @@ test('Happy path: exact document/new-form targets work without AI, blocked steps
     await h.ui.executeStep(c,{case_id:'OTHER',kind:'form',doctype:'Trade Warehouse Receipt',name:'OTHER'});
     assert.equal(h.routes.length,before);
 });
+test('M5: Closed PO keeps unreceived and physical quantities without requesting more deliveries',()=>{
+    const h=context();h.frappe.ui={form:{on(){}}};
+    vm.runInContext(fs.readFileSync(app+'/public/js/warehouse_receiving.js','utf8'),h.c);
+    const receipt={has_receipt:true,expected_qty:1000,received_qty:985,missing_qty:15,damaged_qty:10,accepted_qty:975,
+        po_status:'Closed',po_remaining_qty:0,po_unreceived_qty:15,stock_uom:'Nos',stock_receipt_effective:true,
+        discrepancy_resolution:{po_status:'Closed',po_remaining_qty:0,po_unreceived_qty:15}};
+    const html=h.window.LogisticsWarehouseUI.renderSummary(receipt);
+    for(const text of ['PO đã đóng.</strong> Ghi nhận','15</strong> sản phẩm chưa nhập theo đơn đặt mua ban đầu; không còn nghĩa vụ giao bổ sung.',
+        'Thiếu</div><div class="m5-qty-val">15','Hỏng</div><div class="m5-qty-val">10','Thực nhận</div><div class="m5-qty-val">985'])assert.ok(html.includes(text),text);
+    assert.ok(!html.includes('Tiếp tục theo dõi giao bổ sung'));
+    const nestedOnly={...receipt,po_unreceived_qty:undefined};
+    assert.ok(h.window.LogisticsWarehouseUI.renderSummary(nestedOnly).includes('Ghi nhận <strong>15</strong>'));
+    const unknown={...nestedOnly,discrepancy_resolution:{po_status:'Closed',po_remaining_qty:0}};
+    const unknownHtml=h.window.LogisticsWarehouseUI.renderSummary(unknown);
+    assert.ok(unknownHtml.includes('Ghi nhận <strong>Chưa xác minh</strong>'));
+    assert.ok(!unknownHtml.includes('Ghi nhận <strong>0</strong>'));
+    const open={...receipt,po_status:'To Receive and Bill',po_remaining_qty:15,
+        discrepancy_resolution:{...receipt.discrepancy_resolution,po_status:'To Receive and Bill',po_remaining_qty:15}};
+    assert.ok(h.window.LogisticsWarehouseUI.renderSummary(open).includes('Tiếp tục theo dõi giao bổ sung'));
+});

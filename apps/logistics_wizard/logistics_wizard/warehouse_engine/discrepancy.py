@@ -155,7 +155,8 @@ def status(receipt):
         if len(po.items) == 1:
             item = po.items[0]
             result["stock_uom"] = item.stock_uom
-            result["po_remaining_qty"] = max(flt(item.qty)-flt(item.received_qty), 0) * flt(item.conversion_factor or 1)
+            result["po_unreceived_qty"] = max(flt(item.qty)-flt(item.received_qty), 0) * flt(item.conversion_factor or 1)
+            result["po_remaining_qty"] = 0.0 if po.status == "Closed" else result["po_unreceived_qty"]
             result["po_status"] = po.status
         if not wh.get("resolution_snapshot"):
             required_actions(wh)
@@ -191,7 +192,8 @@ def status(receipt):
             result.update(state="APPROVED_PENDING", reason="Đã chấp thuận phương án. Người có quyền cần kiểm tra và Submit PR trên biểu mẫu ERPNext chuẩn.")
         else:
             verified_ledger(pr, current["quantities"])
-            result.update(state="VERIFIED", verified=True, exception_name=current["actions"][0]["shipment_exception"], reason="PR Submitted và sổ kho khớp phương án. Giữ nguyên chênh lệch vật lý; PO còn thiếu tiếp tục được theo dõi, không tự đóng PO.")
+            po_note = "PO đã đóng; không còn nghĩa vụ giao bổ sung." if po.status == "Closed" else "PO còn thiếu tiếp tục được theo dõi, không tự đóng PO."
+            result.update(state="VERIFIED", verified=True, exception_name=current["actions"][0]["shipment_exception"], reason="PR Submitted và sổ kho khớp phương án. Giữ nguyên chênh lệch vật lý; " + po_note)
     except Exception as exc:
         # Lỗi xác minh đã được trả trong reason; không bật thêm hộp thoại lỗi
         # cho mỗi lần đọc trạng thái/AI. Không thay đổi validation khi ghi.

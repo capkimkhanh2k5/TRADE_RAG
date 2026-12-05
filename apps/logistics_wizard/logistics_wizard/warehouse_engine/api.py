@@ -237,6 +237,7 @@ def _warehouse_status(cid, rec):
     recovery = {}
     stock_uom = rec.get("resolution_stock_uom") or None
     po_remaining_qty = None
+    po_unreceived_qty = None
     po_status = None
     resolution_evidence_name = None
     attached_files = []
@@ -251,7 +252,8 @@ def _warehouse_status(cid, rec):
             if len(po_items_meta) == 1:
                 p0 = po_items_meta[0]
                 stock_uom = stock_uom or p0.get("stock_uom")
-                po_remaining_qty = 0.0 if po_status == "Closed" else max(float(p0.get("qty") or 0) - float(p0.get("received_qty") or 0), 0.0) * float(p0.get("conversion_factor") or 1)
+                po_unreceived_qty = max(float(p0.get("qty") or 0) - float(p0.get("received_qty") or 0), 0.0) * float(p0.get("conversion_factor") or 1)
+                po_remaining_qty = 0.0 if po_status == "Closed" else po_unreceived_qty
         if rec.get("resolution_evidence"):
             resolution_evidence_name = frappe.db.get_value("File", rec.get("resolution_evidence"), "file_name")
         attached_files = frappe.get_all(
@@ -274,6 +276,7 @@ def _warehouse_status(cid, rec):
         "stock_uom": stock_uom,
         "po_status": po_status,
         "po_remaining_qty": po_remaining_qty,
+        "po_unreceived_qty": po_unreceived_qty,
         "resolution_evidence": rec.get("resolution_evidence"),
         "resolution_evidence_name": resolution_evidence_name,
         "attached_evidence_files": attached_files,
