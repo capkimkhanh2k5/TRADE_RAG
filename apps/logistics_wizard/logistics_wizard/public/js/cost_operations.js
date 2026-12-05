@@ -14,6 +14,7 @@
         callback:r=>r && r.message && !r.exc ? resolve(r.message) : reject(new Error('Không xác minh được phản hồi M4.')),
         error:x=>reject(new Error(errorMessage(x)))}));
     const rules={value:'By Value',qty:'By Quantity',weight:'By Weight',volume:'By Volume',custom:'Custom Factor'};
+    const ruleLabels={value:'Theo trị giá',qty:'Theo số lượng',weight:'Theo trọng lượng',volume:'Theo thể tích CBM',custom:'Hệ số tùy chỉnh'};
     const select=(c,s)=>c && c.$el?c.$el(s):root.jQuery(s);
     function bind(controller){
         const $=s=>select(controller,s);
@@ -25,30 +26,48 @@
         $('#tcd-case-selector').off('change.m4Ops').on('change.m4Ops',function(e){e.stopPropagation();controller._m4Factors=null;controller.load_data(root.jQuery(this).val());});
     }
     function table(p){
-        const n='style="text-align:right;white-space:nowrap"',code='style="white-space:nowrap"';
-        return p.allocated_items.map(r=>`<tr><td ${code}>${esc(r.item_code)}${r.item_name&&r.item_name!==r.item_code?'<br><small>'+esc(r.item_name)+'</small>':''}</td>
-            <td ${code}>${esc(r.receipt_document_type||'')} ${esc(r.receipt_document)}<details><summary>Định danh dòng nguồn</summary><small>${esc(r.row_id)}<br>PO Item: ${esc(r.purchase_order_item||'—')}</small></details></td>
+        const n='style="text-align:right;white-space:nowrap"',code='style="min-width:110px"';
+        return p.allocated_items.map(r=>`<tr><td ${code}><strong>${esc(r.item_code)}</strong>${r.item_name&&r.item_name!==r.item_code?'<br><small class="text-muted">'+esc(r.item_name)+'</small>':''}</td>
+            <td><span>${esc(r.receipt_document)}</span><details><summary class="text-muted" style="cursor:pointer;font-size:11px">Truy vết nguồn</summary><small>${esc(r.receipt_document_type||'')} · ${esc(r.row_id)}<br>PO Item: ${esc(r.purchase_order_item||'—')}</small></details></td>
             <td ${n}>${esc(r.qty)} ${esc(r.uom)}</td><td ${n}>${esc(money(r.base_amount/r.qty,p.base_currency,p.precision))}</td>
-            <td ${n}>${esc(money(r.allocated_charges,p.base_currency,p.precision))}</td><td ${n}>${esc(money(r.new_valuation_rate,p.base_currency,p.precision))}</td><td ${n}>${r.base_amount>0?(100*r.allocated_charges/r.base_amount).toFixed(2)+'%':'—'}</td></tr>`).join('');
+            <td ${n} class="text-primary font-weight-bold">+${esc(money(r.allocated_charges,p.base_currency,p.precision))}</td><td ${n}><strong>${esc(money(r.new_valuation_rate,p.base_currency,p.precision))}</strong></td><td ${n}>${r.base_amount>0?'+'+(100*r.allocated_charges/r.base_amount).toFixed(2)+'%':'—'}</td></tr>`).join('');
     }
     function showPreview(p){
-        const dialog=new frappe.ui.Dialog({title:'Preview phân bổ ('+p.base_currency+')',size:'extra-large',fields:[{fieldname:'preview',fieldtype:'HTML'}]});
-        dialog.fields_dict.preview.$wrapper.html('<div style="max-width:100%;overflow-x:auto"><table class="table table-bordered" style="min-width:1000px;width:100%;margin-bottom:0"><thead><tr>'+['Mã hàng','Chứng từ nguồn / truy vết','Số lượng','Đơn giá gốc','Chi phí phân bổ','Đơn giá sau phân bổ','Tỷ lệ'].map((h,i)=>'<th style="white-space:nowrap;text-align:'+(i>1?'right':'left')+'">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+table(p)+'</tbody></table></div>');
+        const dialog=new frappe.ui.Dialog({title:'Xem trước phân bổ ('+p.base_currency+')',size:'extra-large',fields:[{fieldname:'preview',fieldtype:'HTML'}]});
+        dialog.fields_dict.preview.$wrapper.html('<div style="max-width:100%;overflow-x:auto"><table class="table table-bordered" style="min-width:960px;width:100%;margin-bottom:0"><thead><tr>'+['Mã hàng','Chứng từ nguồn / truy vết','Số lượng','Đơn giá gốc','Chi phí phân bổ','Đơn giá sau phân bổ','% Tăng'].map((h,i)=>'<th style="white-space:nowrap;text-align:'+(i>1?'right':'left')+'">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+table(p)+'</tbody></table></div>');
         dialog.$wrapper.find('.modal-dialog').css({width:'96vw','max-width':'1200px'});dialog.show();return dialog;
+    }
+    function renderFlow($, c, ruleKey, lcvText){
+        let flow = root.jQuery('#m4-allocation-flow');
+        if (!flow.length) {
+            const allocCard = $('#tcd-allocation-tbody').closest('.table-responsive');
+            if (allocCard.length) flow = root.jQuery('<div id="m4-allocation-flow"></div>').insertBefore(allocCard);
+        }
+        if (!flow.length) return;
+        const curr = c.currency || 'USD';
+        const methodText = ruleLabels[ruleKey] || 'Chưa chọn';
+        flow.html(`<div class="m4-flow-strip">
+            <div class="m4-flow-step"><div class="m4-flow-step-tag">1. Chi phí thực tế</div><div class="m4-flow-step-val">${esc(money(c.actual_cost || 0, curr))}</div></div>
+            <div class="m4-flow-arrow">→</div>
+            <div class="m4-flow-step"><div class="m4-flow-step-tag">2. Phương pháp phân bổ</div><div class="m4-flow-step-val">${esc(methodText)}</div></div>
+            <div class="m4-flow-arrow">→</div>
+            <div class="m4-flow-step"><div class="m4-flow-step-tag">3. Trạng thái LCV ERPNext</div><div class="m4-flow-step-val">${esc(lcvText)}</div></div>
+        </div>`);
     }
     async function allocation(controller){
         const $=s=>select(controller,s);
         const ticket=controller._m4Ticket=(controller._m4Ticket||0)+1;
         controller._m4Preview=null;
         $('#tcd-allocation-status').text('Đang kiểm tra điều kiện phân bổ…');
-        $('#tcd-btn-apply-lcv').text('Tạo / cập nhật LCV Draft').prop('disabled',true).show();
+        $('#tcd-btn-apply-lcv').text('Tạo / cập nhật LCV nháp').prop('disabled',true).show();
         const c=controller.liveData;
         if(controller._m4RuleData!==c){
             controller._m4RuleData=c;controller._m4Factors=null;
             controller.currentRule=Object.keys(rules).find(key=>rules[key]===(c||{}).allocation_rule)||null;
         }
         if(!c || !c.success || c.trade_type!=='Import' || !c.cost_sheet_name){
-            const message=c && c.trade_type==='Export'?'Không áp dụng Landed Cost nhập kho cho Export. Xem hiệu quả xuất khẩu.':'Cần lưu Cost Sheet và liên kết chứng từ nhập kho đã duyệt trước khi phân bổ.';
+            const message=c && c.trade_type==='Export'?'Không áp dụng phân bổ giá vốn nhập kho LCV cho lô xuất khẩu. Xem hiệu quả xuất khẩu ở cột bên phải.':'Cần lưu Cost Sheet và liên kết chứng từ nhập kho đã duyệt trước khi phân bổ.';
+            $('#m4-allocation-flow').empty();
             $('#tcd-allocation-tbody').html('<tr><td colspan="7">'+esc(message)+'</td></tr>');
             $('#tcd-allocation-status').text(message);
             if(c && c.trade_type==='Export'){$('#tcd-btn-apply-lcv').hide();$('.tcd-alloc-btn').hide();}
@@ -56,20 +75,24 @@
         }
         $('.tcd-alloc-btn').show();
         if(c.lcv_docstatus===1)$('#tcd-btn-apply-lcv').hide();
-        if(!$('.tcd-alloc-btn[data-rule="custom"]').length){$('.tcd-alloc-btn').last().after('<button class="tcd-alloc-btn" data-rule="custom">Custom Factor</button>');}
+        if(!$('.tcd-alloc-btn[data-rule="custom"]').length){$('.tcd-alloc-btn').last().after('<button class="tcd-alloc-btn" data-rule="custom">Hệ số tùy chỉnh</button>');}
         bind(controller);
+        const lcvStateText = c.lcv_docstatus===1
+            ? (c.stock_cost_effective ? ((c.lcv_id||'LCV')+' · Đã ghi nhận giá vốn') : ((c.lcv_id||'LCV')+' · Đã duyệt (chưa khớp chi phí)'))
+            : (c.lcv_id ? c.lcv_id+' · Bản nháp (chưa ghi nhận)' : 'Chưa tạo LCV hợp lệ');
+        renderFlow($, c, controller.currentRule, lcvStateText);
         $('.tcd-alloc-btn').removeClass('active');
         if(!rules[controller.currentRule]){
-            $('#tcd-allocation-tbody').html('<tr><td colspan="7">Chọn phương pháp phân bổ để xem preview.</td></tr>');
+            $('#tcd-allocation-tbody').html('<tr><td colspan="7">Chọn phương pháp phân bổ để xem trước kết quả.</td></tr>');
             $('#tcd-allocation-status').text('Chưa chọn phương pháp phân bổ.');return;
         }
         $('.tcd-alloc-btn[data-rule="'+controller.currentRule+'"]').addClass('active');
         if(controller.currentRule==='custom' && !controller._m4Factors){
-            $('#tcd-allocation-status').text('Cần nhập hệ số phân bổ trước khi tạo LCV Draft.');
+            $('#tcd-allocation-status').text('Cần nhập hệ số phân bổ trước khi tạo LCV nháp.');
             const keys=(c.items_to_allocate||[]).map(r=>r.row_id).join('\n');
-            frappe.prompt([{fieldname:'factors',fieldtype:'Code',label:'JSON: source row_id → factor',options:'JSON',reqd:1,default:'{}',description:esc(keys)}],v=>{
+            frappe.prompt([{fieldname:'factors',fieldtype:'Code',label:'JSON: row_id nguồn -> hệ số',options:'JSON',reqd:1,default:'{}',description:esc(keys)}],v=>{
                 try{controller._m4Factors=JSON.parse(v.factors);allocation(controller);}catch(_){frappe.msgprint('JSON hệ số không hợp lệ.');}
-            },'Nhập hệ số phân bổ tường minh');return;
+            },'Nhập hệ số phân bổ tùy chỉnh');return;
         }
         $('#tcd-allocation-tbody').html('<tr><td colspan="7">Đang đọc chứng từ và tính phân bổ từ máy chủ…</td></tr>');
         try{
@@ -92,7 +115,7 @@
         const $=s=>select(controller,s);
         const p=controller._m4Preview;
         if(controller._m4Busy)return;
-        if(!p || !controller.liveData || p.sheet!==controller.liveData.cost_sheet_name){frappe.msgprint('Preview hợp lệ trước khi tạo LCV Draft.');return;}
+        if(!p || !controller.liveData || p.sheet!==controller.liveData.cost_sheet_name){frappe.msgprint('Cần xem trước phân bổ hợp lệ trước khi tạo LCV nháp.');return;}
         if(controller.liveData.trade_type!=='Import' || controller.liveData.lcv_docstatus===1)return;
         const data=controller.liveData;
         controller._m4Busy=true;
@@ -102,7 +125,7 @@
             const r=await request('allocate_and_sync_lcv',{cost_sheet_name:p.sheet,auto_submit:0,rule:p.rule,preview_token:p.preview_token,
                 custom_weights:p.rule==='Custom Factor'?JSON.stringify(controller._m4Factors):undefined},true);
             if(!r.success)throw new Error(r.error||'Máy chủ chưa xác nhận LCV.');
-            if(controller.liveData===data)frappe.msgprint({title:'Landed Cost Voucher',message:esc(r.lcv_name)+' — '+(r.lcv_docstatus===1?'Submitted đã xác minh':'Draft; chưa vốn hóa. Submit qua form ERPNext chuẩn.')});
+            if(controller.liveData===data)frappe.msgprint({title:'Landed Cost Voucher',message:esc(r.lcv_name)+' — '+(r.lcv_docstatus===1?'Đã duyệt và xác minh':'Bản nháp; chưa ghi sổ giá vốn. Hãy duyệt chứng từ trên biểu mẫu ERPNext.')});
         }catch(error){if(controller.liveData===data)frappe.msgprint(esc(error.message));}
         finally{
             controller._m4Busy=false;
@@ -115,25 +138,60 @@
         bind(controller);
         const c=controller.liveData;
         if(!c || !c.success)return;
+        $('.m46-cost-ai').remove();
+        $('#m4-export-summary-bar').remove();
         const curr=c.currency||'USD';
+        $('#tcd-kpi-po-val').siblings('.kpi-label').text(c.trade_type==='Export'?'Trị giá hợp đồng xuất khẩu':'Trị giá hàng mua');
+        const allocWrap = $('#tcd-allocation-tbody').closest('table').parent().parent();
+        allocWrap.toggle(c.trade_type==='Import');
+        const baseCurr=c.base_currency||curr;
         for(const [id,value] of [['po',c.po_value],['est',c.estimated_cost],['act',c.actual_cost]])$('#tcd-kpi-'+id+'-val').text(money(value,curr));
+        $('#tcd-kpi-cap-note').remove();
+        if(c.trade_type==='Import' && c.summary && c.summary.has_received_goods){
+            const s=c.summary;
+            const capText=c.stock_cost_effective
+                ? `Hàng đạt PR: <strong>${esc(money(s.received_goods_value||0,curr))}</strong> · Giá vốn LCV đã vốn hóa: <strong>${esc(money(s.capitalized_landed_cost||c.actual_landed_cost,curr))}</strong>${baseCurr!==curr && s.base_capitalized_landed_cost?' ('+esc(money(s.base_capitalized_landed_cost,baseCurr,0))+')':''}`
+                : `Hàng đạt PR: <strong>${esc(money(s.received_goods_value||0,curr))}</strong> · Giá vốn dự kiến (chưa LCV): <strong>${esc(money(c.actual_landed_cost||0,curr))}</strong>`;
+            $('#tcd-kpi-po-val').after('<div id="tcd-kpi-cap-note" style="font-size:11px;color:#0f766e;margin-top:4px;line-height:1.4">'+capText+'</div>');
+        }
         $('#tcd-kpi-var-val').text(money(c.variance_amount,curr)+' ('+c.variance_pct+'%)');
         $('#tcd-variance-caption').text(Number(c.variance_amount)>0?'Chi phí thực tế vượt dự toán':Number(c.variance_amount)<0?'Chi phí thực tế thấp hơn dự toán':'Chi phí thực tế bằng dự toán');
-        $('#tcd-lcv-badge').text(c.trade_type==='Export'?'Không áp dụng':(c.lcv_id||'Chưa liên kết')+' / '+(c.lcv_docstatus===1?'Submitted':c.lcv_docstatus===2?'Cancelled':c.lcv_docstatus===0?'Draft':'Chưa xác minh'));
+        const lcvBadgeState = c.lcv_docstatus===1
+            ? (c.stock_cost_effective ? 'Đã duyệt & ghi nhận giá vốn' : 'Đã duyệt (chưa khớp giá vốn)')
+            : c.lcv_docstatus===2 ? 'Đã hủy'
+            : c.lcv_docstatus===0 ? 'Bản nháp (chưa ghi nhận)'
+            : 'Chưa có LCV hợp lệ';
+        $('#tcd-lcv-badge').text(c.trade_type==='Export'?'Không áp dụng':(c.lcv_id||'Chưa liên kết')+' / '+lcvBadgeState);
         $('#tcd-lcv-badge').off('click.m4').on('click.m4',()=>{if(c.lcv_id)frappe.set_route('Form','Landed Cost Voucher',c.lcv_id);});
         $('#tcd-lcv-card').toggle(c.trade_type==='Import');
         $('a[href="/app/landed-cost-voucher"]').off('click.m4').on('click.m4',e=>{e.preventDefault();frappe.set_route(c.lcv_id?'Form':'List','Landed Cost Voucher',c.lcv_id);});
-        if(c.trade_type==='Export'){
+
+        if(c.trade_type==='Import'){
+            if(root.LogisticsBusinessAI){
+                const allocHeader = allocWrap.find('h4').first().parent().parent();
+                if(allocHeader.length){
+                    allocHeader.append('<div class="m46-cost-ai" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;padding-top:6px;border-top:1px dashed #e2e8f0"><span class="text-muted" style="font-size:11.5px">AI sẽ đối chiếu dữ liệu nguồn và đề xuất phương pháp phân bổ phù hợp.</span>'+root.LogisticsBusinessAI.button('cost',c.case_id,c.cost_sheet_name||'','AI phân tích & đề xuất phân bổ')+'</div>');
+                }
+            }
+            $('#tcd-export-profitability-box').hide().empty();
+        }else{
             const p=c.export_profitability||{};
-            const rows=[['Doanh thu xuất khẩu',p.export_revenue],['Giá vốn (COGS)',p.export_cogs],['Chi phí logistics',p.export_logistics_cost],['Lợi nhuận thực tế',p.export_net_profit]];
-            $('#tcd-export-profitability-box').html('<div class="m4-profit-header"><strong>Hiệu Quả Lô Xuất Khẩu (Export Margin)</strong>'+ (p.evidence_complete?'<span class="'+(p.export_net_margin_pct<0?'delay-tag-positive':'delay-tag-ontime')+'">'+esc(p.export_net_margin_pct)+'% Biên lợi nhuận</span>':'')+'</div>'+
+            const rows=[['Doanh thu xuất khẩu',p.export_revenue],['Giá vốn hàng bán',p.export_cogs],['Chi phí logistics',p.export_logistics_cost],['Lợi nhuận thực tế',p.export_net_profit]];
+            $('#tcd-export-profitability-box').html('<div class="m4-profit-header"><strong>Hiệu quả lô xuất khẩu</strong>'+ (p.evidence_complete?'<span class="'+(p.export_net_margin_pct<0?'delay-tag-positive':'delay-tag-ontime')+'">'+esc(p.export_net_margin_pct)+'% Biên lợi nhuận</span>':'')+'</div>'+
                 (p.evidence_complete?'<table class="table tc-table">'+rows.map(([label,value],i)=>'<tr'+(i===3?' class="m4-profit-total"':'')+'><td>'+esc(label)+'</td><td class="text-right">'+esc(money(value,curr,c.summary?.precision??2))+'</td></tr>').join('')+'</table>':
                 '<p class="text-warning">'+esc(p.evidence_message||'Chưa đủ chứng từ thực tế để xác minh lợi nhuận.')+'</p>')).show();
-        }else $('#tcd-export-profitability-box').hide().empty();
+            const openSheetBtn = c.cost_sheet_name ? `<button class="btn btn-xs btn-default" id="m4-btn-open-export-sheet">Mở ${esc(c.cost_sheet_name)}</button>` : '';
+            const aiBtn = root.LogisticsBusinessAI ? root.LogisticsBusinessAI.button('cost',c.case_id,c.cost_sheet_name||'','AI phân tích chi phí xuất khẩu') : '';
+            allocWrap.after(`<div id="m4-export-summary-bar" class="m4-export-bar"><div><strong>Lô xuất khẩu:</strong> Không áp dụng phân bổ giá vốn nhập kho LCV. Xem hiệu quả biên lợi nhuận ở cột bên phải.</div><div class="m46-actions-right">${openSheetBtn}${aiBtn}</div></div>`);
+            $('#m4-btn-open-export-sheet').off('click.m4').on('click.m4',()=>{if(c.cost_sheet_name)frappe.set_route('Form','Trade Cost Sheet',c.cost_sheet_name);});
+        }
     }
     function empty(controller,message='Không có dữ liệu M4 đã xác minh. Hãy làm mới.'){
         const $=s=>select(controller,s);
-        $('#tcd-status-badge').text('UNVERIFIED');$('#tcd-lcv-badge').text('—');
+        $('#m4-allocation-flow').empty();
+        $('#m4-export-summary-bar').remove();
+        $('.m46-cost-ai').remove();
+        $('#tcd-status-badge').text('Chưa xác minh');$('#tcd-lcv-badge').text('—');
         $('#tcd-audit-badge').text('—');$('#tcd-audit-list').text(message);$('#tcd-variance-caption').text(message);
         $('#tcd-kpi-po-val,#tcd-kpi-est-val,#tcd-kpi-act-val,#tcd-kpi-var-val').text('—');
         $('#tcd-cost-items-tbody,#tcd-allocation-tbody').html('<tr><td colspan="7">'+esc(message)+'</td></tr>');
