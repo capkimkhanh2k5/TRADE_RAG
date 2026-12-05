@@ -227,10 +227,15 @@ def _build_digest_signature(overview: Dict[str, Any]) -> Dict[str, Any]:
     docs = overview.get("document_readiness") or {}
     customs = overview.get("customs_readiness") or {}
     cost = overview.get("cost_summary") or {}
+    wh = overview.get("warehouse_readiness") or {}
     exceptions = overview.get("open_exceptions") or []
+    gate = (overview.get("quick_actions") or {}).get("stage_gate") or {}
+    close_reasons = (overview.get("quick_actions") or {}).get("close_reasons") or []
 
     missing_names = [m.get("name") or m.get("code") for m in (docs.get("missing_urgent") or []) if m.get("name") or m.get("code")]
     return {
+        "digest_version": "m46-accept-v4",
+        "status": header.get("status"),
         "case_id": header.get("case_id") or overview.get("case_id") or "",
         "trade_type": header.get("trade_type") or "Import",
         "health": header.get("health") or "Healthy",
@@ -241,29 +246,88 @@ def _build_digest_signature(overview: Dict[str, Any]) -> Dict[str, Any]:
         "missing_urgent": missing_names[:3],
         "customs_status": customs.get("status") or "",
         "clearance_status": customs.get("clearance_status") or "",
+        "currency": cost.get("currency") or "USD",
         "cost_variance_pct": cost.get("variance_pct") or 0,
-        "open_exceptions_count": len(exceptions),
+        "lcv_id": cost.get("lcv_id") or "",
+        "lcv_docstatus": cost.get("lcv_docstatus"),
+        "lcv_capitalized": bool(cost.get("stock_cost_effective")),
+        "capitalized_landed_cost": cost.get("capitalized_landed_cost"),
+        "open_exceptions_count": exceptions.get("total_open", 0) if isinstance(exceptions, dict) else len(exceptions),
+        "warehouse": {
+            "receipt_name": wh.get("receipt_name"),
+            "receiving_status": wh.get("receiving_status"),
+            "inspection_completed": bool(wh.get("inspection_completed")),
+            "discrepancy_alert": bool(wh.get("discrepancy_alert")),
+            "discrepancy_resolved": bool(wh.get("discrepancy_resolved")),
+            "expected_qty": wh.get("expected_qty"),
+            "received_qty": wh.get("received_qty"),
+            "damaged_qty": wh.get("damaged_qty"),
+            "po_status": wh.get("po_status") or (wh.get("discrepancy_resolution") or {}).get("po_status") or "",
+            "po_remaining_qty": 0.0 if (wh.get("po_status") == "Closed" or gate.get("can_close")) else wh.get("po_remaining_qty"),
+            "stock_uom": wh.get("stock_uom"),
+            "purchase_receipt": wh.get("purchase_receipt"),
+            "pr_effective": bool(wh.get("stock_receipt_effective")),
+            "warehouse_ready": bool(wh.get("warehouse_ready")),
+        },
+        "stage_gate": {
+            "can_close": bool(gate.get("can_close")),
+            "passed_count": gate.get("passed_count"),
+            "total_count": gate.get("total_count"),
+            "close_reasons": close_reasons[:5],
+        },
+        "actions": overview.get("action_items", overview.get("upcoming_actions", [])),
+        "next_steps": overview.get("next_steps", []),
     }
 
 
 def _format_rule_fallback_digest(sig: Dict[str, Any]) -> str:
+    if sig.get("status") in ("Closed", "Completed") or sig.get("current_stage") == "Closed":
+        return f"Hồ sơ {sig['case_id']} đã đóng; nghiệp vụ đã hoàn tất. AI chỉ hỗ trợ phân tích kết quả và tra cứu chứng từ, không đề xuất tiếp nhận hàng, lập PR hay thực hiện lại nghiệp vụ."
+    health_note = f"{sig['health']} (rủi ro vận hành thấp)" if sig.get("health") == "Healthy" and not (sig.get("stage_gate") or {}).get("can_close") else sig["health"]
     parts = [
-        f"Lô hàng {sig['case_id']} ({sig['trade_type']}) đang ở giai đoạn {sig['current_stage']}, sức khỏe {sig['health']}."
+        f"Lô hàng {sig['case_id']} ({sig['trade_type']}) đang ở giai đoạn {sig['current_stage']}, tình trạng rủi ro: {health_note}."
     ]
     if float(sig.get("delay_days") or 0) > 0:
-        parts.append(f"Vận chuyển đang trễ {sig['delay_days']} ngày ({sig['shipment_status'] or 'In Transit'}).")
-    else:
-        parts.append(f"Vận chuyển {sig['shipment_status'] or 'đúng tiến độ'}.")
+        parts.append(f"Vận chuyển đang trễ {sig['delay_days']} ngày ({sig['shipment_status'] or 'Đang vận chuyển'}).")
+    elif sig.get("shipment_status"):
+        parts.append(f"Vận chuyển: {sig['shipment_status']}.")
 
     if sig.get("missing_urgent"):
         parts.append(f"Chứng từ đạt {sig['doc_pct']}%, đang thiếu khẩn: {', '.join(sig['missing_urgent'])}.")
     else:
-        parts.append(f"Hồ sơ chứng từ đạt {sig['doc_pct']}%.")
+        parts.append(f"Chứng từ đạt {sig['doc_pct']}%.")
+
+    wh = sig.get("warehouse") or {}
+    wh_note = ""
+    if sig.get("trade_type") == "Import":
+        if wh.get("discrepancy_resolved") and wh.get("pr_effective"):
+            rem = wh.get("po_remaining_qty")
+            wh_note = f" Chênh lệch kiểm đếm đã xử lý, PR {wh.get('purchase_receipt') or ''} đã xác minh nhập kho" + (f" (còn {rem} {wh.get('stock_uom') or ''} trên PO)." if rem else ".")
+        elif wh.get("discrepancy_alert") and not wh.get("discrepancy_resolved"):
+            wh_note = " Kho đang có chênh lệch kiểm đếm cần xử lý."
+        elif not wh.get("inspection_completed"):
+            wh_note = " Kho đang chờ kiểm đếm thực tế."
+
+    lcv_note = ""
+    if sig.get("trade_type") == "Import":
+        if sig.get("lcv_capitalized"):
+            lcv_note = f" LCV {sig.get('lcv_id') or ''} đã phân bổ vào giá vốn ({sig.get('currency')} {sig.get('capitalized_landed_cost')})."
+        elif sig.get("lcv_id"):
+            lcv_note = f" LCV {sig.get('lcv_id')} chưa ghi nhận giá vốn."
 
     parts.append(
         f"Hải quan: {sig['clearance_status'] or sig['customs_status'] or 'Đang xử lý'}; "
-        f"chênh lệch chi phí {sig['cost_variance_pct']}%; có {sig['open_exceptions_count']} sự cố đang mở."
+        f"chênh lệch chi phí {sig['cost_variance_pct']}%; có {sig['open_exceptions_count']} sự cố đang mở.{wh_note}{lcv_note}"
     )
+    reasons = (sig.get("stage_gate") or {}).get("close_reasons") or []
+    if (sig.get("stage_gate") or {}).get("can_close"):
+        parts.append("Hồ sơ đã đạt 8/8 tiêu chí Stage Gate và sẵn sàng để đóng.")
+    elif reasons:
+        parts.append("Stage Gate còn vướng: " + "; ".join(str(r) for r in reasons[:2]))
+    else:
+        pending = [a for a in sig.get("next_steps", []) if a.get("reason")]
+        if pending:
+            parts.append("Bước xử lý: " + pending[0]["label"] + " — " + pending[0]["reason"])
     return " ".join(parts)
 
 
@@ -279,6 +343,10 @@ def generate_executive_case_digest(
     sig_json = json.dumps(sig, sort_keys=True, ensure_ascii=False)
     payload_hash = hashlib.sha256(sig_json.encode("utf-8")).hexdigest()[:16]
     cache_key = f"tc_digest:{case_id}:{payload_hash}"
+
+    if sig.get("status") in ("Closed", "Completed") or sig.get("current_stage") == "Closed":
+        return {"summary": _format_rule_fallback_digest(sig), "source": "completed_case",
+                "payload_hash": payload_hash, "generated_at": datetime.now(timezone.utc).isoformat()}
 
     if cache is not None:
         cached = cache.get(cache_key) if isinstance(cache, dict) else cache.get_value(cache_key)
@@ -297,8 +365,16 @@ def generate_executive_case_digest(
             "role": "system",
             "content": (
                 "Bạn là trợ lý điều hành chuỗi cung ứng XNK. Dựa vào JSON trạng thái lô hàng, "
-                "hãy viết đúng 2-3 câu tiếng Việt súc tích, rõ ràng cho Giám đốc: nêu giai đoạn hiện tại, "
-                "tình trạng tàu/chứng từ/hải quan, chênh lệch chi phí và sự cố cần chú ý (nếu có). Không bịa số."
+                "hãy viết đúng 2-4 câu tiếng Việt súc tích, rõ ràng cho Giám đốc điều hành bằng văn phong nghiệp vụ thuần túy: "
+                "TUYỆT ĐỐI KHÔNG in tên biến, khóa JSON, boolean hoặc hằng số kỹ thuật (như `stock_receipt_effective=true`, `lcv_capitalized`, `GATE_*`, `RULE_*`). "
+                "Nêu giai đoạn hiện tại, vận đơn, chứng từ, hải quan, chi phí/LCV và sự cố. Không bịa số liệu hoặc trạng thái. "
+                "Nếu chênh lệch kho đã xử lý xong (discrepancy_resolved) và PR/LCV đã ghi nhận giá vốn (pr_effective/lcv_capitalized), "
+                "KHÔNG được khuyên người dùng đi kiểm đếm lại, lập PR, xử lý chênh lệch hoặc phân bổ LCV nữa. "
+                "Khi stage_gate.can_close là true (đã đạt đủ 8/8 tiêu chí Stage Gate, kể cả khi PO đã đóng nghĩa vụ giao phần thiếu), "
+                "PHẢI khẳng định rõ hồ sơ đã hoàn tất đầy đủ điều kiện Stage Gate và sẵn sàng đóng Case; TUYỆT ĐỐI KHÔNG nói hồ sơ bị chặn hay chưa thể đóng. "
+                "Chỉ nêu vướng mắc từ stage_gate.close_reasons khi stage_gate.can_close là false. "
+                "Nếu health là Healthy nhưng chưa đủ điều kiện đóng hồ sơ, làm rõ Healthy chỉ phản ánh rủi ro vận hành thấp chứ chưa thể đóng Case. "
+                "Nếu PR chỉ là bản nháp/chưa xác minh hiệu lực thì nói rõ PR chưa có hiệu lực nhập kho."
             ),
         },
         {"role": "user", "content": sig_json},

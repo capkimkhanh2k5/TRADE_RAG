@@ -110,6 +110,7 @@ def collect_erp_context(
     need_tracking: bool = False,
     need_docs_customs: bool = False,
     include_items: bool = False,
+    include_digest: bool = True,
 ) -> Tuple[Dict[str, Any], List[Dict[str, str]]]:
     """Read live MariaDB ERPNext data selectively based on Tier-0 router flags."""
     if not case_id or not frappe.db.exists("Trade Case", case_id):
@@ -119,7 +120,8 @@ def collect_erp_context(
     from logistics_wizard.costing_engine.api import get_cost_dashboard_data
 
     tc_doc = frappe.get_doc("Trade Case", case_id)
-    overview = get_trade_case_overview_data(case_id=case_id) or {}
+    tc_doc.check_permission("read")
+    overview = get_trade_case_overview_data(case_id=case_id, include_ai_digest=include_digest) or {}
     header = overview.get("header") or {}
     summary = overview.get("summary") or {}
 
@@ -139,6 +141,10 @@ def collect_erp_context(
         "order_amount": float(tc_doc.get("order_amount") or 0),
         "currency": tc_doc.get("currency") or "USD",
     }
+    facts["next_steps"] = overview.get("next_steps", [])
+    facts["warehouse"] = overview.get("warehouse_readiness", {})
+    facts["exceptions"] = overview.get("open_exceptions", {})
+    facts["actions"] = overview.get("action_items", overview.get("upcoming_actions", []))
     sources: List[Dict[str, str]] = [
         {
             "id": f"case-{case_id}",
@@ -215,7 +221,7 @@ def collect_erp_context(
         except Exception as exc:
             logger.warning("Tracking tool error for %s: %s", case_id, exc)
 
-        excs = overview.get("exceptions") or []
+        excs = (overview.get("open_exceptions") or {}).get("items") or []
         facts["tracking"] = {
             "shipment": ship_row,
             "open_exceptions_count": len(excs),
