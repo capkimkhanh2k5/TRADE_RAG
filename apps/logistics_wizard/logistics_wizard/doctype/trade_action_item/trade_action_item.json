@@ -26,7 +26,7 @@
   {
    "fieldname": "section_action",
    "fieldtype": "Section Break",
-   "label": "Thông tin Đầu việc (Trade Action Item)"
+   "label": "Thông tin đầu việc"
   },
   {
    "default": "TACT-.YYYY.-.#####",
@@ -41,21 +41,21 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Hồ sơ XNK (Trade Case)",
+   "label": "Hồ sơ Trade Case",
    "options": "Trade Case",
    "reqd": 1
   },
   {
    "fieldname": "shipment_exception",
    "fieldtype": "Link",
-   "label": "Sự cố liên quan (Exception)",
+   "label": "Sự cố liên quan",
    "options": "Shipment Exception"
   },
   {
    "fieldname": "action_title",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Nội dung hành động (Action)",
+   "label": "Nội dung xử lý",
    "reqd": 1
   },
   {
@@ -74,7 +74,7 @@
   {
    "fieldname": "owner_user",
    "fieldtype": "Link",
-   "label": "Người phụ trách (User)",
+   "label": "Người thực hiện công việc",
    "options": "User"
   },
   {
@@ -95,7 +95,7 @@
    "fieldname": "due_date",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "Hạn hoàn thành (Due Date)"
+   "label": "Hạn hoàn thành"
   },
   {
    "default": "Open",

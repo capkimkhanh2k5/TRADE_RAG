@@ -311,7 +311,7 @@ def evaluate_8_exception_rules(
     # RULE 7: Cost Not Finalized After Receiving / Delivery
     cost_fin = str(cost.get("cost_finalization_status") or "").upper()
     cargo_received = (
-        warehouse.get("receiving_status") in ("COMPLETED", "RECEIVED")
+        warehouse.get("warehouse_ready") or warehouse.get("receiving_status") in ("COMPLETED", "RECEIVED")
         or ship_status in ("Delivered", "Completed")
         or current_stage in ("Cost Finalization",)
     )
@@ -321,7 +321,7 @@ def evaluate_8_exception_rules(
                 "rule_code": "RULE_07_COST_NOT_FINALIZED",
                 "exception_type": "Cost Not Finalized",
                 "severity": "Warning",
-                "title": "Hàng đã nhập kho nhưng chưa hoàn tất phân bổ Landed Cost (LCV)",
+                "title": ("Hàng đã nhập kho nhưng chưa hoàn tất phân bổ Landed Cost (LCV)" if warehouse.get("stock_receipt_effective") else "Cần xác minh PR nhập kho và hoàn tất Landed Cost (LCV)"),
                 "description": f"Trạng thái chốt chi phí hiện tại: {cost_fin or 'IN PROGRESS'}. Cần đối soát hóa đơn và đồng bộ Landed Cost Voucher.",
                 "department": "Accounting",
                 "source_module": "Costing",
@@ -330,7 +330,7 @@ def evaluate_8_exception_rules(
         )
 
     # RULE 8: Warehouse Discrepancy OR Warehouse Not Ready on Arrival
-    if warehouse.get("discrepancy_alert"):
+    if warehouse.get("discrepancy_alert") and not warehouse.get("discrepancy_resolved"):
         sev = "Critical" if (float(warehouse.get("damaged_qty") or 0) > 0 or not warehouse.get("container_seal_intact", True)) else "High"
         triggered.append(
             {
@@ -405,7 +405,7 @@ def compute_trade_case_health(
         critical_reasons.append("Tờ khai Hải quan phân Luồng Đỏ (Kiểm hóa 100%)")
     if customs.get("clearance_status") == "REJECTED":
         critical_reasons.append("Tờ khai Hải quan bị từ chối")
-    if warehouse.get("discrepancy_alert"):
+    if warehouse.get("discrepancy_alert") and not warehouse.get("discrepancy_resolved"):
         critical_reasons.append("Phát hiện chênh lệch/hư hỏng hàng hóa khi nhập kho")
     delay_days = max([int(s.get('delay_days') or 0) for s in sigs.get('shipments', [shipment])] or [0])
     if delay_days >= int(cfg.get('eta_critical_days', 3)):
