@@ -99,6 +99,15 @@ class TradeWarehouseReceipt(Document):
     )
 
     def validate(self):
+        old = self.get_doc_before_save() if callable(getattr(self, "get_doc_before_save", None)) else None
+        if frappe and isinstance(getattr(getattr(frappe, "local", None), "site", None), str):
+            from logistics_wizard.warehouse_engine.discrepancy import validate_approval_fields
+            validate_approval_fields(self, old)
+        if old and old.get("discrepancy_alert") and old.get("inspected_at"):
+            fields = ("trade_case", "shipment_tracking", "expected_qty", "received_qty", "damaged_qty",
+                      "container_seal_intact", "inspected_at", "inspected_by")
+            if any(old.get(key) != self.get(key) for key in fields):
+                _raise_validation_error(_("Giữ nguyên số kiểm đếm và bằng chứng chênh lệch gốc; ghi kết quả xử lý trong Action/ghi chú và chứng từ ERPNext."))
         if frappe and getattr(frappe, "db", None):
             from logistics_wizard.warehouse_engine.purchase_receipt import validate_receipt_link
             validate_receipt_link(self)
@@ -207,6 +216,10 @@ class TradeWarehouseReceipt(Document):
         if not case_id:
             return
         try:
+            if frappe and isinstance(getattr(getattr(frappe, "local", None), "site", None), str):
+                from logistics_wizard.warehouse_engine.discrepancy import status
+                if status(self).get("verified"):
+                    return
             from logistics_wizard.exception_engine.api import raise_exception_from_rule
             raise_exception_from_rule(
                 case_id=case_id,

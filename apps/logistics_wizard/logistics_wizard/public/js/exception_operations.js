@@ -5,31 +5,137 @@
     const request=(name,args,write=false)=>new Promise((resolve,reject)=>frappe.call({method:API+name,args,type:write?'POST':'GET',freeze:write,
         callback:r=>r && r.message && !r.exc?resolve(r.message):reject(new Error('Không xác minh được phản hồi M6.')),
         error:()=>reject(new Error('Yêu cầu M6 bị từ chối hoặc mất kết nối. Làm mới để xác minh trước khi thử lại.'))}));
+    const userQuery=()=>({filters:{enabled:1,name:['!=','Guest']}});
     const select=(c,s)=>c.$el?c.$el(s):root.jQuery(s);
     const readDoc=(doctype,name)=>new Promise((resolve,reject)=>frappe.call({method:'frappe.client.get',args:{doctype,name},type:'GET',
         callback:r=>r && r.message && !r.exc ? resolve(r.message) : reject(new Error('Chưa đọc được thông tin hiện tại. Hãy làm mới.')),
         error:()=>reject(new Error('Không đọc được chứng từ hiện tại. Kiểm tra quyền hoặc kết nối rồi thử lại.'))}));
     const button=(name,id,label)=>`<button class="btn btn-xs btn-default" data-m6="${name}" data-id="${esc(id)}">${esc(label)}</button>`;
-    function renderExceptions(summary,actions=[]){
-        const evidence=summary.health?'<details><summary>Health: '+esc(summary.health.status)+' — Chi tiết đánh giá</summary><ul>'+(summary.health.reasons||[]).map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul></details>':'';
-        return evidence+(summary.items.map(e=>`<div class="tc-exception-item ${e.severity==='CRITICAL'?'critical':'warning'}">
-            <div class="tc-exc-header"><span class="badge ${['CRITICAL','HIGH'].includes(e.severity)?'badge-danger':'badge-warning'}">${esc(e.severity)}</span> ${button('exception',e.id,e.id)}</div>
-            <div class="tc-exc-title">${esc(e.title)}</div><div class="tc-exc-meta">${esc(e.owner)} (${esc(e.department)}) · ${esc(e.due_date||'Chưa đặt hạn')} · ${esc(e.status)} ${esc(e.shipment_tracking||'')}</div>
-            ${(e.responsibilities||[]).length?'<div class="tc-exc-meta">Trách nhiệm: '+e.responsibilities.map(r=>esc(r.label)).join(' · ')+'</div>':''}
-            ${e.can_write?'<div class="tc-m6-controls">'+(e.port_lead_assignment?button('port-lead',e.id,'Phân công khẩn cấp: Port Lead'):'')+(e.responsibilities||[]).map((r,i)=>button('warehouse-'+i,e.id,(actions.some(a=>a.shipment_exception===e.id && a.action===r.action_title)?'Xem việc: ':'Giao việc: ')+r.label)).join('')+button('assign',e.id,'Phân công / trạng thái')+button('escalate',e.id,'Escalate')+button('resolve',e.id,'Resolve / Close')+button('new-action',e.id,'Giao việc')+'</div>':''}</div>`).join('') || '<div class="text-muted">Không có sự cố đang hoạt động. Kiểm tra health/evidence trước khi kết luận an toàn.</div>');
+    const SEVERITY_LABEL={CRITICAL:'Nghiêm trọng',HIGH:'Cao',WARNING:'Cảnh báo',INFO:'Thông tin',Critical:'Nghiêm trọng',High:'Cao',Warning:'Cảnh báo',Info:'Thông tin'};
+    const STATUS_LABEL={Open:'Đang mở',Investigating:'Đang điều tra',Acknowledged:'Đã tiếp nhận','Pending Vendor':'Chờ đối tác',Escalated:'Đã chuyển cấp',Resolved:'Đã xử lý',Closed:'Đã đóng','In Progress':'Đang thực hiện',Completed:'Hoàn thành',Cancelled:'Đã hủy'};
+    const HEALTH_LABEL={Healthy:'Ổn định',Attention:'Cần chú ý',Critical:'Nghiêm trọng'};
+    const DEPT_LABEL={Logistics:'Điều vận',Customs:'Hải quan',Warehouse:'Kho vận',Accounting:'Kế toán',Operations:'Vận hành',Management:'Quản lý',Procurement:'Mua hàng'};
+    const mapSeverity=v=>SEVERITY_LABEL[v]||v||'';
+    const mapStatus=v=>STATUS_LABEL[v]||v||'';
+    const mapHealth=v=>HEALTH_LABEL[v]||v||'';
+    const mapDept=v=>DEPT_LABEL[v]||v||'';
+    const mapOwner=v=>(!v||v==='Unassigned')?'Chưa phân công':v;
+    async function newAction(caseId,exceptionId,suggestion={},onSaved){
+        await frappe.model.with_doctype('Trade Action Item');
+        const departments=(frappe.get_meta('Trade Action Item').fields.find(f=>f.fieldname==='department').options||'').split('\n');
+        return frappe.prompt([
+            {fieldname:'action_title',fieldtype:'Data',label:'Nội dung xử lý',reqd:1,default:suggestion.action_title,read_only:suggestion.responsibility?1:0},
+            {fieldname:'department',fieldtype:'Select',label:'Phòng ban',options:departments.map(value=>({value,label:DEPT_LABEL[value]||({Purchasing:'Mua hàng',Sales:'Kinh doanh'}[value])||value})),default:suggestion.department||'Logistics',reqd:1},
+            {fieldname:'owner_user',fieldtype:'Link',options:'User',label:'Người thực hiện công việc',reqd:1,get_query:userQuery},
+            {fieldname:'shipment_exception',fieldtype:'Link',options:'Shipment Exception',label:'Sự cố liên quan',default:exceptionId||undefined,read_only:exceptionId?1:0,get_query:()=>({filters:{trade_case:caseId}})},
+            {fieldname:'due_date',fieldtype:'Date',label:'Hạn xử lý',reqd:1},
+            {fieldname:'priority',fieldtype:'Select',options:[{label:'Thấp',value:'Low'},{label:'Trung bình',value:'Medium'},{label:'Cao',value:'High'},{label:'Khẩn cấp',value:'Urgent'}],default:suggestion.priority||'Medium',label:'Mức ưu tiên'},
+            {fieldname:'notes',fieldtype:'Small Text',label:'Nội dung / ghi chú',default:suggestion.notes}
+        ],async v=>{
+            try{
+                const result=await request('create_action_item',{case_id:caseId,...v},true);
+                if(result.success===false)throw new Error(result.error||'Không thể lưu công việc.');
+                if(onSaved)onSaved();
+                if(result.created===false)await frappe.set_route('Form','Trade Action Item',result.name);
+                else frappe.show_alert({message:'Đã lưu công việc '+result.name,indicator:'green'});
+            }catch(error){frappe.msgprint(esc(error.message));}
+        },suggestion.action_title?'Xác nhận nội dung giao việc':'Giao việc thủ công','Lưu');
     }
-    function renderActions(actions){
-        return actions.map(a=>`<div class="tc-action-item"><div class="tc-action-date">${esc(a.date||'Chưa đặt hạn')}</div><div class="tc-action-desc">${button('action',a.id,a.action)}</div>
-            <div class="tc-action-dept">${esc(a.department)} · ${esc(a.owner)} · ${esc(a.status)} ${esc(a.shipment_exception||'')} ${a.can_write?button('update-action',a.id,'Cập nhật'):''}</div></div>`).join('') || '<div class="text-muted">Không có hành động đang mở.</div>';
+    const formatDiscrepancy = text => {
+        const raw = String(text || '');
+        const m = raw.match(/DISCREPANCY DETECTED\s*\(Expected:\s*([^/]+)\/\s*Received:\s*([^/]+)\/\s*Missing:\s*([^/]+)\/\s*Damaged:\s*([^)]+)\)/i);
+        if (m) return `Bất thường nhập kho: Dự kiến ${m[1].trim()} · Thực nhận ${m[2].trim()} · Thiếu ${m[3].trim()} · Hỏng ${m[4].trim()}`;
+        return raw;
+    };
+    const dedupeBlockers = blockers => {
+        const list = (blockers || []).map(b => String(b || '').trim()).filter(Boolean);
+        return list.filter((item, idx) => {
+            const norm = item.replace(/^Chưa hoàn thành công việc bắt buộc:\s*/i, 'Chưa hoàn thành công việc: ');
+            return list.findIndex(other => other.replace(/^Chưa hoàn thành công việc bắt buộc:\s*/i, 'Chưa hoàn thành công việc: ') === norm) === idx;
+        });
+    };
+    const actionPillClass = status => status === 'Completed' ? 'done' : status === 'In Progress' ? 'progress' : status === 'Open' ? 'open' : '';
+    function renderExceptions(summary,actions=[],readOnly=false){
+        const evidence=summary.health?'<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:12px;font-weight:600;color:#475569">Tình trạng hồ sơ: '+esc(mapHealth(summary.health.status))+' — Chi tiết đánh giá</summary><ul style="margin:4px 0 0 18px;font-size:12px">'+(summary.health.reasons||[]).map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul></details>':'';
+        return evidence+(summary.items.map(e=>{
+            const linked = actions.filter(a=>a.shipment_exception===e.id);
+            const completed = e.action_progress?.completed ?? linked.filter(a=>a.status==='Completed').length;
+            const total = Math.max(e.action_progress?.total || 0, linked.length);
+            const pct = total > 0 ? Math.round((completed * 100) / total) : 0;
+            const blockers = dedupeBlockers(e.resolution_blockers);
+            const canMutate = !readOnly && e.can_write;
+            const primaryCauseBtns = [
+                e.rule_code==='RULE_07_COST_NOT_FINALIZED' ? workflowButton('purchase-receipt','Xác minh PR')+workflowButton('cost-dashboard','Mở phân bổ chi phí LCV') : '',
+                canMutate && e.port_lead_assignment ? button('port-lead',e.id,'Phân công khẩn cấp: Phụ trách cảng') : '',
+                canMutate ? (e.responsibilities||[]).map((r,i)=>button('warehouse-'+i,e.id,(linked.some(a=>a.action===r.action_title)?'Xem việc: ':'Giao việc: ')+r.label)).join('') : ''
+            ].filter(Boolean).join('');
+            const lifecycleBtns = canMutate
+                ? button('assign',e.id,'Phân công sự cố')+button('escalate',e.id,'Chuyển cấp xử lý')+button('resolve',e.id,'Xác nhận xử lý')+button('new-action',e.id,'Giao công việc khác')
+                : '';
+            const aiBtn = root.LogisticsBusinessAI ? root.LogisticsBusinessAI.button('exception',summary.case_id,e.id,readOnly?'AI phân tích sự cố':'AI soạn công việc & xử lý',{closed:readOnly}) : '';
+            return `<div class="m6-incident-card ${e.severity==='CRITICAL'?'critical':''}">
+                <div class="m6-incident-top">
+                    <div class="m6-incident-badges">
+                        <span class="badge ${['CRITICAL','HIGH'].includes(e.severity)?'badge-danger':'badge-warning'}">${esc(mapSeverity(e.severity))}</span>
+                        ${button('exception',e.id,e.id)}
+                        <span class="m6-status-tag">${esc(mapStatus(e.status))}</span>
+                    </div>
+                    ${aiBtn}
+                </div>
+                <div class="m6-incident-title">${esc(formatDiscrepancy(e.title))}</div>
+                <div class="m6-incident-meta">
+                    <span><strong>Phụ trách:</strong> ${esc(mapOwner(e.owner))} (${esc(mapDept(e.department))})</span>
+                    <span><strong>Hạn xử lý:</strong> ${esc(e.due_date||'Chưa đặt hạn')}</span>
+                    ${e.shipment_tracking?`<span><strong>Vận đơn:</strong> ${esc(e.shipment_tracking)}</span>`:''}
+                </div>
+                ${blockers.length?`<div class="m6-blocker-box"><strong>Lý do chưa được phép đóng sự cố:</strong><ul>${blockers.map(b=>'<li>'+esc(b)+'</li>').join('')}</ul></div>`:''}
+                <div class="m6-progress-wrap">
+                    <div class="m6-progress-head"><span>Tiến độ công việc liên quan</span><span>${completed}/${total} hoàn thành</span></div>
+                    <div class="m6-progress-bar-track"><div class="m6-progress-bar-fill" style="width:${pct}%"></div></div>
+                    ${linked.length?renderActions(linked, true, readOnly):'<div class="text-muted" style="font-size:11.5px">Chưa có công việc nào được giao cho sự cố này.</div>'}
+                </div>
+                ${primaryCauseBtns?`<div class="m6-primary-causes">${primaryCauseBtns}</div>`:''}
+                ${lifecycleBtns?`<div class="tc-m6-controls">${lifecycleBtns}</div>`:''}
+            </div>`;
+        }).join('') || '<div class="text-muted">Không có sự cố đang hoạt động. Kiểm tra tình trạng hồ sơ và bằng chứng trước khi kết luận an toàn.</div>');
+    }
+    function renderActions(actions, compact = false, readOnly = false){
+        return actions.map(a=>`<div class="tc-action-item" style="${compact?'padding:6px 8px;margin-bottom:5px;':''}">
+            <div class="tc-action-top">
+                <div>${button('action',a.id,a.action)}</div>
+                <span class="tc-action-pill ${actionPillClass(a.status)}">${esc(mapStatus(a.status))}</span>
+            </div>
+            <div class="tc-action-dept">${esc(mapDept(a.department))} · Thực hiện: ${esc(mapOwner(a.owner))} · Hạn: ${esc(a.date||'Chưa đặt hạn')}${a.shipment_exception?' · '+esc(a.shipment_exception):''} ${(!readOnly && a.can_write)?button('update-action',a.id,'Cập nhật'):''}</div>
+            ${a.notes?`<div class="text-muted" style="font-size:11.5px;margin-top:3px"><strong>${a.status==='Completed'?'Kết quả thực hiện:':'Mô tả / hướng dẫn:'}</strong> ${esc(a.notes)}</div>`:''}
+        </div>`).join('') || '<div class="text-muted">Chưa có công việc nào.</div>';
     }
     async function load(c,caseId,ticket){
         const $=s=>select(c,s),current=()=>ticket===c._m6Ticket && c.currentCaseId===caseId;
-        const refresh=()=>c.load_case(caseId);
+        const refresh=()=>c.load_case(caseId,false);
+        const isClosed = Boolean(c._caseClosed);
         try{
-            const [summary,actions]=await Promise.all([request('get_case_exceptions_summary',{case_id:caseId}),request('get_case_action_items',{case_id:caseId})]);
+            const [summary,actions]=await Promise.all([request('get_case_exceptions_summary',{case_id:caseId}),request('get_case_action_items',{case_id:caseId,include_completed:1})]);
             if(!current())return;
-            $('#tc-exceptions-body').html(renderExceptions(summary,actions));$('#tc-actions-body').html(renderActions(actions));
-            $('#tc-exceptions-badge,#tc-open-exceptions-badge').text(`${summary.total_open} Open (${summary.overdue} Quá hạn)`);
+            $('#tc-exceptions-body').html(renderExceptions(summary,actions,isClosed));
+            const addActionToolbar = !isClosed ? '<div class="m46-toolbar"><div class="m46-actions-left"><span class="text-muted" style="font-size:11.5px">Theo dõi đầu việc M6 theo từng sự cố</span></div><div class="m46-actions-right"><button class="btn btn-xs btn-default" id="btn-add-action"><i class="fa fa-plus"></i> Giao công việc</button></div></div>' : '';
+            $('#tc-actions-body').html(addActionToolbar + renderActions(actions, false, isClosed));
+            if(root.LogisticsBusinessAI){
+                const steps=c.currentData?.next_steps||[];
+                const addCostBtn = !isClosed ? '<button class="btn btn-xs btn-default" id="btn-add-cost"><i class="fa fa-plus"></i> Thêm chi phí</button>' : '';
+                $('#tc-cost-body .m46-business-controls').remove();
+                $('#tc-cost-body').prepend(root.LogisticsBusinessAI.controls('cost',caseId,'',steps,{closed:isClosed,extraHtml:addCostBtn}));
+                const createExcBtn = !isClosed ? '<button class="btn btn-xs btn-default" id="btn-create-exception"><i class="fa fa-exclamation-triangle"></i> Khai báo sự cố</button>' : '';
+                $('#tc-exceptions-body').prepend(root.LogisticsBusinessAI.controls('exception',caseId,'',steps,{closed:isClosed,extraHtml:createExcBtn,hideAi:summary.items.length>0,aiLabel:'AI rà soát sự cố'}));
+            }
+            if(!c._m46Realtime && frappe.realtime){
+                c._m46Realtime=event=>{if(event.case_id===c.currentCaseId){
+                    if(event.message)frappe.show_alert({message:event.message,indicator:'blue'});
+                    c.load_case(event.case_id,false);
+                }};
+                frappe.realtime.on('m46_workflow_updated',c._m46Realtime);
+            }
+            if(frappe.realtime?.doc_subscribe)frappe.realtime.doc_subscribe('Trade Case',caseId);
+            $('#tc-exceptions-badge,#tc-open-exceptions-badge').text(`${summary.total_open} Đang mở (${summary.overdue} quá hạn)`);
             const write=async(name,args)=>{
                 if(!current() || c._m6Busy)return;
                 c._m6Busy=true;
@@ -38,7 +144,7 @@
                 catch(e){frappe.msgprint(esc(e.message));refresh();}
                 finally{c._m6Busy=false;}
             };
-            const prompt=(fields,method,args,title,original)=>frappe.prompt(fields,v=>{
+            const prompt=(fields,method,args,title,original)=>frappe.prompt(fields.map(f=>f.options==='User'?{...f,get_query:userQuery}:f),v=>{
                 if(original){
                     const changed=Object.keys(v).some(key=>String(v[key]||'')!==String(original[key]||''));
                     if(!changed)return;
@@ -47,26 +153,20 @@
                 if(method==='update_action_item')for(const key of ['owner_user','due_date','notes'])if(v[key]==='')delete v[key];
                 write(method,{...args,...v});
             },title,'Lưu');
-            function newAction(exceptionId,responsibility){prompt([
-                {fieldname:'action_title',fieldtype:'Data',label:'Nội dung xử lý',reqd:1,default:responsibility?.action_title,read_only:responsibility?1:0},
-                {fieldname:'owner_user',fieldtype:'Link',options:'User',label:'Người phụ trách (User đang hoạt động)',reqd:1},
-                {fieldname:'shipment_exception',fieldtype:'Link',options:'Shipment Exception',label:'Sự cố liên quan',default:exceptionId||undefined,read_only:responsibility?1:0,get_query:()=>({filters:{trade_case:caseId}})},
-                {fieldname:'due_date',fieldtype:'Date',label:'Hạn xử lý',reqd:1},
-                {fieldname:'priority',fieldtype:'Select',options:'Low\nMedium\nHigh\nUrgent',default:'Medium',label:'Ưu tiên'},
-                {fieldname:'notes',fieldtype:'Small Text',label:'Nội dung / ghi chú'}
-            ],'create_action_item',{case_id:caseId,...(responsibility?{department:'Warehouse',shipment_exception:exceptionId,action_title:responsibility.action_title}:{})},responsibility?'Giao việc: '+responsibility.label:'Giao việc thủ công');}
+            const openNewAction=(exceptionId,responsibility)=>newAction(caseId,exceptionId,
+                responsibility?{...responsibility,responsibility:true,department:'Warehouse'}:{},refresh);
             $('#tc-exceptions-body,#tc-actions-body').off('click.m6').on('click.m6','[data-m6]',async function(){
                 if(!current())return;
                 const el=root.jQuery(this),id=el.attr('data-id'),action=el.attr('data-m6');
                 if(action==='exception'||action==='action'){frappe.set_route('Form',action==='exception'?'Shipment Exception':'Trade Action Item',id);return;}
-                if(action==='new-action'){newAction(id);return;}
+                if(action==='new-action'){openNewAction(id);return;}
                 const incident=summary.items.find(e=>e.id===id);
                 if(action.startsWith('warehouse-')){
                     const responsibility=incident?.can_write && incident.responsibilities?.[Number(action.slice(10))];
                     if(!responsibility)return;
                     const existing=actions.find(a=>a.shipment_exception===id && a.action===responsibility.action_title);
                     if(existing)frappe.set_route('Form','Trade Action Item',existing.id);
-                    else newAction(id,responsibility);
+                    else openNewAction(id,responsibility);
                     return;
                 }
                 if(action==='port-lead' && !(incident?.can_write && incident.port_lead_assignment))return;
@@ -77,25 +177,25 @@
                     if(!current())return;
                 }
                 if(action==='assign'||action==='port-lead')prompt([
-                    {fieldname:'assigned_to',fieldtype:'Link',options:'User',label:'User phụ trách',reqd:1,default:doc.assigned_to},
-                    {fieldname:'status',fieldtype:'Select',options:'\nOpen\nInvestigating\nAcknowledged\nPending Vendor',label:'Trạng thái (trống: giữ escalation)',default:['Open','Investigating','Acknowledged','Pending Vendor'].includes(doc.status)?doc.status:'',description:'Hiện tại: '+esc(doc.status)},
+                    {fieldname:'assigned_to',fieldtype:'Link',options:'User',label:'Người phụ trách sự cố',reqd:1,default:doc.assigned_to},
+                    {fieldname:'status',fieldtype:'Select',options:[{label:'Giữ nguyên trạng thái hiện tại',value:''},{label:'Đang mở',value:'Open'},{label:'Đang điều tra',value:'Investigating'},{label:'Đã tiếp nhận',value:'Acknowledged'},{label:'Chờ đối tác',value:'Pending Vendor'}],label:'Trạng thái (để trống nếu giữ chuyển cấp)',default:['Open','Investigating','Acknowledged','Pending Vendor'].includes(doc.status)?doc.status:'',description:'Hiện tại: '+esc(mapStatus(doc.status))},
                     {fieldname:'due_date',fieldtype:'Date',label:'Hạn xử lý',reqd:1,default:doc.due_date},{fieldname:'notes',fieldtype:'Small Text',label:'Ghi chú bổ sung'}
-                ],'assign_exception',{exception_name:id},action==='port-lead'?'Phân công khẩn cấp: Port Lead':'Phân công / xử lý sự cố',{assigned_to:doc.assigned_to,status:['Open','Investigating','Acknowledged','Pending Vendor'].includes(doc.status)?doc.status:'',due_date:doc.due_date,notes:''});
-                if(action==='escalate')prompt([{fieldname:'escalated_to',fieldtype:'Link',options:'User',label:'Chuyển cấp tới User'},
-                    {fieldname:'reason',fieldtype:'Small Text',label:'Lý do'}],'escalate_exception',{exception_name:id},'Escalate');
-                if(action==='resolve')prompt([{fieldname:'status',fieldtype:'Select',options:'Resolved\nClosed',default:'Resolved',label:'Trạng thái'},
-                    {fieldname:'resolution_notes',fieldtype:'Small Text',reqd:1,label:'Kết quả xử lý'}],'resolve_exception',{exception_name:id},'Resolve / Close');
-                if(action==='update-action')prompt([{fieldname:'status',fieldtype:'Select',options:'Open\nIn Progress\nCompleted\nCancelled',label:'Trạng thái',reqd:1,default:doc.status},
-                    {fieldname:'owner_user',fieldtype:'Link',options:'User',label:'User phụ trách',default:doc.owner_user},
+                ],'assign_exception',{exception_name:id},action==='port-lead'?'Phân công khẩn cấp: Phụ trách cảng':'Phân công sự cố',{assigned_to:doc.assigned_to,status:['Open','Investigating','Acknowledged','Pending Vendor'].includes(doc.status)?doc.status:'',due_date:doc.due_date,notes:''});
+                if(action==='escalate')prompt([{fieldname:'escalated_to',fieldtype:'Link',options:'User',label:'Chuyển cấp tới'},
+                    {fieldname:'reason',fieldtype:'Small Text',label:'Lý do'}],'escalate_exception',{exception_name:id},'Chuyển cấp xử lý');
+                if(action==='resolve')prompt([{fieldname:'status',fieldtype:'Select',options:[{label:'Đã xử lý',value:'Resolved'},{label:'Đã đóng',value:'Closed'}],default:'Resolved',label:'Trạng thái'},
+                    {fieldname:'resolution_notes',fieldtype:'Small Text',reqd:1,label:'Kết quả xử lý'}],'resolve_exception',{exception_name:id},'Xác nhận xử lý');
+                if(action==='update-action')prompt([{fieldname:'status',fieldtype:'Select',options:[{label:'Đang mở',value:'Open'},{label:'Đang thực hiện',value:'In Progress'},{label:'Hoàn thành',value:'Completed'},{label:'Đã hủy',value:'Cancelled'}],label:'Trạng thái',reqd:1,default:doc.status},
+                    {fieldname:'owner_user',fieldtype:'Link',options:'User',label:'Người thực hiện công việc',default:doc.owner_user},
                     {fieldname:'due_date',fieldtype:'Date',label:'Hạn xử lý',default:doc.due_date},
-                    {fieldname:'notes',fieldtype:'Small Text',label:'Kết quả xử lý (bắt buộc khi Completed)',default:doc.notes}],'update_action_item',{action_name:id},'Cập nhật hành động',doc);
+                    {fieldname:'notes',fieldtype:'Small Text',label:'Kết quả xử lý / ghi chú (bắt buộc khi Hoàn thành)',default:doc.notes}],'update_action_item',{action_name:id},'Cập nhật công việc',doc);
             });
-            $('#btn-add-action').off('click.m6').on('click.m6',()=>{if(current())newAction();});
+            $('#btn-add-action').off('click.m6').on('click.m6',()=>{if(current())openNewAction();});
             $('#btn-create-exception').off('click.m6').on('click.m6',()=>{if(current())prompt([
-                {fieldname:'exception_type',fieldtype:'Select',label:'Loại sự cố',options:'ETA Delay\nMissing Document\nCustoms Hold\nCustoms Overdue\nCost Variance\nDemurrage/Detention Risk\nWarehouse Discrepancy\nWarehouse Not Ready\nStale Tracking',reqd:1},
-                {fieldname:'severity',fieldtype:'Select',label:'Mức độ',options:'Info\nWarning\nHigh\nCritical',default:'Warning',reqd:1},
-                {fieldname:'title',fieldtype:'Data',label:'Tiêu đề',reqd:1},{fieldname:'description',fieldtype:'Small Text',label:'Evidence / mô tả',reqd:1},
-                {fieldname:'assigned_to',fieldtype:'Link',options:'User',label:'User phụ trách'},{fieldname:'due_date',fieldtype:'Date',label:'Hạn xử lý'}
+                {fieldname:'exception_type',fieldtype:'Select',label:'Loại sự cố',options:[{label:'Chậm lịch tàu',value:'ETA Delay'},{label:'Thiếu chứng từ',value:'Missing Document'},{label:'Tắc nghẽn hải quan',value:'Customs Hold'},{label:'Quá hạn hải quan',value:'Customs Overdue'},{label:'Chênh lệch chi phí',value:'Cost Variance'},{label:'Rủi ro phí lưu bãi / lưu container',value:'Demurrage/Detention Risk'},{label:'Chênh lệch nhập kho',value:'Warehouse Discrepancy'},{label:'Kho chưa sẵn sàng',value:'Warehouse Not Ready'},{label:'Mất tín hiệu vận đơn',value:'Stale Tracking'}],reqd:1},
+                {fieldname:'severity',fieldtype:'Select',label:'Mức độ',options:[{label:'Thông tin',value:'Info'},{label:'Cảnh báo',value:'Warning'},{label:'Cao',value:'High'},{label:'Nghiêm trọng',value:'Critical'}],default:'Warning',reqd:1},
+                {fieldname:'title',fieldtype:'Data',label:'Tiêu đề',reqd:1},{fieldname:'description',fieldtype:'Small Text',label:'Bằng chứng / mô tả',reqd:1},
+                {fieldname:'assigned_to',fieldtype:'Link',options:'User',label:'Người phụ trách sự cố'},{fieldname:'due_date',fieldtype:'Date',label:'Hạn xử lý'}
             ],'raise_exception_from_rule',{case_id:caseId,rule_code:'',source_module:'Manual'},'Khai báo sự cố');});
         }catch(e){if(current()){
             $('#tc-exceptions-body,#tc-actions-body').html('<div class="text-danger">'+esc(e.message)+'</div>');
@@ -103,5 +203,105 @@
             $('#btn-add-action,#btn-create-exception').off('click.m6');
         }}
     }
-    root.LogisticsExceptionUI={request,load,renderExceptions,renderActions};
+    const workflowButton=(id,label)=>`<button class="btn btn-xs btn-default" data-workflow="${esc(id)}">${esc(label)}</button>`;
+    async function executeStep(c, step){
+        if(!step || step.case_id!==c.currentCaseId || step.blocked)return;
+        if(step.kind==='tab'){
+            if(c.unifiedHub)c.unifiedHub.switch_tab(step.tab,{case_id:step.case_id});
+            else {frappe.route_options={case_id:step.case_id,tab:step.tab};await frappe.set_route('trade-cost-dashboard');}
+            if(step.focus==='allocation')root.jQuery('#tcd-allocation-tbody')[0]?.scrollIntoView({block:'center'});
+        }else if(step.kind==='section'){
+            root.jQuery(c.wrapper).find('#'+step.section)[0]?.scrollIntoView({block:'center'});
+        }else if(step.kind==='new'){
+            await frappe.new_doc(step.doctype,step.defaults);
+        }else if(step.name){
+            await frappe.set_route('Form',step.doctype,step.name);
+            if(step.kind==='inspection' && root.cur_frm?.doc.name===step.name){
+                await frappe.require('warehouse_receiving.bundle.js');
+                await root.LogisticsWarehouseUI.openInspection(root.cur_frm,Boolean(step.finalize));
+            }
+        }
+    }
+    function renderNextSteps(c,data){
+        const panel=root.jQuery(c.wrapper), steps=data.next_steps||[];
+        let box=panel.find('#tc-next-steps');
+        if(!box.length){
+            box=root.jQuery('<div id="tc-next-steps" class="tc-card" style="padding:12px 16px;margin:12px 0" aria-live="polite"></div>');
+            const anchor=panel.find('#tc-current-stage-callout');
+            if(anchor.length)anchor.after(box);else panel.find('#tab-pane-trade-case').prepend(box);
+        }
+        box.html('<strong>Bước xử lý tiếp theo</strong><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px">'+steps.map(a=>
+            '<div style="max-width:320px"><button class="btn btn-sm btn-default" data-workflow="'+esc(a.id)+'" '+(a.blocked?'disabled':'')+'>'+esc(a.label)+'</button>'+
+            (a.reason?'<div class="text-muted small" style="margin-top:4px">'+esc(a.reason)+'</div>':'')+'</div>').join('')+'</div>');
+        panel.off('click.m46Workflow').on('click.m46Workflow','[data-workflow]',function(){
+            const step=steps.find(a=>a.id===root.jQuery(this).attr('data-workflow'));
+            executeStep(c,step).catch(e=>frappe.msgprint(esc(e.message)));
+        });
+    }
+    // Native forms use the same API and validator, with direct links to existing work.
+    if(frappe.ui?.form?.on && !root.__m46NativeFormsRegistered){
+        root.__m46NativeFormsRegistered=true;
+        frappe.ui.form.on('Trade Action Item',{
+            refresh(frm){frm.set_query('owner_user',userQuery);frm.set_df_property('owner_user','label','Người thực hiện công việc');}
+        });
+        frappe.ui.form.on('Shipment Exception',{
+            async refresh(frm){
+                frm.set_query('assigned_to',userQuery);frm.set_query('escalated_to',userQuery);
+                frm.set_df_property('assigned_to','label','Người phụ trách sự cố');
+                if(frm.is_new() || !frm.doc.trade_case)return;
+                const id=frm.doc.name, cid=frm.doc.trade_case;
+                frm.add_custom_button('AI hỗ trợ sự cố',()=>root.LogisticsBusinessAI.open('exception',cid,id));
+                try{
+                    const actions=await request('get_case_action_items',{case_id:cid,include_completed:1});
+                    if(frm.doc.name!==id)return;
+                    const linked=actions.filter(a=>a.shipment_exception===id);
+                    const html='<div id="m6-native-actions"><strong>Công việc xử lý sự cố</strong>'+renderActions(linked)+'</div>';
+                    frm.dashboard.add_section(html,'Tiến độ công việc');frm.dashboard.show();
+                    frm.$wrapper.find('#m6-native-actions').off('click.m6Native').on('click.m6Native','[data-m6]',function(){
+                        frappe.set_route('Form','Trade Action Item',root.jQuery(this).attr('data-id'));
+                    });
+                    if(['Resolved','Closed'].includes(frm.doc.status))return;
+                    const send=async(method,args)=>{await request(method,{exception_name:id,...args},true);await frm.reload_doc();};
+                    const ask=(fields,method,title)=>frappe.prompt(fields.map(f=>f.options==='User'?{...f,get_query:userQuery}:f),v=>send(method,v),title,'Lưu');
+                    frm.add_custom_button('Phân công sự cố',()=>ask([
+                        {fieldname:'assigned_to',fieldtype:'Link',options:'User',label:'Người phụ trách sự cố',reqd:1,default:frm.doc.assigned_to},
+                        {fieldname:'due_date',fieldtype:'Date',label:'Hạn xử lý',reqd:1,default:frm.doc.due_date}
+                    ],'assign_exception','Phân công sự cố'));
+                    frm.add_custom_button('Chuyển cấp xử lý',()=>ask([
+                        {fieldname:'escalated_to',fieldtype:'Link',options:'User',label:'Chuyển cấp tới'},
+                        {fieldname:'reason',fieldtype:'Small Text',label:'Lý do'}
+                    ],'escalate_exception','Chuyển cấp xử lý'));
+                    frm.add_custom_button('Xác nhận xử lý',()=>ask([
+                        {fieldname:'status',fieldtype:'Select',options:[{label:'Đã xử lý',value:'Resolved'},{label:'Đã đóng',value:'Closed'}],default:'Resolved',label:'Trạng thái'},
+                        {fieldname:'resolution_notes',fieldtype:'Small Text',reqd:1,label:'Kết quả xử lý'}
+                    ],'resolve_exception','Xác nhận xử lý'));
+                    const addWork=(title)=>frappe.new_doc('Trade Action Item',{trade_case:cid,shipment_exception:id,action_title:title,department:frm.doc.department});
+                    frm.add_custom_button('Giao công việc',()=>addWork(''));
+                    if(frm.doc.exception_type==='Warehouse Discrepancy'){
+                        for(const label of ['Trưởng kho','Phụ trách bảo hiểm']){
+                            const title=label+': Xử lý chênh lệch nhập kho', existing=linked.find(a=>a.action===title);
+                            frm.add_custom_button((existing?'Mở công việc: ':'Giao công việc: ')+label,()=>existing?frappe.set_route('Form','Trade Action Item',existing.id):addWork(title));
+                        }
+                        frm.dashboard.add_comment('Hoàn thành hai công việc không tự động đóng sự cố hoặc chấp thuận chênh lệch nhập kho.','orange');
+                    }
+                    if(frm.doc.rule_code==='RULE_07_COST_NOT_FINALIZED'){
+                        frm.dashboard.add_comment('Chỉ xác nhận đã nhập kho khi PR đã duyệt có hiệu lực. Tiêu đề hoặc ghi chú cũ không thay thế việc xác minh PR và LCV.','orange');
+                        frm.add_custom_button('Xác minh PR / LCV',async()=>{
+                            const res=await frappe.call({method:'logistics_wizard.api.get_trade_case_overview_data',args:{case_id:cid}});
+                            if(frm.doc.name!==id)return;
+                            const steps=(res.message?.next_steps||[]).filter(a=>['purchase-receipt','cost-dashboard','landed-cost-voucher'].includes(a.id));
+                            const dialog=new frappe.ui.Dialog({title:'Xử lý PR / LCV — '+cid,fields:[{fieldtype:'HTML',fieldname:'steps'}]});
+                            dialog.fields_dict.steps.$wrapper.html(steps.map(a=>workflowButton(a.id,a.label)+(a.reason?'<p>'+esc(a.reason)+'</p>':'')).join(''));
+                            dialog.fields_dict.steps.$wrapper.on('click','[data-workflow]',async function(){
+                                const step=steps.find(a=>a.id===root.jQuery(this).attr('data-workflow'));
+                                if(step?.blocked){frappe.msgprint(esc(step.reason));return;}
+                                dialog.hide();await executeStep({currentCaseId:cid},step);
+                            });dialog.show();
+                        });
+                    }
+                }catch(e){frappe.msgprint(esc(e.message));}
+            }
+        });
+    }
+    root.LogisticsExceptionUI={request,load,renderExceptions,renderActions,renderNextSteps,executeStep,newAction};
 })(window,frappe);
