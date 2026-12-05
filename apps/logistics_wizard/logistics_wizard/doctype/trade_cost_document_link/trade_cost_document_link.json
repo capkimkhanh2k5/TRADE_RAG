@@ -22,7 +22,7 @@
    "fieldname": "document_type",
    "fieldtype": "Select",
    "in_list_view": 1,
-   "label": "Loại chứng từ (Document Type)",
+   "label": "Loại chứng từ",
    "options": "Purchase Receipt\nPurchase Invoice\nSales Order\nDelivery Note\nSales Invoice\nLanded Cost Voucher",
    "reqd": 1
   },
@@ -31,7 +31,7 @@
    "fieldname": "document_name",
    "fieldtype": "Dynamic Link",
    "in_list_view": 1,
-   "label": "Mã chứng từ (Document Name)",
+   "label": "Mã chứng từ",
    "options": "document_type",
    "reqd": 1
   },
@@ -40,12 +40,12 @@
    "fieldname": "posting_date",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "Ngày ghi sổ (Posting Date)"
+   "label": "Ngày ghi sổ"
   },
   {
    "fieldname": "party_type",
    "fieldtype": "Select",
-   "label": "Loại đối tác (Party Type)",
+   "label": "Loại đối tác",
    "options": "Supplier\nCustomer\n"
   },
   {
@@ -53,13 +53,13 @@
    "fieldname": "party",
    "fieldtype": "Dynamic Link",
    "in_list_view": 1,
-   "label": "Đối tác (Party)",
+   "label": "Đối tác",
    "options": "party_type"
   },
   {
    "fieldname": "currency",
    "fieldtype": "Link",
-   "label": "Tiền tệ (Currency)",
+   "label": "Tiền tệ",
    "options": "Currency"
   },
   {
@@ -68,14 +68,14 @@
    "fieldname": "grand_total",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Tổng giá trị (Grand Total)",
+   "label": "Tổng giá trị",
    "options": "currency"
   },
   {
    "default": "0.0",
    "fieldname": "total_qty",
    "fieldtype": "Float",
-   "label": "Tổng số lượng (Total Qty)"
+   "label": "Tổng số lượng"
   },
   {
    "columns": 1,
@@ -83,12 +83,12 @@
    "fieldname": "is_active",
    "fieldtype": "Check",
    "in_list_view": 1,
-   "label": "Kích hoạt (Is Active)"
+   "label": "Kích hoạt"
   },
   {
    "fieldname": "remarks",
    "fieldtype": "Small Text",
-   "label": "Ghi chú (Remarks)"
+   "label": "Ghi chú"
   }
  ],
  "istable": 1,

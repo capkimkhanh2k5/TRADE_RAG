@@ -788,6 +788,7 @@ def get_cost_dashboard_data(
     audit_raw = audit_case_costs(selected_id) if selected_id else {"passed": True, "errors": [], "warnings": [], "anomalies": []}
     audit_checks = _format_audit_cards(audit_raw)
     allocation_error=None
+    prior_log = list(getattr(frappe.local, "message_log", None) or []) if frappe and hasattr(frappe, "local") else []
     try:
         alloc_items = _extract_case_allocation_items(selected_id, cost_sheet)
     except Exception as exc:
@@ -795,6 +796,8 @@ def get_cost_dashboard_data(
             raise
         if not use_db:
             raise
+        if frappe and hasattr(frappe, "local"):
+            frappe.local.message_log = prior_log
         alloc_items=[]
         allocation_error=str(exc)
 

@@ -54,7 +54,7 @@
   {
    "fieldname": "section_overview",
    "fieldtype": "Section Break",
-   "label": "Định danh & Thông tin Chung (Overview & Identification)"
+   "label": "Định danh & thông tin chung"
   },
   {
    "default": "TCS-.YYYY.-.",
@@ -84,7 +84,7 @@
    "fieldname": "trade_type",
    "fieldtype": "Select",
    "in_list_view": 1,
-   "label": "Loại hình thương mại (Trade Type)",
+   "label": "Loại hình thương mại",
    "options": "Import\nExport",
    "reqd": 1
   },
@@ -104,54 +104,54 @@
    "fetch_from": "trade_case.company",
    "fieldname": "company",
    "fieldtype": "Link",
-   "label": "Công ty (Company)",
+   "label": "Công ty",
    "options": "Company"
   },
   {
    "default": "Today",
    "fieldname": "posting_date",
    "fieldtype": "Date",
-   "label": "Ngày hạch toán (Posting Date)"
+   "label": "Ngày hạch toán"
   },
   {
    "default": "USD",
    "fetch_from": "trade_case.currency",
    "fieldname": "currency",
    "fieldtype": "Link",
-   "label": "Đồng tiền chi phí (Currency)",
+   "label": "Đồng tiền chi phí",
    "options": "Currency"
   },
   {
    "default": "1.0",
    "fieldname": "conversion_rate",
    "fieldtype": "Float",
-   "label": "Tỷ giá quy đổi (Conversion Rate)"
+   "label": "Tỷ giá quy đổi"
   },
   {
    "default": "By Value",
    "fieldname": "allocation_rule",
    "fieldtype": "Select",
-   "label": "Quy tắc phân bổ (Allocation Rule)",
+   "label": "Quy tắc phân bổ",
    "options": "By Value\nBy Quantity\nBy Weight\nBy Volume\nCustom Factor"
   },
   {
    "fieldname": "landed_cost_voucher",
    "fieldtype": "Link",
-   "label": "Chứng từ LCV (Landed Cost Voucher)",
+   "label": "Chứng từ LCV",
    "options": "Landed Cost Voucher",
    "read_only": 1
   },
   {
    "fieldname": "section_financial_totals",
    "fieldtype": "Section Break",
-   "label": "Tổng hợp Tài chính & Landed Cost (Financial Totals)"
+   "label": "Tổng hợp tài chính & giá vốn"
   },
   {
    "default": "0",
    "fieldname": "total_purchase_value",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Tổng trị giá hàng mua (Purchase Value)",
+   "label": "Tổng trị giá hàng mua",
    "options": "currency"
   },
   {
@@ -159,7 +159,7 @@
    "fieldname": "total_estimated_cost",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Tổng chi phí dự toán (Total Estimated Cost)",
+   "label": "Tổng chi phí dự toán",
    "options": "currency",
    "read_only": 1
   },
@@ -168,7 +168,7 @@
    "fieldname": "total_actual_cost",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Tổng chi phí thực tế (Total Actual Cost)",
+   "label": "Tổng chi phí thực tế",
    "options": "currency",
    "read_only": 1
   },
@@ -180,7 +180,7 @@
    "default": "0",
    "fieldname": "variance_amount",
    "fieldtype": "Currency",
-   "label": "Chênh lệch chi phí (Variance Amount)",
+   "label": "Chênh lệch chi phí",
    "options": "currency",
    "read_only": 1
   },
@@ -188,7 +188,7 @@
    "default": "0",
    "fieldname": "variance_pct",
    "fieldtype": "Percent",
-   "label": "Tỷ lệ chênh lệch (%) (Variance %)",
+   "label": "Tỷ lệ chênh lệch (%)",
    "read_only": 1
   },
   {
@@ -196,27 +196,27 @@
    "fieldname": "actual_landed_cost",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Tổng giá vốn Landed Cost thực tế (Actual Landed Cost)",
+   "label": "Tổng giá vốn thực tế",
    "options": "currency",
    "read_only": 1
   },
   {
    "fieldname": "section_status_rollups",
    "fieldtype": "Section Break",
-   "label": "Tiến độ Hóa đơn & Đối soát (Invoicing & Verification Rollups)"
+   "label": "Tiến độ hóa đơn & đối soát"
   },
   {
    "default": "0",
    "fieldname": "invoices_total",
    "fieldtype": "Int",
-   "label": "Tổng số khoản chi phí (Invoices Total)",
+   "label": "Tổng số khoản chi phí",
    "read_only": 1
   },
   {
    "default": "0",
    "fieldname": "invoices_received",
    "fieldtype": "Int",
-   "label": "Số hóa đơn đã nhận (Invoices Received)",
+   "label": "Số hóa đơn đã nhận",
    "read_only": 1
   },
   {
@@ -227,14 +227,14 @@
    "default": "0",
    "fieldname": "costs_verified",
    "fieldtype": "Int",
-   "label": "Chi phí đã đối soát (Costs Verified)",
+   "label": "Chi phí đã đối soát",
    "read_only": 1
   },
   {
    "default": "0",
    "fieldname": "costs_allocated",
    "fieldtype": "Int",
-   "label": "Chi phí đã phân bổ (Costs Allocated)",
+   "label": "Chi phí đã phân bổ",
    "read_only": 1
   },
   {
@@ -242,7 +242,7 @@
    "fieldname": "cost_finalization_status",
    "fieldtype": "Select",
    "in_list_view": 1,
-   "label": "Trạng thái chốt chi phí (Cost Finalization Status)",
+   "label": "Trạng thái chốt chi phí",
    "options": "DRAFT\nIN PROGRESS\nALMOST READY\nALLOCATED\nFINALIZED",
    "read_only": 1
   },
@@ -250,27 +250,27 @@
    "depends_on": "eval:doc.trade_type=='Export'",
    "fieldname": "section_export_profitability",
    "fieldtype": "Section Break",
-   "label": "Hiệu quả Kinh doanh Xuất khẩu (Export Profitability Analysis)"
+   "label": "Hiệu quả kinh doanh xuất khẩu"
   },
   {
    "default": "0",
    "fieldname": "export_revenue",
    "fieldtype": "Currency",
-   "label": "Doanh thu xuất khẩu (Export Revenue)",
+   "label": "Doanh thu xuất khẩu",
    "options": "currency"
   },
   {
    "default": "0",
    "fieldname": "export_cogs",
    "fieldtype": "Currency",
-   "label": "Giá vốn hàng xuất bán (Export COGS)",
+   "label": "Giá vốn hàng xuất bán",
    "options": "currency"
   },
   {
    "default": "0",
    "fieldname": "export_logistics_cost",
    "fieldtype": "Currency",
-   "label": "Chi phí logistics xuất khẩu (Logistics Cost)",
+   "label": "Chi phí logistics xuất khẩu",
    "options": "currency",
    "read_only": 1
   },
@@ -282,7 +282,7 @@
    "default": "0",
    "fieldname": "export_gross_margin",
    "fieldtype": "Currency",
-   "label": "Lợi nhuận gộp (Export Gross Margin)",
+   "label": "Lợi nhuận gộp",
    "options": "currency",
    "read_only": 1
   },
@@ -290,14 +290,14 @@
    "default": "0",
    "fieldname": "export_gross_margin_pct",
    "fieldtype": "Percent",
-   "label": "Tỷ suất LN gộp (%) (Gross Margin %)",
+   "label": "Tỷ suất lợi nhuận gộp (%)",
    "read_only": 1
   },
   {
    "default": "0",
    "fieldname": "export_net_profit",
    "fieldtype": "Currency",
-   "label": "Lợi nhuận thuần (Export Net Profit)",
+   "label": "Lợi nhuận thuần",
    "options": "currency",
    "read_only": 1
   },
@@ -305,13 +305,13 @@
    "default": "0",
    "fieldname": "export_net_margin_pct",
    "fieldtype": "Percent",
-   "label": "Tỷ suất LN thuần (%) (Net Margin %)",
+   "label": "Tỷ suất lợi nhuận thuần (%)",
    "read_only": 1
   },
   {
    "fieldname": "section_cost_items",
    "fieldtype": "Section Break",
-   "label": "Chi tiết các khoản Chi phí Logistics (Cost Items - 11 Types)"
+   "label": "Chi tiết các khoản chi phí logistics"
   },
   {
    "fieldname": "cost_items",
@@ -322,7 +322,7 @@
   {
    "fieldname": "section_document_links",
    "fieldtype": "Section Break",
-   "label": "Chứng từ ERP Liên quan (Linked ERP Documents)"
+   "label": "Chứng từ ERP liên quan"
   },
   {
    "fieldname": "document_links",
@@ -333,18 +333,18 @@
   {
    "fieldname": "section_notes",
    "fieldtype": "Section Break",
-   "label": "Kiểm toán & Ghi chú (Audit & Remarks)"
+   "label": "Kiểm toán & ghi chú"
   },
   {
    "fieldname": "audit_warnings",
    "fieldtype": "Small Text",
-   "label": "Cảnh báo kiểm toán (Audit Warnings)",
+   "label": "Cảnh báo kiểm toán",
    "read_only": 1
   },
   {
    "fieldname": "remarks",
    "fieldtype": "Small Text",
-   "label": "Ghi chú thêm (Remarks)"
+   "label": "Ghi chú thêm"
   }
  ],
  "index_web_pages_for_search": 1,
