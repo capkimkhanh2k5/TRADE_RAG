@@ -730,7 +730,7 @@ def get_case_action_items(case_id: str, include_completed: bool = False) -> List
         rows = frappe.get_all(
             "Trade Action Item",
             filters=filters,
-            fields=["name", "action_title", "department", "owner_name", "owner_user", "due_date", "priority", "status", "shipment_exception"],
+            fields=["name", "action_title", "department", "owner_name", "owner_user", "due_date", "priority", "status", "notes", "shipment_exception"],
             order_by="due_date asc, modified desc",
         ) or []
         raw_list = [dict(r) if isinstance(r, dict) else r.as_dict() for r in rows]
@@ -748,6 +748,7 @@ def get_case_action_items(case_id: str, include_completed: bool = False) -> List
             "owner": a.get("owner_name") or a.get("owner_user") or "Unassigned",
             "priority": a.get("priority") or "Medium",
             "status": a.get("status") or "Open",
+            "notes": a.get("notes"),
             "shipment_exception": a.get("shipment_exception"),
         }
         for a in raw_list

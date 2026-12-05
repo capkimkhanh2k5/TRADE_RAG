@@ -129,12 +129,15 @@ def collect(case_id, as_of_date=None):
                 sig['evidence_errors'].append('Warehouse: chưa có phiếu để xác minh kiểm đếm/PR.')
                 return {}
             # Preserve each discrepancy; never let a newer clean receipt hide it.
-            bad=[s for s in statuses if s.get('discrepancy_alert')]
+            bad=[s for s in statuses if s.get('discrepancy_alert') and not s.get('discrepancy_resolved')]
             result=dict((bad or statuses)[-1])
             if bad:
                 result['discrepancy_details']='; '.join(s.get('discrepancy_details') or s['receipt_name'] for s in bad)
                 result['damaged_qty']=sum(float(s.get('damaged_qty') or 0) for s in bad)
                 result['container_seal_intact']=all(s.get('container_seal_intact',True) for s in bad)
+            result['warehouse_ready']=all(s.get('warehouse_ready') for s in statuses)
+            physical=[s for s in statuses if s.get('discrepancy_alert')]
+            result['discrepancy_resolved']=bool(physical) and all(s.get('discrepancy_resolved') for s in physical)
             result['receipts']=statuses
             return result
         evidence('warehouse',warehouse)
@@ -246,11 +249,23 @@ def get_case_exceptions_summary(case_id,as_of_date=None):
         return bool(red_export and e['rule_code']=='RULE_03_CUSTOMS_OVERDUE' and e['exception_type']=='Customs Hold' and e['severity']=='Critical')
     active.sort(key=lambda e:(not port_lead(e),-SEVERITY[e['severity']],str(e.get('due_date') or '9999'),e['name']))
     items=[dict(id=e['name'],rule_code=e['rule_code'],exception_type=e['exception_type'],severity=e['severity'].upper(),
-        title=e['title'],owner=e['assigned_to'] or 'Unassigned',department=e['department'],due_date=str(e['due_date']) if e['due_date'] else None,
+        title=('Cần xác minh PR nhập kho và hoàn tất Landed Cost (LCV)' if e['rule_code']=='RULE_07_COST_NOT_FINALIZED' and not (signals.get('warehouse') or {}).get('stock_receipt_effective') else e['title']),owner=e['assigned_to'] or 'Unassigned',department=e['department'],due_date=str(e['due_date']) if e['due_date'] else None,
         status=e['status'],escalation_level=e['escalation_level'],source_module=e['source_module'],shipment_tracking=e['shipment_tracking'],
         port_lead_assignment=port_lead(e),
         responsibilities=[dict(label=label,action_title=title) for label,title in zip(WAREHOUSE_RESPONSIBILITIES,WAREHOUSE_ACTION_TITLES)] if e['exception_type']=='Warehouse Discrepancy' else [],
         can_write=bool(frappe.has_permission('Shipment Exception','write',frappe.get_doc('Shipment Exception',e['name'])))) for e in active]
+    work = rows('Trade Action Item', case_id)
+    for item in items:
+        linked = [a for a in work if a.shipment_exception == item['id'] and a.status != 'Cancelled']
+        item['action_progress'] = dict(completed=sum(a.status == 'Completed' for a in linked), total=len(linked))
+        message_count = len(getattr(frappe.local, 'message_log', None) or [])
+        try:
+            item['resolution_blockers'] = resolution_blockers(frappe.get_doc('Shipment Exception', item['id']))
+        except (frappe.PermissionError, frappe.DoesNotExistError):
+            frappe.local.message_log = (getattr(frappe.local, 'message_log', None) or [])[:message_count]
+            item['resolution_blockers'] = ['Chưa đủ quyền hoặc thiếu chứng từ để xác minh điều kiện giải quyết sự cố.']
+        if linked and any(a.status != 'Completed' for a in linked):
+            item['resolution_blockers'].append('Còn công việc chưa hoàn thành; cần rà soát trước khi xác nhận xử lý.')
     return dict(case_id=case_id,total_open=len(active),critical_count=sum(e['severity']=='Critical' for e in active),all_count=len(excs),items=items,
         overdue=sum(bool(e['due_date'] and getdate(e['due_date'])<today) for e in active),
         due_soon=sum(bool(e['due_date'] and 0<=(getdate(e['due_date'])-today).days<=2) for e in active),health=health(case_id,signals=signals,excs=excs))
@@ -300,7 +315,7 @@ def resolve_exception(exception_name,resolution_notes,status='Resolved',user=Non
     doc=exception_doc(exception_name)
     if status not in ('Resolved','Closed'):frappe.throw('Trạng thái đích phải là Resolved hoặc Closed.')
     if not str(resolution_notes or '').strip():frappe.throw('Kết quả xử lý là bắt buộc.')
-    if doc.status=='Closed' and status!='Closed':frappe.throw('Chưa có policy reopen.')
+    if doc.status=='Closed':frappe.throw('Sự cố đã Closed; giữ nguyên hồ sơ legacy.')
     doc.status=status;doc.resolution_notes=resolution_notes
     doc.resolved_by=frappe.session.user;doc.resolved_at=now_datetime()
     from .api import _append_audit
@@ -321,6 +336,9 @@ def create_action_item(case_id,action_title,department='Logistics',owner_user=No
                        priority='Medium',shipment_exception=None,notes=None):
     case(case_id,lock=True);enabled_user(owner_user)
     if not str(action_title or '').strip():frappe.throw('Nội dung hành động là bắt buộc.')
+    action_title = str(action_title).strip()
+    if not frappe.has_permission('Trade Action Item', 'create'):
+        frappe.throw('Không đủ quyền tạo công việc.', frappe.PermissionError)
     if shipment_exception:
         exc=access(frappe.get_doc('Shipment Exception',shipment_exception))
         if exc.trade_case!=case_id:frappe.throw('Exception không thuộc Trade Case.')
@@ -334,6 +352,12 @@ def create_action_item(case_id,action_title,department='Logistics',owner_user=No
                 existing=access(frappe.get_doc('Trade Action Item',existing_name))
                 return dict(success=True,name=existing.name,case_id=case_id,action_title=existing.action_title,status=existing.status,created=False)
             department=exc.department or 'Warehouse'
+    existing = frappe.get_all('Trade Action Item', filters={'trade_case':case_id,
+        'shipment_exception':shipment_exception or ['is','not set'], 'action_title':action_title,
+        'status':['!=','Cancelled']}, pluck='name', limit=1)
+    if existing:
+        doc = access(frappe.get_doc('Trade Action Item', existing[0]))
+        return dict(success=True, created=False, name=doc.name, case_id=case_id, status=doc.status)
     doc=frappe.get_doc(dict(doctype='Trade Action Item',trade_case=case_id,shipment_exception=shipment_exception,
         action_title=action_title,department=department,owner_user=owner_user,
         owner_name=frappe.db.get_value('User',owner_user,'full_name') if owner_user else None,
@@ -369,7 +393,7 @@ def get_case_action_items(case_id,include_completed=False):
     docs.sort(key=lambda d:(str(d.due_date or '9999'),d.name))
     return [dict(id=d.name,date=str(d.due_date) if d.due_date else None,action=d.action_title,
         department=d.department,owner=d.owner_name or d.owner_user or 'Unassigned',priority=d.priority,status=d.status,
-        shipment_exception=d.shipment_exception,can_write=bool(frappe.has_permission(d.doctype,'write',d)))
+        notes=d.notes,shipment_exception=d.shipment_exception,can_write=bool(frappe.has_permission(d.doctype,'write',d)))
         for d in docs if cint(include_completed) or d.status in ('Open','In Progress')]
 
 
@@ -401,6 +425,38 @@ def scheduled_evaluate_all_active_cases(as_of_date=None,case_ids=None):
     return result
 
 
+def resolution_blockers(doc):
+    """Same evidence gate for API and native form; completed work never auto-resolves."""
+    if doc.exception_type == 'Warehouse Discrepancy' or doc.rule_code == 'RULE_08_WAREHOUSE_DISCREPANCY':
+        actions = rows('Trade Action Item', doc.trade_case)
+        blockers = ['Chưa hoàn thành công việc: '+title for title in WAREHOUSE_ACTION_TITLES
+                if not any(a.shipment_exception == doc.name and a.action_title == title and a.status == 'Completed'
+                           for a in actions)]
+        if not doc.reference_name or doc.reference_doctype != 'Trade Warehouse Receipt':
+            blockers.append('Cần liên kết sự cố với đúng phiếu kho có bằng chứng xử lý.')
+        else:
+            from logistics_wizard.warehouse_engine.discrepancy import status
+            receipt = access(frappe.get_doc('Trade Warehouse Receipt', doc.reference_name))
+            if receipt.trade_case != doc.trade_case:
+                blockers.append('Phiếu kho không thuộc hồ sơ của sự cố.')
+            else:
+                recovery = status(receipt)
+                if not recovery['verified']:blockers.append(recovery['reason'])
+                elif recovery.get('exception_name') != doc.name:
+                    blockers.append('Phương án được chấp thuận không thuộc sự cố này; không dùng bằng chứng của sự cố khác.')
+        return blockers
+    if doc.rule_code == 'RULE_07_COST_NOT_FINALIZED' or doc.exception_type in ('Cost Not Finalized', 'LCV Warning'):
+        from logistics_wizard.stage_gate import evaluate
+        result = evaluate(doc.trade_case)
+        blockers = [i['reason'] for i in result['items'] if i['key'] == 'lcv_allocated' and not i['passed']]
+        signals = collect(doc.trade_case)
+        receipts = (signals.get('warehouse') or {}).get('receipts') or []
+        if not receipts or not all(r.get('stock_receipt_effective') and r.get('purchase_receipt_docstatus') == 1 for r in receipts):
+            blockers.insert(0, 'Chưa xác minh PR Submitted có hiệu lực; chưa thể xác nhận hàng đã nhập kho.')
+        return blockers
+    return []
+
+
 def validate_exception(doc):
     if doc.shipment_tracking and not doc.trade_case:
         doc.trade_case=access(frappe.get_doc('Shipment Tracking',doc.shipment_tracking)).trade_case
@@ -426,6 +482,9 @@ def validate_exception(doc):
         if old.status=='Escalated' and doc.status in ACTIVE and doc.status!='Escalated':frappe.throw('Không tự hạ trạng thái Escalated.')
         doc.audit_log=old.audit_log
     if doc.status in ('Resolved','Closed'):
+        if not old or (old.status != doc.status and old.status != 'Closed'):
+            blockers = resolution_blockers(doc)
+            if blockers:frappe.throw('Chưa thể xác nhận xử lý: '+'; '.join(blockers))
         if not str(doc.resolution_notes or '').strip():frappe.throw('Kết quả xử lý là bắt buộc.')
         if not old or old.status!=doc.status or old.resolution_notes!=doc.resolution_notes:
             doc.resolved_by=frappe.session.user;doc.resolved_at=now_datetime()
