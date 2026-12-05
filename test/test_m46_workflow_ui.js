@@ -1,0 +1,78 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm');
+const app=process.env.M46_APP || require('node:path').resolve(__dirname,'../apps/logistics_wizard/logistics_wizard');
+function context(){
+    const routes=[],creates=[],nodes=new Map();
+    const jq=s=>{
+        if(typeof s==='object' && s?.find)return s;
+        const key=String(s);
+        if(!nodes.has(key))nodes.set(key,{length:0,find:jq,removeClass(){return this;},removeAttr(){return this;},addClass(){return this;},
+            off(){return this;},on(){return this;},remove(){return this;},after(){return this;},text(v){this.value=v;return this;},html(v){this.htmlValue=v;return this;},
+            siblings(v){return jq(key+' '+v);},closest(){return this;},parent(){return this;},toggle(v){this.visible=v;return this;},
+            hide(){this.visible=false;return this;},show(){this.visible=true;return this;},empty(){return this;},prop(){return this;},filter(){return this;}});
+        return nodes.get(key);
+    };
+    const frappe={utils:{escape_html:v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),get_query_params:()=>({})},
+        set_route:async(...v)=>routes.push(v),new_doc:async(...v)=>creates.push(v),require:async()=>{}};
+    const window={jQuery:jq};
+    const c=vm.createContext({window,frappe,$:jq,document:{},console,Intl,__:v=>v,setTimeout,clearTimeout});
+    vm.runInContext(fs.readFileSync(app+'/public/js/exception_operations.js','utf8'),c);
+    return {c,window,frappe,jq,nodes,routes,creates,ui:window.LogisticsExceptionUI};
+}
+test('M5-M6: existing completed Actions remain linked with distinct ownership and clear incident controls',()=>{
+    const h=context();
+    const html=h.ui.renderExceptions({health:{status:'Attention',reasons:[]},items:[{id:'EXC',severity:'HIGH',title:'Discrepancy',owner:'Incident lead',department:'Warehouse',status:'Open',can_write:true,
+        responsibilities:[{label:'Trưởng kho',action_title:'Trưởng kho: Xử lý chênh lệch nhập kho'},{label:'Phụ trách bảo hiểm',action_title:'Phụ trách bảo hiểm: Xử lý chênh lệch nhập kho'}]}]},[
+        {id:'TASK-EXISTING',shipment_exception:'EXC',action:'Trưởng kho: Xử lý chênh lệch nhập kho',owner:'Warehouse worker',date:'2026-12-05',status:'Completed',department:'Warehouse'}]);
+    for(const text of ['Phụ trách:</strong> Incident lead','Thực hiện: Warehouse worker','Hoàn thành','2026-12-05','TASK-EXISTING','Xem việc: Trưởng kho','Phân công sự cố','Chuyển cấp xử lý','Xác nhận xử lý','Giao công việc khác'])assert.ok(html.includes(text),text);
+    assert.ok(!html.includes('Giao việc: Trưởng kho'));
+});
+test('M4: direct tab and URL navigation keep case_id, correct document links and Export layout',async()=>{
+    const h=context();
+    for(const file of ['unified_logistics_hub.js','unified_logistics_hub.bundle.js']){
+        const source=fs.readFileSync(app+'/public/js/'+file,'utf8');
+        const cls=source.slice(source.indexOf('class UnifiedLogisticsHub'),source.indexOf('function make_page_full_bleed'));
+        const loads=[];const wrapper={trade_cost_dashboard:{load_data:id=>loads.push(id)}};
+        const c=vm.createContext({$:h.jq,document:{},__:v=>v,setTimeout,frappe:h.frappe,make_page_full_bleed:()=>{}});
+        vm.runInContext(cls+';globalThis.Hub=UnifiedLogisticsHub;',c);
+        const hub=new c.Hub(wrapper);wrapper.unifiedHub=hub;wrapper.switch_to_tab=(tab,id)=>hub.switch_tab(tab,{case_id:id});
+        hub.switch_tab('cost',{case_id:'IMP-2026-0003'});assert.equal(loads.pop(),'IMP-2026-0003');
+        const start=source.indexOf('function show_logistics_hub_page');
+        const end=source.indexOf('\n}\n',start)+3;vm.runInContext(source.slice(start,end),c);
+        h.frappe.route_options={case_id:'IMP-2026-0003'};c.show_logistics_hub_page(wrapper,'trade-cost-dashboard');assert.equal(loads.pop(),'IMP-2026-0003');
+        h.frappe.utils.get_query_params=()=>({case_id:'IMP-2026-0009'});c.show_logistics_hub_page(wrapper,'trade-cost-dashboard');assert.equal(loads.pop(),'IMP-2026-0009');
+    }
+    vm.runInContext(fs.readFileSync(app+'/public/js/cost_operations.js','utf8'),h.c);
+    h.window.LogisticsCostUI.decorate({liveData:{success:true,trade_type:'Export',currency:'USD',export_profitability:{evidence_complete:false}}});
+    assert.equal(h.nodes.get('#tcd-kpi-po-val .kpi-label').value,'Trị giá hợp đồng xuất khẩu');
+    assert.equal(h.nodes.get('#tcd-allocation-tbody').visible,false);assert.equal(h.nodes.get('#tcd-lcv-card').visible,false);
+});
+test('M5: missing default quarantine warehouse opens a selector using the verified Case company',async()=>{
+    const h=context();let config;
+    h.frappe.ui={form:{on(){}},Dialog:class{constructor(options){config=options;}show(){}}};
+    const source=fs.readFileSync(app+'/public/js/warehouse_receiving.js','utf8');
+    // Expose only this private dialog to the harness; production exports stay unchanged.
+    vm.runInContext(source.replace('root.LogisticsWarehouseUI = {','root.LogisticsWarehouseUI = {rejectedWarehouseDialog,'),h.c);
+    h.frappe.call=({callback})=>callback({message:{success:false,rejected_warehouse_required:true,warehouse:'GOOD',rejected_qty:10}});
+    const result=await h.window.LogisticsWarehouseUI.request('create_purchase_receipt_draft',{},true);
+    const frm={doc:{name:'WH',trade_case:'CASE'},_m5Warehouse:{summary:{company:'VERIFIED-CASE-COMPANY'}}};
+    assert.equal(frm.doc.company,undefined);
+    h.window.LogisticsWarehouseUI.rejectedWarehouseDialog(frm,result);
+    const filters=config.fields.find(f=>f.fieldname==='rejected_warehouse').get_query().filters;
+    assert.equal(filters.company,'VERIFIED-CASE-COMPANY');
+    assert.equal(filters.is_group,0);assert.equal(filters.disabled,0);
+    frm._m5Warehouse.summary={};
+    assert.throws(()=>h.window.LogisticsWarehouseUI.rejectedWarehouseDialog(frm,result),/xác định công ty/);
+});
+test('Happy path: exact document/new-form targets work without AI, blocked steps perform no mutation',async()=>{
+    const h=context(),c={currentCaseId:'IMP-2026-0009'};
+    await h.ui.executeStep(c,{case_id:c.currentCaseId,kind:'form',doctype:'Purchase Receipt',name:'MAT-PRE-2026-00008'});
+    await h.ui.executeStep(c,{case_id:c.currentCaseId,kind:'form',doctype:'Landed Cost Voucher',name:'MAT-LCV-2026-00010'});
+    assert.equal(JSON.stringify(h.routes),JSON.stringify([['Form','Purchase Receipt','MAT-PRE-2026-00008'],['Form','Landed Cost Voucher','MAT-LCV-2026-00010']]));
+    await h.ui.executeStep(c,{case_id:c.currentCaseId,kind:'new',doctype:'Trade Cost Sheet',defaults:{trade_case:c.currentCaseId}});
+    assert.equal(h.creates[0][1].trade_case,c.currentCaseId);
+    const before=h.routes.length;
+    await h.ui.executeStep(c,{case_id:c.currentCaseId,kind:'form',doctype:'Trade Warehouse Receipt',name:'TWHR',blocked:true});
+    await h.ui.executeStep(c,{case_id:'OTHER',kind:'form',doctype:'Trade Warehouse Receipt',name:'OTHER'});
+    assert.equal(h.routes.length,before);
+});
