@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import unittest
 
-from logistics_wizard.costing_engine.api import parse_cost_invoice_ai
+from logistics_wizard.costing_engine.api import (
+    add_cost_items_draft_from_ai,
+    clear_mock_cost_sheet_registry,
+    parse_cost_invoice_ai,
+    register_mock_cost_sheet,
+)
 from logistics_wizard.customs_engine.api import draft_customs_item_description_ai
 from logistics_wizard.document_engine.api import advise_case_document_checklist_ai
 
@@ -56,6 +61,38 @@ class TestAgentExtensionsAdapter(unittest.TestCase):
         )
         self.assertTrue(res["ok"])
         self.assertEqual(res["items"][0]["item_code"], "A1")
+
+    def test_add_cost_items_draft_from_ai_appends_draft_and_blocks_submitted_or_closed(self):
+        clear_mock_cost_sheet_registry()
+        register_mock_cost_sheet(
+            "IMP-TEST-01",
+            {
+                "name": "TCS-TEST-01",
+                "trade_case": "IMP-TEST-01",
+                "docstatus": 0,
+                "case_status": "Customs Clearance",
+                "cost_items": [],
+            },
+        )
+        ok_res = add_cost_items_draft_from_ai(
+            case_id="IMP-TEST-01",
+            cost_sheet_name="TCS-TEST-01",
+            items=[{"cost_type": "Freight", "cost_description": "Ocean Freight", "actual_cost": 1250, "currency": "USD"}],
+        )
+        self.assertTrue(ok_res["ok"])
+        self.assertEqual(ok_res["added_count"], 1)
+        self.assertEqual(ok_res["status"], "Draft")
+
+        register_mock_cost_sheet(
+            "IMP-TEST-SUB",
+            {"name": "TCS-TEST-SUB", "trade_case": "IMP-TEST-SUB", "docstatus": 1, "cost_items": []},
+        )
+        blocked_sub = add_cost_items_draft_from_ai(
+            cost_sheet_name="TCS-TEST-SUB",
+            items=[{"cost_type": "Port", "actual_cost": 100}],
+        )
+        self.assertFalse(blocked_sub["ok"])
+        clear_mock_cost_sheet_registry()
 
 
 if __name__ == "__main__":

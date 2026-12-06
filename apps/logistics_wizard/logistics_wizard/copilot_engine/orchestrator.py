@@ -845,6 +845,7 @@ def handle_copilot_query(
     last_facts["attachments"] = active_attachments
     llm_meta: Dict[str, Any] = {}
     agent_used = "orchestrator"
+    nlq_payload: Optional[Dict[str, Any]] = None
 
     # 4. Dispatch strictly across the 4 branches
     if route == "DIRECT_CHAT":
@@ -884,7 +885,15 @@ def handle_copilot_query(
                 llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
                 answer_html = nlq_res["answer_html"]
                 dt = nlq_res.get("doctype") or "Trade Case"
-                total_matched = (nlq_res.get("summary_stats") or {}).get("total_matched", 0)
+                stats = nlq_res.get("summary_stats") or {}
+                total_matched = stats.get("total_matched", 0)
+                nlq_payload = {
+                    "doctype": dt,
+                    "query_plan": nlq_res.get("query_plan") or {},
+                    "rows": list(nlq_res.get("rows") or [])[:50],
+                    "groups": list(stats.get("groups") or [])[:50],
+                    "total_matched": total_matched,
+                }
                 sources.append(
                     {
                         "id": "ERP-NLQ",
@@ -1178,4 +1187,5 @@ def handle_copilot_query(
         "answer": answer_html,
         "thinking": thinking_text,
         "sources": sources,
+        "nlq_payload": nlq_payload,
     }

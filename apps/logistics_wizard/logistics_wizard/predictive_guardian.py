@@ -326,6 +326,7 @@ def analyze_shipment_risk_ai(
         return {
             "ok": True,
             "shipment": shipment_name,
+            "trade_case": str(s_dict.get("trade_case") or ""),
             "predictive_delay": pred,
             "free_time_guardian": guard,
             "risk_summary": ai_res.get("risk_summary") or "",
@@ -350,6 +351,7 @@ def analyze_shipment_risk_ai(
     return {
         "ok": True,
         "shipment": shipment_name,
+        "trade_case": str(s_dict.get("trade_case") or ""),
         "predictive_delay": pred,
         "free_time_guardian": guard,
         "risk_summary": guard.get("message") or "",

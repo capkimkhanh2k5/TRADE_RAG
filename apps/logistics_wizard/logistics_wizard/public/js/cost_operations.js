@@ -27,16 +27,21 @@
         root.jQuery(document).off('click.m4InvoiceAi','.m4-btn-ai-parse-invoice').on('click.m4InvoiceAi','.m4-btn-ai-parse-invoice',function(e){
             e.stopPropagation();
             const btn=root.jQuery(this);
-            openInvoiceParserDialog(btn.attr('data-sheet')||'', btn.attr('data-currency')||'USD');
+            openInvoiceParserDialog(btn.attr('data-case')||controller.currentCaseId||'', btn.attr('data-sheet')||'', btn.attr('data-currency')||'USD', controller);
         });
     }
-    function openInvoiceParserDialog(sheetName, defaultCurrency){
+    const isDeductibleVat=it=>{
+        const ctype=String((it&&it.cost_type)||'').trim().toLowerCase();
+        const desc=(String((it&&it.cost_description)||'')+' '+String((it&&it.remarks)||'')).toLowerCase();
+        return ctype==='tax' && /\b(vat|gtgt|value\s*added)\b|giá\s*trị\s*gia\s*tăng/i.test(desc);
+    };
+    function openInvoiceParserDialog(caseId, sheetName, defaultCurrency, controller){
         const dialog=new frappe.ui.Dialog({
             title:'AI Bóc tách Hóa đơn / Debit Note (Xem trước)',
             size:'large',
             fields:[
                 {fieldname:'invoice_text',fieldtype:'Small Text',label:'Dán nội dung Debit Note / Invoice cần bóc tách',reqd:1,
-                    description:'AI sẽ nhận diện các dòng phí gốc theo chuẩn VAS 02 (bỏ qua Subtotal/Total để tránh đếm trùng và cảnh báo VAT được khấu trừ).'},
+                    description:'AI sẽ nhận diện các dòng phí gốc theo chuẩn VAS 02 (bỏ qua Subtotal/Total để tránh đếm trùng và tự bỏ tick VAT 1331 được khấu trừ).'},
                 {fieldname:'preview_area',fieldtype:'HTML'}
             ],
             primary_action_label:'Phân tích hóa đơn (Xem trước)',
@@ -57,19 +62,55 @@
                         }
                         const items=res.items||[];
                         const warnings=res.warnings||[];
+                        const vatCount=items.filter(isDeductibleVat).length;
                         const tableHtml=items.length
-                            ? '<div style="overflow-x:auto;margin-top:8px;"><table class="table table-bordered table-sm" style="font-size:12.5px;"><thead><tr><th>Loại phí</th><th>Diễn giải</th><th>Nhà cung cấp</th><th>Số HĐ</th><th>Tiền tệ</th><th style="text-align:right;">Thực chi</th><th>Độ tin cậy</th></tr></thead><tbody>'
-                                +items.map(it=>'<tr><td><strong>'+esc(it.cost_type||'Other')+'</strong></td><td>'+esc(it.cost_description||'')+'</td><td>'+esc(it.service_provider||'—')+'</td><td><code>'+esc(it.invoice_number||'—')+'</code></td><td>'+esc(it.currency||defaultCurrency)+'</td><td style="text-align:right;font-weight:600;">'+esc(money(it.actual_cost||0,it.currency||defaultCurrency))+'</td><td>'+esc(it.confidence||'Medium')+'</td></tr>').join('')
+                            ? '<div style="overflow-x:auto;margin-top:8px;"><table class="table table-bordered table-sm" style="font-size:12.5px;"><thead><tr><th style="width:36px;text-align:center;"><input type="checkbox" class="m4-inv-check-all" title="Chọn tất cả"/></th><th>Loại phí</th><th>Diễn giải</th><th>Nhà cung cấp</th><th>Số HĐ</th><th>Tiền tệ</th><th style="text-align:right;">Thực chi</th><th>Độ tin cậy</th></tr></thead><tbody>'
+                                +items.map((it,idx)=>{
+                                    const vat=isDeductibleVat(it);
+                                    const badge=vat?' <span style="display:inline-block;padding:1px 6px;border-radius:8px;font-size:10.5px;font-weight:600;color:#92400e;background:#fffbeb;border:1px solid #fde68a;">VAT 1331 · Không tính LCV (VAS 02)</span>':'';
+                                    return '<tr'+(vat?' style="background:#fffbeb;"':'')+'><td style="text-align:center;"><input type="checkbox" class="m4-inv-row-chk" data-idx="'+idx+'" '+(vat?'':'checked')+'/></td><td><strong>'+esc(it.cost_type||'Other')+'</strong></td><td>'+esc(it.cost_description||'')+badge+'</td><td>'+esc(it.service_provider||'—')+'</td><td><code>'+esc(it.invoice_number||'—')+'</code></td><td>'+esc(it.currency||defaultCurrency)+'</td><td style="text-align:right;font-weight:600;">'+esc(money(it.actual_cost||0,it.currency||defaultCurrency))+'</td><td>'+esc(it.confidence||'Medium')+'</td></tr>';
+                                }).join('')
                                 +'</tbody></table></div>'
                             : '<div class="alert alert-warning" style="margin-top:8px;">Không tìm thấy dòng chi phí hợp lệ trong nội dung đã dán.</div>';
+                        const vasNote=vatCount?'<div style="margin-top:6px;padding:7px 10px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:12px;color:#92400e;"><strong>VAS 02 / TK 1331:</strong> Hệ thống đã tự động bỏ tick '+vatCount+' dòng thuế GTGT (VAT) để tránh cộng vào giá vốn phân bổ LCV.</div>':'';
                         const warnHtml=warnings.length
                             ? '<div style="margin-top:8px;padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:12px;color:#92400e;"><strong>Cảnh báo kế toán &amp; đối soát:</strong><ul style="margin:4px 0 0 18px;padding:0;">'+warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>'
                             : '';
-                        const openSheetHtml=sheetName
-                            ? '<div style="margin-top:8px;text-align:right;"><button type="button" class="btn btn-xs btn-default m4-open-sheet-btn"><i class="fa fa-external-link"></i> Mở '+esc(sheetName)+' để đối chiếu nhập liệu</button></div>'
+                        const applyBar=items.length
+                            ? '<div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">'
+                                +(sheetName?'<button type="button" class="btn btn-xs btn-default m4-open-sheet-btn"><i class="fa fa-external-link"></i> Mở '+esc(sheetName)+'</button>':'')
+                                +'<button type="button" class="btn btn-xs btn-primary m4-apply-parsed-items-btn"><i class="fa fa-plus-circle"></i> Thêm dòng đã chọn vào Cost Sheet (Bản nháp)</button></div><div id="m4-apply-invoice-msg" style="margin-top:6px;"></div>'
                             : '';
-                        $wrap.html('<div style="padding:8px 10px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:6px;color:#0f766e;font-size:12px;margin-top:8px;"><strong>Xem trước Read-Only:</strong> Chưa tự động ghi vào cơ sở dữ liệu. Kiểm tra lại trước khi nhập vào Trade Cost Sheet.</div>'+tableHtml+warnHtml+openSheetHtml);
+                        $wrap.html('<div style="padding:8px 10px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:6px;color:#0f766e;font-size:12px;margin-top:8px;"><strong>Xem trước Read-Only:</strong> Kiểm tra và chọn dòng hợp lệ trước khi thêm vào Trade Cost Sheet ở trạng thái Nháp.</div>'+tableHtml+vasNote+warnHtml+applyBar);
+                        $wrap.find('.m4-inv-check-all').on('change',function(){$wrap.find('.m4-inv-row-chk').prop('checked',root.jQuery(this).is(':checked'));});
                         $wrap.find('.m4-open-sheet-btn').off('click').on('click',()=>{dialog.hide();frappe.set_route('Form','Trade Cost Sheet',sheetName);});
+                        $wrap.find('.m4-apply-parsed-items-btn').off('click').on('click',function(){
+                            const selected=[];
+                            $wrap.find('.m4-inv-row-chk:checked').each(function(){
+                                const item=items[Number(root.jQuery(this).attr('data-idx'))];
+                                if(item)selected.push(item);
+                            });
+                            if(!selected.length){frappe.msgprint('Hãy chọn ít nhất 1 dòng chi phí hợp lệ.');return;}
+                            const applyBtn=root.jQuery(this);
+                            applyBtn.prop('disabled',true);
+                            frappe.call({
+                                method:API+'add_cost_items_draft_from_ai',
+                                args:{case_id:caseId||undefined,cost_sheet_name:sheetName||undefined,items:JSON.stringify(selected)},
+                                type:'POST',
+                                callback(ar){
+                                    applyBtn.prop('disabled',false);
+                                    const out=ar&&ar.message;
+                                    if(!out||!out.ok){
+                                        $wrap.find('#m4-apply-invoice-msg').html('<div class="alert alert-danger" style="padding:6px 10px;font-size:12px;">'+esc((out&&out.error)||'Không thể thêm dòng nháp vào Cost Sheet.')+'</div>');
+                                        return;
+                                    }
+                                    $wrap.find('#m4-apply-invoice-msg').html('<div class="alert alert-success" style="padding:6px 10px;font-size:12px;">Đã thêm <strong>'+esc(out.added_count)+'</strong> dòng bản nháp vào <strong>'+esc(out.cost_sheet_name)+'</strong> (Chưa duyệt).</div>');
+                                    frappe.show_alert({message:'Đã thêm '+out.added_count+' dòng nháp vào '+out.cost_sheet_name,indicator:'green'});
+                                    if(controller && controller.load_data && (caseId||out.case_id))controller.load_data(caseId||out.case_id);
+                                },
+                                error(){applyBtn.prop('disabled',false);}
+                            });
+                        });
                     }
                 });
             }
@@ -221,7 +262,7 @@
             if(root.LogisticsBusinessAI){
                 const allocHeader = allocWrap.find('h4').first().parent().parent();
                 if(allocHeader.length){
-                    const parseBtn = `<button class="btn btn-xs btn-default m4-btn-ai-parse-invoice" data-sheet="${esc(c.cost_sheet_name||'')}" data-currency="${esc(curr)}"><i class="fa fa-file-text-o"></i> AI bóc tách hóa đơn chi phí</button>`;
+                    const parseBtn = `<button class="btn btn-xs btn-default m4-btn-ai-parse-invoice" data-case="${esc(c.case_id||'')}" data-sheet="${esc(c.cost_sheet_name||'')}" data-currency="${esc(curr)}"><i class="fa fa-file-text-o"></i> AI bóc tách hóa đơn chi phí</button>`;
                     allocHeader.append('<div class="m46-cost-ai" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;padding-top:6px;border-top:1px dashed #e2e8f0"><span class="text-muted" style="font-size:11.5px">AI đối chiếu dữ liệu nguồn, đề xuất phân bổ hoặc bóc tách Debit Note.</span><div style="display:flex;gap:6px;flex-wrap:wrap;">'+parseBtn+root.LogisticsBusinessAI.button('cost',c.case_id,c.cost_sheet_name||'','AI phân tích & đề xuất phân bổ')+'</div></div>');
                 }
             }
@@ -233,7 +274,7 @@
                 (p.evidence_complete?'<table class="table tc-table">'+rows.map(([label,value],i)=>'<tr'+(i===3?' class="m4-profit-total"':'')+'><td>'+esc(label)+'</td><td class="text-right">'+esc(money(value,curr,c.summary?.precision??2))+'</td></tr>').join('')+'</table>':
                 '<p class="text-warning">'+esc(p.evidence_message||'Chưa đủ chứng từ thực tế để xác minh lợi nhuận.')+'</p>')).show();
             const openSheetBtn = c.cost_sheet_name ? `<button class="btn btn-xs btn-default" id="m4-btn-open-export-sheet">Mở ${esc(c.cost_sheet_name)}</button>` : '';
-            const parseBtn = `<button class="btn btn-xs btn-default m4-btn-ai-parse-invoice" data-sheet="${esc(c.cost_sheet_name||'')}" data-currency="${esc(curr)}"><i class="fa fa-file-text-o"></i> AI bóc tách hóa đơn chi phí</button>`;
+            const parseBtn = `<button class="btn btn-xs btn-default m4-btn-ai-parse-invoice" data-case="${esc(c.case_id||'')}" data-sheet="${esc(c.cost_sheet_name||'')}" data-currency="${esc(curr)}"><i class="fa fa-file-text-o"></i> AI bóc tách hóa đơn chi phí</button>`;
             const aiBtn = root.LogisticsBusinessAI ? root.LogisticsBusinessAI.button('cost',c.case_id,c.cost_sheet_name||'','AI phân tích chi phí xuất khẩu') : '';
             allocWrap.after(`<div id="m4-export-summary-bar" class="m4-export-bar"><div><strong>Lô xuất khẩu:</strong> Không áp dụng phân bổ giá vốn nhập kho LCV. Xem hiệu quả biên lợi nhuận ở cột bên phải.</div><div class="m46-actions-right">${openSheetBtn}${parseBtn}${aiBtn}</div></div>`);
             $('#m4-btn-open-export-sheet').off('click.m4').on('click.m4',()=>{if(c.cost_sheet_name)frappe.set_route('Form','Trade Cost Sheet',c.cost_sheet_name);});

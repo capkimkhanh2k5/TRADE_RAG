@@ -3122,16 +3122,32 @@ class ShipmentTrackingHub {
                 const pred = res.predictive_delay || {};
                 const guard = res.free_time_guardian || {};
                 const actions = res.recommended_actions || [];
+                const mapRoleDept = (role) => {
+                    const r = String(role || '').toLowerCase();
+                    if (r.includes('kho') || r.includes('warehouse')) return 'Warehouse';
+                    if (r.includes('hải quan') || r.includes('customs')) return 'Customs';
+                    if (r.includes('kế toán') || r.includes('accounting')) return 'Accounting';
+                    if (r.includes('mua') || r.includes('procurement') || r.includes('purchasing')) return 'Procurement';
+                    if (r.includes('quản lý') || r.includes('management')) return 'Management';
+                    return 'Logistics';
+                };
                 const actionsHtml = actions.length
                     ? `<div style="margin-top:10px;">
                         <strong>Đầu việc phối hợp đề xuất (chưa tự động tạo):</strong>
-                        <ul style="margin:6px 0 0 18px;padding:0;">${actions.map(a =>
-                            `<li style="margin-bottom:4px;"><b>[${esc(a.urgency || 'Medium')}] ${esc(a.owner_role || '')}:</b> ${esc(a.title || '')}` +
-                            (a.rationale ? ` — <span style="color:#475569;">${esc(a.rationale)}</span>` : '') +
-                            `</li>`
+                        <ul style="margin:6px 0 0 0;padding:0;list-style:none;">${actions.map((a, idx) =>
+                            `<li style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;">
+                                <div><b>[${esc(a.urgency || 'Medium')}] ${esc(a.owner_role || '')}:</b> ${esc(a.title || '')}` +
+                                (a.rationale ? ` — <span style="color:#475569;">${esc(a.rationale)}</span>` : '') +
+                                `</div>
+                                <button type="button" class="btn btn-xs btn-default lw-trk-create-action" data-idx="${idx}" style="white-space:nowrap;"><i class="fa fa-plus-square-o"></i> Soạn việc</button>
+                            </li>`
                         ).join('')}</ul>
                        </div>`
                     : '';
+                const toolbarHtml = `<div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-xs btn-default lw-trk-create-exc"><i class="fa fa-exclamation-triangle"></i> Tạo cảnh báo DEM/DET (Nháp)</button>
+                    ${res.partner_message_draft ? '<button type="button" class="btn btn-xs btn-default lw-trk-mailto"><i class="fa fa-envelope-o"></i> Mở Email nháp</button>' : ''}
+                </div>`;
                 const bannerColor = guard.at_risk ? '#991b1b' : (pred.risk_level === 'High' ? '#92400e' : '#0f766e');
                 const bannerBg = guard.at_risk ? '#fef2f2' : (pred.risk_level === 'High' ? '#fffbeb' : '#f0fdfa');
                 const d = new frappe.ui.Dialog({
@@ -3145,7 +3161,7 @@ class ShipmentTrackingHub {
                                 <div><b>Dự báo trễ:</b> ${pred.predicted_delay_days ?? 0} ngày (${esc(pred.risk_level || 'Low')}) &bull; <b>DEM/DET:</b> ${esc(guard.message || '')}</div>
                             </div>
                             <div style="font-size:13px;line-height:1.55;color:#1e293b;">${res.analysis_html || ''}</div>
-                            ${actionsHtml}`
+                            ${actionsHtml}${toolbarHtml}`
                         },
                         {
                             fieldname: 'partner_message_draft',
@@ -3170,6 +3186,35 @@ class ShipmentTrackingHub {
                     }
                 });
                 d.show();
+                const $w = d.fields_dict.summary_area.$wrapper;
+                const caseId = res.trade_case || '';
+                $w.find('.lw-trk-create-action').on('click', async function () {
+                    const act = actions[Number($(this).attr('data-idx'))];
+                    if (!act) return;
+                    await frappe.require('exception_operations.bundle.js');
+                    window.LogisticsExceptionUI.newAction(caseId, null, {
+                        action_title: act.title || '',
+                        department: mapRoleDept(act.owner_role),
+                        priority: ['Low', 'Medium', 'High', 'Urgent'].includes(act.urgency) ? act.urgency : 'Medium',
+                        notes: act.rationale || ''
+                    });
+                });
+                $w.find('.lw-trk-create-exc').on('click', function () {
+                    frappe.new_doc('Shipment Exception', {
+                        trade_case: caseId || undefined,
+                        shipment_tracking: shipmentName,
+                        exception_type: 'Delay',
+                        severity: (guard.at_risk || pred.risk_level === 'High') ? 'High' : 'Warning',
+                        title: `Cảnh báo rủi ro hành trình / DEM-DET (${shipmentName})`.slice(0, 140),
+                        description: `${pred.predicted_delay_days ?? 0} ngày (${pred.risk_level || 'Low'}) — ${guard.message || ''}`
+                    });
+                });
+                $w.find('.lw-trk-mailto').on('click', function () {
+                    const draft = (d.get_value('partner_message_draft') || res.partner_message_draft || '').trim();
+                    const subj = encodeURIComponent(`[DEM/DET & Schedule Follow-up] ${shipmentName}`);
+                    const body = encodeURIComponent(draft);
+                    window.open(`mailto:?subject=${subj}&body=${body}`, '_blank');
+                });
             }
         });
     }
@@ -4678,6 +4723,51 @@ class EmbeddedLogisticsAICopilot {
                 self.wrapper.unifiedHub.switch_tab('tracking');
             }
         });
+
+        // Analytics NLQ Export CSV
+        $root.off('click' + ns, '.btn-copilot-export-csv').on('click' + ns, '.btn-copilot-export-csv', function () {
+            const mId = $(this).attr('data-msg-id');
+            const payload = (self._msgPayloads && self._msgPayloads[mId] && self._msgPayloads[mId].nlq_payload) || {};
+            const dataRows = (payload.groups && payload.groups.length) ? payload.groups : (payload.rows || []);
+            if (!dataRows.length) {
+                frappe.show_alert({ message: __('Không có dữ liệu bảng để xuất CSV.'), indicator: 'orange' });
+                return;
+            }
+            const cols = Object.keys(dataRows[0]);
+            const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+            const lines = [cols.map(csvCell).join(',')];
+            dataRows.forEach(r => lines.push(cols.map(c => csvCell(r[c])).join(',')));
+            const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${String(payload.doctype || 'analytics').toLowerCase().replace(/\s+/g, '_')}_export.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            frappe.show_alert({ message: __('Đã xuất file CSV thành công!'), indicator: 'green' });
+        });
+
+        // Analytics NLQ Open Filtered List
+        $root.off('click' + ns, '.btn-copilot-open-nlq-list').on('click' + ns, '.btn-copilot-open-nlq-list', function () {
+            const mId = $(this).attr('data-msg-id');
+            const payload = (self._msgPayloads && self._msgPayloads[mId] && self._msgPayloads[mId].nlq_payload) || {};
+            if (!payload.doctype || typeof frappe === 'undefined' || !frappe.set_route) return;
+            const routeFilters = {};
+            const rawFilters = (payload.query_plan && payload.query_plan.filters) || [];
+            rawFilters.forEach(f => {
+                if (!f || !f.field) return;
+                if (f.op === '=' || !f.op) {
+                    routeFilters[f.field] = f.value;
+                } else {
+                    routeFilters[f.field] = [f.op, f.value];
+                }
+            });
+            frappe.route_options = routeFilters;
+            if (self.isPopup) $('#logistics-ai-drawer').fadeOut(150);
+            frappe.set_route('List', payload.doctype);
+        });
     }
 
     send_message(prompt) {
@@ -5037,7 +5127,16 @@ class EmbeddedLogisticsAICopilot {
         const icoCost = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>';
         const icoShip = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"></path><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"></path></svg>';
 
+        this._msgPayloads = this._msgPayloads || {};
+        this._msgPayloads[msgId] = data;
+
         const actionBtns = [];
+        if (data.nlq_payload && ((data.nlq_payload.groups && data.nlq_payload.groups.length) || (data.nlq_payload.rows && data.nlq_payload.rows.length))) {
+            actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-export-csv" data-msg-id="${msgId}"><i class="fa fa-download"></i> Xuất CSV</button>`);
+            if (data.nlq_payload.doctype) {
+                actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-open-nlq-list" data-msg-id="${msgId}"><i class="fa fa-list"></i> Mở danh sách ${frappe.utils.escape_html(data.nlq_payload.doctype)}</button>`);
+            }
+        }
         if (data.route === 'ERP_DATA' || data.route === 'HYBRID_ERP_RAG') {
             actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-cost">${icoCost} Bảng chi phí</button>`);
             actionBtns.push(`<button type="button" class="lw-chat-action-btn btn-copilot-view-tracking">${icoShip} Tra cứu hành trình</button>`);

@@ -44,20 +44,30 @@
                                 const res=r&&r.message;
                                 if(!res||!res.ok||!(res.items||[]).length){frappe.msgprint(frappe.utils.escape_html((res&&res.error)||'Không bóc tách được dòng chi phí.'));return;}
                                 const esc=v=>frappe.utils.escape_html(String(v==null?'':v));
-                                const rowsHtml=res.items.map(it=>`<tr><td>${esc(it.cost_type)}</td><td>${esc(it.cost_description)}</td><td>${esc(it.service_provider)}</td><td>${esc(it.invoice_number)}</td><td style="text-align:right;">${esc(it.actual_cost)} ${esc(it.currency)}</td></tr>`).join('');
+                                const isVat=it=>String(it.cost_type||'').toLowerCase()==='tax' && /\b(vat|gtgt|value\s*added)\b|giá\s*trị\s*gia\s*tăng/i.test((it.cost_description||'')+' '+(it.remarks||''));
+                                const rowsHtml=res.items.map((it,idx)=>{
+                                    const vat=isVat(it);
+                                    const badge=vat?' <span style="display:inline-block;padding:1px 6px;border-radius:8px;font-size:10.5px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;">VAT 1331 · Không tính LCV</span>':'';
+                                    return `<tr${vat?' style="background:#fffbeb;"':''}><td style="text-align:center;"><input type="checkbox" class="tcs-ai-row-chk" data-idx="${idx}" ${vat?'':'checked'}></td><td>${esc(it.cost_type)}</td><td>${esc(it.cost_description)}${badge}</td><td>${esc(it.service_provider)}</td><td>${esc(it.invoice_number)}</td><td style="text-align:right;">${esc(it.actual_cost)} ${esc(it.currency)}</td></tr>`;
+                                }).join('');
                                 const previewDlg=new frappe.ui.Dialog({
                                     title:'Xem trước Dòng chi phí AI bóc tách',
                                     size:'large',
-                                    fields:[{fieldname:'preview_html',fieldtype:'HTML',options:`<p style="color:#0f766e;"><b>Lưu ý:</b> Dữ liệu chỉ là bản nháp. Kiểm tra kỹ và bấm Lưu biểu mẫu sau khi chèn.</p><table class="table table-bordered table-condensed"><thead><tr><th>Loại chi phí</th><th>Mô tả</th><th>Nhà cung cấp</th><th>Số HĐ</th><th>Thực tế</th></tr></thead><tbody>${rowsHtml}</tbody></table>`}],
+                                    fields:[{fieldname:'preview_html',fieldtype:'HTML',options:`<p style="color:#0f766e;"><b>Lưu ý VAS 02:</b> Các dòng thuế GTGT (VAT 1331) đã được tự động bỏ chọn để tránh cộng nhầm vào giá vốn LCV. Kiểm tra kỹ và bấm Lưu biểu mẫu sau khi chèn.</p><table class="table table-bordered table-condensed"><thead><tr><th style="width:36px;text-align:center;">Chọn</th><th>Loại chi phí</th><th>Mô tả</th><th>Nhà cung cấp</th><th>Số HĐ</th><th>Thực tế</th></tr></thead><tbody>${rowsHtml}</tbody></table>`}],
                                     primary_action_label:'Chèn bản nháp vào bảng (Chưa lưu)',
                                     primary_action(){
-                                        res.items.forEach(it=>{
+                                        let added=0;
+                                        previewDlg.$wrapper.find('.tcs-ai-row-chk:checked').each(function(){
+                                            const it=res.items[Number($(this).attr('data-idx'))];
+                                            if(!it)return;
                                             const row=frm.add_child('cost_items');
                                             row.cost_type=it.cost_type;row.cost_description=it.cost_description;row.service_provider=it.service_provider;row.invoice_number=it.invoice_number;row.invoice_date=it.invoice_date||undefined;row.currency=it.currency;row.actual_cost=it.actual_cost;row.remarks=it.remarks;
+                                            added+=1;
                                         });
+                                        if(!added){frappe.msgprint('Vui lòng chọn ít nhất 1 dòng chi phí.');return;}
                                         frm.refresh_field('cost_items');
                                         previewDlg.hide();d.hide();
-                                        frappe.show_alert({message:'Đã thêm các dòng chi phí bản nháp. Vui lòng kiểm tra và Lưu.',indicator:'blue'});
+                                        frappe.show_alert({message:`Đã thêm ${added} dòng chi phí bản nháp. Vui lòng kiểm tra và Lưu.`,indicator:'blue'});
                                     }
                                 });
                                 previewDlg.show();

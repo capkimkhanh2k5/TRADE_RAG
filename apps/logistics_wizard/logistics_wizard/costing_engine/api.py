@@ -872,3 +872,125 @@ def parse_cost_invoice_ai(
         client_fn = parse_cost_invoice
 
     return client_fn(invoice_text, default_currency)
+
+
+@_frappe_whitelist(write=True)
+def add_cost_items_draft_from_ai(
+    case_id: Optional[str] = None,
+    cost_sheet_name: Optional[str] = None,
+    items: Any = None,
+    exchange_rate: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Append AI-parsed cost lines as Draft rows on a Draft Trade Cost Sheet (never submits)."""
+    parsed_items = items
+    if isinstance(items, str):
+        try:
+            parsed_items = json.loads(items)
+        except Exception:
+            return {"ok": False, "error": "Danh sách dòng chi phí không hợp lệ."}
+
+    if not isinstance(parsed_items, list) or not parsed_items:
+        return {"ok": False, "error": "Chưa có dòng chi phí nào được chọn để thêm."}
+
+    clean_rows: List[Dict[str, Any]] = []
+    for raw in parsed_items[:30]:
+        if not isinstance(raw, dict):
+            continue
+        ctype = str(raw.get("cost_type") or "").strip() or "Other"
+        try:
+            act_val = float(raw.get("actual_cost") or 0.0)
+        except (TypeError, ValueError):
+            act_val = 0.0
+        if act_val < 0:
+            return {"ok": False, "error": f"Số tiền thực chi không hợp lệ ở dòng {ctype}."}
+        clean_rows.append(
+            {
+                "cost_type": ctype,
+                "cost_description": str(raw.get("cost_description") or ctype)[:240],
+                "service_provider": str(raw.get("service_provider") or "").strip() or None,
+                "invoice_number": str(raw.get("invoice_number") or "").strip()[:100],
+                "invoice_date": raw.get("invoice_date") or None,
+                "currency": str(raw.get("currency") or "").strip(),
+                "estimated_cost": 0.0,
+                "actual_cost": act_val,
+                "estimated_amount": 0.0,
+                "actual_amount": act_val,
+                "remarks": str(raw.get("remarks") or "").strip()[:500],
+                "status": "Draft",
+            }
+        )
+
+    if not clean_rows:
+        return {"ok": False, "error": "Không có dòng chi phí hợp lệ để thêm."}
+
+    if _is_frappe_cost_db_ready():
+        from logistics_wizard.costing_engine.operations import active_sheet, case_doc, permission, sheet_doc
+
+        doc = None
+        if cost_sheet_name:
+            doc = sheet_doc(cost_sheet_name)
+        elif case_id:
+            tc_doc = case_doc(case_id)
+            if getattr(tc_doc, "status", "") in ("Closed", "Completed", "Cancelled"):
+                return {"ok": False, "error": "Hồ sơ đã đóng/hủy; không thể thêm dòng chi phí mới."}
+            doc = active_sheet(case_id)
+
+        if doc is None:
+            return {"ok": False, "error": "Chưa tìm thấy Trade Cost Sheet nháp cho hồ sơ này."}
+
+        permission(doc, "write")
+        if int(getattr(doc, "docstatus", 0) or 0) != 0:
+            return {"ok": False, "error": "Trade Cost Sheet đã duyệt hoặc đã hủy; không thể chỉnh sửa."}
+
+        tc_status = frappe.db.get_value("Trade Case", doc.trade_case, "status")
+        if tc_status in ("Closed", "Completed", "Cancelled"):
+            return {"ok": False, "error": "Hồ sơ đã đóng/hủy; không thể thêm dòng chi phí mới."}
+
+        existing_summary = format_case_cost_summary(doc)
+        if existing_summary.get("lcv_docstatus") == 1:
+            return {"ok": False, "error": "Hồ sơ đã có Landed Cost Voucher được duyệt; không thể chèn thêm dòng."}
+
+        base_currency = frappe.get_cached_value("Company", doc.company, "default_currency")
+        for row in clean_rows:
+            if row["service_provider"] and not frappe.db.exists("Supplier", row["service_provider"]):
+                row["service_provider"] = None
+            row_curr = row["currency"] or doc.currency
+            row["currency"] = row_curr
+            if row_curr == base_currency:
+                row["exchange_rate"] = 1.0
+            elif exchange_rate is not None:
+                row["exchange_rate"] = float(exchange_rate)
+            elif row_curr == doc.currency and getattr(doc, "conversion_rate", None):
+                row["exchange_rate"] = float(doc.conversion_rate)
+            else:
+                return {
+                    "ok": False,
+                    "error": f"Thiếu tỷ giá quy đổi từ {row_curr} sang {base_currency} cho dòng '{row['cost_description']}'.",
+                }
+            doc.append("cost_items", row)
+
+        doc.save()
+        return {
+            "ok": True,
+            "cost_sheet_name": doc.name,
+            "case_id": doc.trade_case,
+            "added_count": len(clean_rows),
+            "status": "Draft",
+        }
+
+    # In-memory / test registry fallback
+    target = _MOCK_COST_SHEET_REGISTRY.get(str(cost_sheet_name or case_id or "").strip())
+    if not isinstance(target, dict):
+        return {"ok": False, "error": "Chưa tìm thấy Trade Cost Sheet hợp lệ."}
+    if int(target.get("docstatus", 0) or 0) != 0:
+        return {"ok": False, "error": "Trade Cost Sheet đã duyệt hoặc đã hủy; không thể chỉnh sửa."}
+    if str(target.get("case_status") or "") in ("Closed", "Completed", "Cancelled"):
+        return {"ok": False, "error": "Hồ sơ đã đóng/hủy; không thể thêm dòng chi phí mới."}
+    target.setdefault("cost_items", []).extend(clean_rows)
+    return {
+        "ok": True,
+        "cost_sheet_name": target.get("name") or cost_sheet_name or "",
+        "case_id": target.get("trade_case") or case_id or "",
+        "added_count": len(clean_rows),
+        "status": "Draft",
+    }

@@ -43,6 +43,7 @@ class TestTrackingAgentAdapter(unittest.TestCase):
         )
         self.assertTrue(res["ok"])
         self.assertFalse(res["fallback_used"])
+        self.assertEqual(res["trade_case"], "IMP-2026-0001")
         self.assertEqual(res["free_time_guardian"]["status"], "WARNING_48H")
         self.assertTrue(res["free_time_guardian"]["at_risk"])
         self.assertEqual(captured["facts"]["predictive_delay"]["risk_level"], "Medium")
