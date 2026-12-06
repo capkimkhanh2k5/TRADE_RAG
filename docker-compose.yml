@@ -311,7 +311,7 @@ services:
         condition: on-failure
 
   cliproxyapi:
-    image: aiagent-cliproxyapi:8.0.29
+    image: aiagent-cliproxyapi:8.1.17
     build:
       context: ./apps/ai_service/ai_rag/config/cliproxyapi
     command: [ "./CLIProxyAPI", "-config", "/CLIProxyAPI/config/config.yaml" ]

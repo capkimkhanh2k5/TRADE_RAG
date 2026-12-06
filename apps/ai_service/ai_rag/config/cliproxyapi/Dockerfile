@@ -1,4 +1,4 @@
-FROM eceasy/cli-proxy-api:v8.0.29
+FROM eceasy/cli-proxy-api:v8.1.17
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \

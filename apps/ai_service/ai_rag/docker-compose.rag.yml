@@ -22,7 +22,7 @@ services:
       timeout: 3s
       retries: 20
   cliproxyapi:
-    image: aiagent-cliproxyapi:8.0.29
+    image: aiagent-cliproxyapi:8.1.17
     build:
       context: ./config/cliproxyapi
     command: ["./CLIProxyAPI", "-config", "/CLIProxyAPI/config/config.yaml"]
