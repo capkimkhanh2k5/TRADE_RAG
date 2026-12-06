@@ -29,24 +29,24 @@ class TaskProfile:
 
 
 TASK_PROFILES: Dict[str, TaskProfile] = {
-    "business_cost": TaskProfile("balanced", 0.1, 2000, 18.0, 30.0),
-    "business_warehouse": TaskProfile("balanced", 0.1, 2000, 18.0, 30.0),
-    "business_exception": TaskProfile("balanced", 0.1, 2000, 18.0, 30.0),
+    "business_cost": TaskProfile("balanced", 0.1, 2000, 22.0, 36.0),
+    "business_warehouse": TaskProfile("balanced", 0.1, 2000, 22.0, 36.0),
+    "business_exception": TaskProfile("balanced", 0.1, 2000, 22.0, 36.0),
     "case_digest": TaskProfile("fast", 0.1, 450, 6.0, 8.0),
     "case_onboarding": TaskProfile("balanced", 0.1, 1000, 15.0, 25.0),
     "doc_ocr": TaskProfile("balanced", 0.1, 1000, 15.0, 25.0),
     "chat_direct": TaskProfile("fast", 0.3, 600, 12.0, 20.0),
-    "chat_erp": TaskProfile("balanced", 0.1, 1000, 18.0, 30.0),
+    "chat_erp": TaskProfile("balanced", 0.1, 1000, 20.0, 34.0),
     "chat_hybrid": TaskProfile("deep", 0.1, None, 22.0, 35.0),
     "router_gate": TaskProfile("fast", 0.0, 250, 8.0, 12.0),
     "hs_rerank": TaskProfile("fast", 0.1, 700, 10.0, 15.0),
     "hs_compare": TaskProfile("fast", 0.1, 1400, 14.0, 20.0),
-    "analytics_plan": TaskProfile("balanced", 0.0, 900, 15.0, 25.0),
+    "analytics_plan": TaskProfile("fast", 0.0, 900, 12.0, 24.0),
     "analytics_summarize": TaskProfile("fast", 0.1, 1400, 12.0, 20.0),
-    "tracking_analyze": TaskProfile("balanced", 0.1, 1600, 15.0, 25.0),
-    "cost_invoice_parse": TaskProfile("balanced", 0.0, 1400, 15.0, 25.0),
-    "doc_checklist_advise": TaskProfile("balanced", 0.1, 1400, 15.0, 25.0),
-    "customs_draft_desc": TaskProfile("balanced", 0.1, 1400, 15.0, 25.0),
+    "tracking_analyze": TaskProfile("balanced", 0.1, 1600, 22.0, 36.0),
+    "cost_invoice_parse": TaskProfile("balanced", 0.0, 1400, 22.0, 36.0),
+    "doc_checklist_advise": TaskProfile("balanced", 0.1, 1400, 22.0, 36.0),
+    "customs_draft_desc": TaskProfile("balanced", 0.1, 1400, 22.0, 36.0),
 }
 
 

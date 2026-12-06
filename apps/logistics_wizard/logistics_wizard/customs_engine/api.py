@@ -790,18 +790,36 @@ def draft_customs_item_description_ai(
     declaration_name: Optional[str] = None,
     items: Optional[List[Dict[str, Any]]] = None,
     trade_type: str = "Import",
+    case_id: Optional[str] = None,
     *,
     client_fn: Optional[Callable[[List[Dict[str, Any]], str], Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Draft standardized VN customs item descriptions for specialist review (read-only advisory)."""
     target_items = list(items) if items is not None else []
     eff_trade_type = trade_type or "Import"
+    resolved_decl = declaration_name
 
-    if not target_items and declaration_name:
+    if not resolved_decl and not target_items and case_id:
         if is_frappe_db_ready():
-            if hasattr(frappe, "has_permission") and not frappe.has_permission("Customs Declaration", "read", declaration_name):
+            rows = frappe.get_list(
+                "Customs Declaration",
+                filters={"trade_case": case_id},
+                pluck="name",
+                order_by="modified desc",
+                limit=1,
+            )
+            if rows:
+                resolved_decl = str(rows[0])
+        else:
+            decls = in_memory_customs_store.list_by_case(case_id)
+            if decls:
+                resolved_decl = str(decls[-1].get("name") or "")
+
+    if not target_items and resolved_decl:
+        if is_frappe_db_ready():
+            if hasattr(frappe, "has_permission") and not frappe.has_permission("Customs Declaration", "read", resolved_decl):
                 frappe.throw("Bạn không có quyền xem Tờ khai Hải quan này.", frappe.PermissionError)
-            doc = frappe.get_doc("Customs Declaration", declaration_name)
+            doc = frappe.get_doc("Customs Declaration", resolved_decl)
             eff_trade_type = str(getattr(doc, "trade_type", eff_trade_type) or eff_trade_type)
             target_items = [
                 {
@@ -813,16 +831,28 @@ def draft_customs_item_description_ai(
                 for row in (getattr(doc, "items", None) or [])
             ]
         else:
-            decl = in_memory_customs_store.get(declaration_name) or {}
+            decl = in_memory_customs_store.get(resolved_decl) or {}
             eff_trade_type = str(decl.get("trade_type") or eff_trade_type)
             target_items = list(decl.get("items") or [])
+
+    if not target_items:
+        return {
+            "ok": False,
+            "declaration_name": resolved_decl or "",
+            "items": [],
+            "compliance_reminder": "",
+            "error": "Chưa có Tờ khai Hải quan hoặc mặt hàng nào để chuẩn hóa mô tả VNACCS.",
+        }
 
     if client_fn is None:
         from logistics_wizard.copilot_engine.agent_client import draft_customs_descriptions
 
         client_fn = draft_customs_descriptions
 
-    return client_fn(target_items, eff_trade_type)
+    result = client_fn(target_items, eff_trade_type)
+    if isinstance(result, dict) and resolved_decl and not result.get("declaration_name"):
+        result["declaration_name"] = resolved_decl
+    return result
 
 
 __all__ = [

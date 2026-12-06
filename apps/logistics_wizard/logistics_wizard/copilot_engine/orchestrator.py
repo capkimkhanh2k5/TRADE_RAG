@@ -18,7 +18,11 @@ import requests
 from .agent_client import compare_hs_candidates, synthesize_chat
 from .analytics_executor import is_multi_case_analytics_query, run_nlq_query
 from .erp_tools import collect_erp_context, resolve_case_id_from_query
-from .specialist_dispatch import dispatch_specialist_agent, select_specialist_agent
+from .specialist_dispatch import (
+    dispatch_specialist_agent,
+    select_specialist_agent,
+    should_override_hybrid_for_specialist,
+)
 from .llm_client import markdown_to_safe_html
 from .router_client import route_query
 from .session_store import (
@@ -809,6 +813,12 @@ def handle_copilot_query(
         if not resolved_case_id:
             route = "DEEP_RAG"
             downgraded_note = " -> không có mã hồ sơ ERPNext cụ thể nên hạ cấp an toàn về DEEP_RAG"
+
+    if route == "HYBRID_ERP_RAG" and resolved_case_id:
+        sp_candidate = select_specialist_agent(q, sub_tools, active_attachments)
+        if should_override_hybrid_for_specialist(q, sp_candidate):
+            route = "ERP_DATA"
+            downgraded_note = f" -> chuyên gia tác nghiệp nội bộ ({sp_candidate}) xử lý trực tiếp qua ERP_DATA"
 
     att_note = f" | đính kèm={len(active_attachments)}" if active_attachments else ""
     thinking_steps.append(

@@ -47,7 +47,7 @@ def plan_nlq_query(
     resp = (
         llm_fn(messages, json_schema=schema)
         if llm_fn is not None
-        else complete_task("analytics_plan", messages, json_schema=schema, json_mode=True)
+        else complete_task("analytics_plan", messages, json_mode=True)
     )
     meta = {
         "model": str((resp or {}).get("model") or ""),

@@ -136,6 +136,7 @@ class TestCoreAndApi(unittest.TestCase):
         md = (
             "## Tổng quan\n"
             "- Mục `8517.62.51` <script>alert(1)</script>\n"
+            "+ Mục dùng dấu cộng\n"
             "### Thứ tự xử lý\n"
             "1. Bước một\n"
             "2. Bước hai\n"
@@ -149,6 +150,7 @@ class TestCoreAndApi(unittest.TestCase):
         self.assertIn("<h4>Thứ tự xử lý</h4>", out)
         self.assertIn("<code>8517.62.51</code>", out)
         self.assertIn("<ul><li>", out)
+        self.assertIn("<li>Mục dùng dấu cộng</li>", out)
         self.assertIn("<ol><li>Bước một</li><li>Bước hai</li></ol>", out)
         self.assertIn("<table class=\"table table-bordered table-sm\">", out)
         self.assertIn("<td>By Value</td>", out)

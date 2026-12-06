@@ -54,6 +54,18 @@ _DIGEST_INTENT_RE = re.compile(
     r"\b(?:tóm\s*tắt\s*nhanh|executive\s*summary|tóm\s*tắt\s*lãnh\s*đạo|digest\s*hồ\s*sơ|tóm\s*tắt\s*tổng\s*quan)\b",
     re.IGNORECASE,
 )
+_RAG_LEGAL_OVERRIDE_RE = re.compile(
+    r"\b(?:mã\s*hs|hs\s*code|phân\s*loại\s*hàng|áp\s*mã|thông\s*tư|nghị\s*định|"
+    r"gir|chú\s*giải|biểu\s*thuế|thuế\s*suất|căn\s*cứ\s*pháp\s*lý|luật\s*hải\s*quan)\b",
+    re.IGNORECASE,
+)
+
+
+def should_override_hybrid_for_specialist(query: str, specialist: Optional[str]) -> bool:
+    """Return True when a pure ERP specialist task should run directly instead of HYBRID_ERP_RAG."""
+    if not specialist:
+        return False
+    return _RAG_LEGAL_OVERRIDE_RE.search(query or "") is None
 
 
 def select_specialist_agent(

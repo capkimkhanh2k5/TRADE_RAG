@@ -8,9 +8,9 @@
         exception: 'AI hỗ trợ sự cố'
     };
     const moduleBadges = {
-        cost: 'M4 · Chi phí & Phân bổ LCV',
-        warehouse: 'M5 · Tiếp nhận & Kiểm đếm kho',
-        exception: 'M6 · Sự cố & Công việc xử lý'
+        cost: 'Chi phí & Phân bổ LCV',
+        warehouse: 'Tiếp nhận & Kiểm đếm kho',
+        exception: 'Sự cố & Công việc xử lý'
     };
     const api = 'logistics_wizard.copilot_engine.business_tasks.';
 

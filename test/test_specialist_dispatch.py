@@ -7,6 +7,7 @@ import unittest
 from logistics_wizard.copilot_engine.specialist_dispatch import (
     dispatch_specialist_agent,
     select_specialist_agent,
+    should_override_hybrid_for_specialist,
 )
 
 
@@ -166,6 +167,32 @@ class TestSpecialistDispatch(unittest.TestCase):
             deps={"advise_case_document_checklist_ai": lambda cid: (_ for _ in ()).throw(RuntimeError("down"))},
         )
         self.assertFalse(boom["handled"])
+
+    def test_should_override_hybrid_for_pure_erp_specialists_but_not_legal_hs(self):
+        self.assertTrue(
+            should_override_hybrid_for_specialist(
+                "Chuẩn hóa mô tả khai báo VNACCS cho các mặt hàng của hồ sơ IMP-2026-0004",
+                "customs_drafter",
+            )
+        )
+        self.assertTrue(
+            should_override_hybrid_for_specialist(
+                "Rà soát checklist chứng từ theo điều kiện CIF của IMP-2026-0005",
+                "document_agent",
+            )
+        )
+        self.assertFalse(
+            should_override_hybrid_for_specialist(
+                "Chuẩn hóa mô tả và tra cứu mã HS kèm thuế suất nhập khẩu theo biểu thuế cho IMP-2026-0004",
+                "customs_drafter",
+            )
+        )
+        self.assertFalse(
+            should_override_hybrid_for_specialist(
+                "Chuẩn hóa mô tả khai báo VNACCS",
+                None,
+            )
+        )
 
 
 if __name__ == "__main__":

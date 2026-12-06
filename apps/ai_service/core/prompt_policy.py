@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 NO_TECHNICAL_LEAKAGE_RULE = (
-    "TUYỆT ĐỐI KHÔNG in tên biến, khóa JSON, giá trị boolean kỹ thuật, mã hằng số nội bộ "
-    "(như `stock_receipt_effective`, `lcv_capitalized`, `discrepancy_resolved`, `docstatus=1`, "
-    "`UNAPPROVED`, `RULE_*`, `GATE_*`, `next_steps`, `reason`) hoặc ký hiệu mã module/giai đoạn nội bộ "
-    "(như `M1`, `M2`, `M3`, `M4`, `M5`, `M6`, `M7`, `M4–M6`) vào văn bản trả lời cho người dùng; "
-    "luôn diễn đạt bằng ngôn ngữ nghiệp vụ tiếng Việt tự nhiên."
+    "TUYỆT ĐỐI KHÔNG in tên biến, khóa JSON, giá trị boolean kỹ thuật, chuỗi `key=value`, mã hằng số nội bộ "
+    "(như `stock_receipt_effective`, `lcv_capitalized`, `discrepancy_resolved`, `available_allocation_rules`, "
+    "`space_reserved=False`, `docstatus=1`, `docstatus = 2`, `UNAPPROVED`, `RULE_*`, `GATE_*`, `next_steps`, `reason`) "
+    "hoặc ký hiệu mã module/giai đoạn nội bộ (như `M1`, `M2`, `M3`, `M4`, `M5`, `M6`, `M7`, `M4–M6`) "
+    "vào văn bản trả lời cho người dùng; luôn diễn đạt bằng ngôn ngữ nghiệp vụ tiếng Việt tự nhiên."
 )
 
 ZERO_MUTATION_RULE = (

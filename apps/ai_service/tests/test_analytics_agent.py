@@ -83,6 +83,22 @@ class TestAnalyticsAgent(unittest.TestCase):
         )
         self.assertFalse(sqli["supported"])
 
+        alias_sort_and_multi_group = validate_and_sanitize_plan(
+            {
+                "supported": True,
+                "doctype": "Trade Case",
+                "fields": ["name", "currency", "status", "order_amount"],
+                "group_by": ["status", "currency"],
+                "aggregates": [{"op": "sum", "field": "order_amount", "alias": "total_order_amount"}],
+                "order_by": "total_order_amount",
+                "order_dir": "desc",
+            }
+        )
+        self.assertTrue(alias_sort_and_multi_group["supported"])
+        self.assertIsNone(alias_sort_and_multi_group["order_by"])
+        self.assertEqual(alias_sort_and_multi_group["group_by"], "currency")
+        self.assertIn("status", alias_sort_and_multi_group["fields"])
+
     def test_plan_and_summarize_nlq_and_v1_routes(self):
         plan_res = plan_nlq_query(
             "Liệt kê các lô đang trễ hơn 3 ngày",

@@ -286,27 +286,35 @@ def validate_and_sanitize_plan(raw_plan: Dict[str, Any]) -> Dict[str, Any]:
 
     group_by = raw_plan.get("group_by")
     if group_by is not None:
-        gb = str(group_by).strip()
-        if not gb:
-            group_by = None
-        elif not _is_safe_field(doctype, gb):
-            return {
-                "supported": False,
-                "unsupported_reason": f"Trường nhóm '{gb}' không hợp lệ trên '{doctype}'.",
-                "doctype": "",
-                "fields": [],
-                "filters": [],
-                "group_by": None,
-                "aggregates": [],
-                "order_by": None,
-                "order_dir": "desc",
-                "limit": 20,
-                "intent_summary": "",
-            }
+        if isinstance(group_by, list):
+            gb_parts = [str(p).strip() for p in group_by if str(p).strip()]
         else:
-            group_by = gb
-            if gb not in clean_fields:
-                clean_fields.append(gb)
+            raw_gb = str(group_by).strip()
+            if raw_gb and _UNSAFE_IDENT_RE.search(raw_gb):
+                gb_parts = [raw_gb]
+            else:
+                gb_parts = [p.strip() for p in raw_gb.split(",") if p.strip()] if raw_gb else []
+        if not gb_parts:
+            group_by = None
+        else:
+            for part in gb_parts:
+                if not _is_safe_field(doctype, part):
+                    return {
+                        "supported": False,
+                        "unsupported_reason": f"Trường nhóm '{part}' không hợp lệ trên '{doctype}'.",
+                        "doctype": "",
+                        "fields": [],
+                        "filters": [],
+                        "group_by": None,
+                        "aggregates": [],
+                        "order_by": None,
+                        "order_dir": "desc",
+                        "limit": 20,
+                        "intent_summary": "",
+                    }
+                if part not in clean_fields:
+                    clean_fields.append(part)
+            group_by = "currency" if "currency" in gb_parts else gb_parts[0]
 
     clean_aggs: List[Dict[str, str]] = []
     for agg in raw_plan.get("aggregates") or []:
@@ -336,10 +344,16 @@ def validate_and_sanitize_plan(raw_plan: Dict[str, Any]) -> Dict[str, Any]:
         safe_alias = re.sub(r"[^a-zA-Z0-9_]", "_", alias)[:48] or f"{op}_{field}"
         clean_aggs.append({"op": op, "field": field, "alias": safe_alias})
 
+    agg_aliases = {a["alias"] for a in clean_aggs}
+    if group_by:
+        agg_aliases.add("count")
+
     order_by = raw_plan.get("order_by")
     if order_by is not None:
         ob = str(order_by).strip()
         if not ob:
+            order_by = None
+        elif ob in agg_aliases:
             order_by = None
         elif not _is_safe_field(doctype, ob):
             return {

@@ -38,7 +38,7 @@ ANALYTICS_PLAN_PROMPT = (
     "2. Chỉ dùng phép tổng hợp (`aggregates.op`) thuộc [`count`, `sum`, `avg`, `min`, `max`].\n"
     "3. CHỐNG CỘNG GỘP ĐA TIỀN TỆ: Khi dùng `sum` hoặc `avg` trên trường tiền tệ (`order_amount`, `total_actual_cost`, `total_estimated_cost`, `actual_landed_cost`, `variance_amount`, `total_customs_value`, `total_duty_tax`, `export_revenue`, `export_net_profit`), BẮT BUỘC đặt `group_by: \"currency\"` (trừ khi câu hỏi đã lọc riêng 1 loại tiền) và đưa `currency` vào `fields` để không bao giờ cộng lẫn USD với VND.\n"
     "4. Với tên quốc gia, cảng, hãng tàu, đối tác dạng văn bản tự do (như Nhật Bản/Japan, Trung Quốc/China, Cát Lái), ưu tiên dùng toán tử `like` thay vì `=`.\n"
-    "5. `limit` tối đa 50. Nếu người dùng yêu cầu sửa/xóa dữ liệu hoặc hỏi bảng/chi tiết không nằm trong 6 DocType trên, đặt `supported=false` và giải thích ngắn gọn bằng tiếng Việt trong `unsupported_reason`.\n"
+    "5. `limit` tối đa 50. `order_by` CHỈ được đặt bằng tên trường gốc trong schema cho phép hoặc `null` (KHÔNG đặt theo `alias` tổng hợp). `group_by` chỉ đặt `null` hoặc đúng 1 tên trường (nếu cần thêm chiều thứ hai, đưa trường đó vào `fields`). Nếu người dùng yêu cầu sửa/xóa dữ liệu hoặc hỏi bảng/chi tiết không nằm trong 6 DocType trên, đặt `supported=false` và giải thích ngắn gọn bằng tiếng Việt trong `unsupported_reason`.\n"
     "6. Chỉ trả về đúng 1 JSON object hợp lệ theo schema: "
     '{"supported": true|false, "unsupported_reason": "", "doctype": "...", "fields": ["..."], '
     '"filters": [{"field": "...", "op": "=", "value": "..."}], "group_by": null|"...", '

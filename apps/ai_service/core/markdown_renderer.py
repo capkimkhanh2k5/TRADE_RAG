@@ -90,12 +90,12 @@ def markdown_to_safe_html(text: str) -> str:
             continue
 
         # Unordered list
-        if re.match(r"^[-*•]\s+", stripped):
+        if re.match(r"^[-*+•]\s+", stripped):
             if list_mode != "ul":
                 _close_list()
                 html_parts.append("<ul>")
                 list_mode = "ul"
-            item_txt = re.sub(r"^[-*•]\s+", "", stripped)
+            item_txt = re.sub(r"^[-*+•]\s+", "", stripped)
             html_parts.append(f"<li>{_inline(item_txt)}</li>")
             i += 1
             continue
