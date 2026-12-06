@@ -41,7 +41,7 @@ class ModelPreset:
 
 DEFAULT_MODEL_PRESET = "4-xhigh"
 MODEL_PRESETS = {
-    "4-xhigh": ModelPreset("Gemini 4 Hydrogen xHigh", "gemini-4-hydrogen-xhigh", "xhigh"),
+    "4-xhigh": ModelPreset("Gemini 4 Hydrogen xHigh", "gemini-4-hydrogen-high", "xhigh"),
     "3.8-high": ModelPreset("Gemini 3.8 Tiered High", "gemini-3.8-flash-tiered", "high"),
     "3.5-lite-high": ModelPreset("Gemini 3.5 Lite High", "gemini-3.5-flash-lite", "high"),
     "120b": ModelPreset("GPT-OSS 120B", "gpt-oss-120b-medium", "medium"),

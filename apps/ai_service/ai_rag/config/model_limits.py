@@ -16,7 +16,7 @@ class ModelLimits:
 
 
 MODEL_LIMITS = {
-    "gemini-4-hydrogen-xhigh": ModelLimits(
+    "gemini-4-hydrogen-high": ModelLimits(
         1_048_576,
         65_536,
         source="https://ai.google.dev/gemini-api/docs/models",

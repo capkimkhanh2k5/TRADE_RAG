@@ -100,7 +100,7 @@ def _dedupe(items: List[str]) -> List[str]:
 
 def resolve_cliproxy_models(*, fast: bool = False) -> List[str]:
     """Compatibility helper matching legacy fast/deep 2-tier CLIProxyAPI order."""
-    primary = (os.getenv("CLIPROXYAPI_MODEL") or "gemini-4-hydrogen-xhigh").strip()
+    primary = (os.getenv("CLIPROXYAPI_MODEL") or "gemini-4-hydrogen-high").strip()
     fallback = (os.getenv("CLIPROXYAPI_FALLBACK_MODEL") or "gemini-3.8-flash-tiered").strip()
     if fast:
         fast_primary = (os.getenv("COPILOT_FAST_LLM_MODEL") or "gemini-3.1-flash-lite").strip()
@@ -124,7 +124,7 @@ def resolve_task_models(task: str, *, fast: Optional[bool] = None) -> Dict[str, 
         or os.getenv("COPILOT_FAST_LLM_FALLBACK")
         or "gemini-3.1-flash-lite"
     ).strip()
-    deep_primary = (os.getenv("CLIPROXYAPI_MODEL") or "gemini-4-hydrogen-xhigh").strip()
+    deep_primary = (os.getenv("CLIPROXYAPI_MODEL") or "gemini-4-hydrogen-high").strip()
     deep_fallback = (os.getenv("CLIPROXYAPI_FALLBACK_MODEL") or "gemini-3.8-flash-tiered").strip()
     balanced_primary = (
         os.getenv("AI_AGENT_BALANCED_MODEL")

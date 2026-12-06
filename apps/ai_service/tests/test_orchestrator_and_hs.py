@@ -48,7 +48,7 @@ class TestOrchestratorAndHs(unittest.TestCase):
         def fake_llm(task, messages):
             captured["task"] = task
             captured["messages"] = messages
-            return {"success": True, "content": "## Tình trạng\n- Đã thông quan.", "model": "gemini-4-hydrogen-xhigh", "provider": "cliproxyapi"}
+            return {"success": True, "content": "## Tình trạng\n- Đã thông quan.", "model": "gemini-4-hydrogen-high", "provider": "cliproxyapi"}
 
         res_erp = synthesize_chat(
             branch="ERP_DATA",

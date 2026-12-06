@@ -31,7 +31,7 @@ Mỗi tác vụ đọc cấu hình từ biến môi trường (có thể ghi đ�
 | :--- | :--- | :--- | :--- |
 | **`fast`** | `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → Groq | `case_digest`, `router_gate`, `chat_direct`, `hs_rerank` (ưu tiên `HS_ADVISOR_LLM_MODEL`), `hs_compare`, `analytics_summarize` | 8–20s |
 | **`balanced`** | `gemini-3.8-flash-tiered` → `gemini-3.5-flash-lite` → Groq | `business_cost`, `business_warehouse`, `business_exception`, `case_onboarding`, `doc_ocr`, `chat_erp`, `analytics_plan`, `tracking_analyze`, `cost_invoice_parse`, `doc_checklist_advise`, `customs_draft_desc` | 25–30s |
-| **`deep`** | `gemini-4-hydrogen-xhigh` → `gemini-3.8-flash-tiered` → `gemini-3.5-flash-lite` → Groq | `chat_hybrid` (`HYBRID_ERP_RAG` synthesis) | 35s |
+| **`deep`** | `gemini-4-hydrogen-high` → `gemini-3.8-flash-tiered` → `gemini-3.5-flash-lite` → Groq | `chat_hybrid` (`HYBRID_ERP_RAG` synthesis) | 35s |
 
 > `ai-router-service:8002` (`Quyet-1.0-Small`) và `ai-rag-service:8001` (`BGE-M3` + `bge-reranker-v2-m3` + `Qwen3-Reranker-0.6B` + Apache AGE) vẫn giữ nguyên kiến trúc sidecar hiện hữu.
 

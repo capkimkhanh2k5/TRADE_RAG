@@ -29,7 +29,7 @@ class TestCoreAndApi(unittest.TestCase):
             "COPILOT_FAST_LLM_MODEL": "gemini-3.5-flash-lite",
             "COPILOT_FAST_LLM_FALLBACK_MODEL": "gemini-3.1-flash-lite",
             "AI_AGENT_BALANCED_MODEL": "gemini-3.8-flash-tiered",
-            "CLIPROXYAPI_MODEL": "gemini-4-hydrogen-xhigh",
+            "CLIPROXYAPI_MODEL": "gemini-4-hydrogen-high",
             "HS_ADVISOR_LLM_MODEL": "gemini-3-flash",
             "AI_TASK_BUSINESS_COST_MODEL": "gemini-4-carbon-high",
         }
@@ -50,7 +50,7 @@ class TestCoreAndApi(unittest.TestCase):
 
             hyb_cfg = resolve_task_models("chat_hybrid")
             self.assertEqual(hyb_cfg["tier"], "deep")
-            self.assertEqual(hyb_cfg["cliproxy_models"][0], "gemini-4-hydrogen-xhigh")
+            self.assertEqual(hyb_cfg["cliproxy_models"][0], "gemini-4-hydrogen-high")
 
     def test_llm_gateway_enforces_deadline_and_json_schema_fallback(self):
         class FakeResp:
