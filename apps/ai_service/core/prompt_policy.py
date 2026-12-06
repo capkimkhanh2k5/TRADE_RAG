@@ -37,13 +37,19 @@ OWNERSHIP_DISTINCTION_RULE = (
     "người dùng phải tự chọn người thực hiện và hạn xử lý khi lưu."
 )
 
-COMMON_ERP_POLICY = " ".join(
+CORE_SAFETY_POLICY = " ".join(
     [
         "Chỉ sử dụng dữ liệu thật có trong đầu vào; thiếu dữ liệu thì nêu rõ, không suy đoán hay bịa số liệu.",
         UNTRUSTED_DATA_RULE,
         NO_TECHNICAL_LEAKAGE_RULE,
         ZERO_MUTATION_RULE,
         CLOSED_CASE_RULE,
+    ]
+)
+
+COMMON_ERP_POLICY = " ".join(
+    [
+        CORE_SAFETY_POLICY,
         PR_VERIFICATION_RULE,
         OWNERSHIP_DISTINCTION_RULE,
     ]

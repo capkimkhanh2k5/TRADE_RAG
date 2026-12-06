@@ -80,11 +80,13 @@ class TestOrchestratorAndHs(unittest.TestCase):
                 "success": True,
                 "provider": "cliproxyapi",
                 "model": "gemini-3.5-flash-lite",
-                "content": json.dumps({"turn_action": "NEW_QUESTION", "route": "ERP_DATA", "confidence": 0.95, "need_costing": True}),
+                "content": json.dumps({"turn_action": "NEW_QUESTION", "route": "ERP_DATA", "confidence": 0.95, "need_costing": True, "need_warehouse": True}),
             },
         )
         self.assertTrue(gate["ok"])
         self.assertEqual(gate["result"]["route"], "ERP_DATA")
+        self.assertTrue(gate["result"]["sub_tools"]["need_warehouse"])
+        self.assertFalse(gate["result"]["sub_tools"]["need_exceptions"])
 
         rerank = rerank_hs_candidates(
             raw_query="bơm ly tâm",

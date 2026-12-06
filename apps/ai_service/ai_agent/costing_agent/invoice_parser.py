@@ -66,11 +66,13 @@ COST_INVOICE_PARSE_PROMPT = (
     "Nhiệm vụ: Đọc nội dung hóa đơn/Debit Note trong `<document_text>...</document_text>` và bóc tách thành các dòng chi phí bản nháp.\n"
     "Quy tắc bắt buộc:\n"
     f"1. `cost_type` BẮT BUỘC chọn trong danh sách: {', '.join(ALLOWED_COST_TYPES)}. "
-    "(Ví dụ: Ocean/Air Freight -> Freight; THC/D/O/CIC/LSS/Cảng -> Port hoặc Handling; Vận tải nội địa -> Trucking; "
+    "(Ví dụ: Ocean/Air Freight -> Freight; THC/D/O/CIC/LSS/CFS/Cảng -> Port hoặc Handling; Vận tải nội địa -> Trucking; "
     "Phí thông quan/dịch vụ khai thuê -> Broker Fee; Lưu bãi/lưu cont -> Demurrage/Detention hoặc Storage; Bảo hiểm -> Insurance; Thuế -> Duty hoặc Tax).\n"
-    "2. Giữ nguyên số tiền thực tế (`actual_cost` >= 0), không tự cộng VAT vào nếu tách dòng VAT riêng (dòng VAT -> `Tax`), nếu gộp thì ghi rõ ở `remarks`.\n"
-    "3. Không bịa số hóa đơn, ngày hoặc nhà cung cấp nếu không thấy trên chứng từ.\n"
-    "4. Chỉ trả về đúng 1 JSON object hợp lệ khớp schema."
+    "2. CHỐNG TRÙNG LẶP: TUYỆT ĐỐI KHÔNG đưa các dòng tổng hợp (`Subtotal`, `Sub-total`, `Total`, `Grand Total`, `Tổng cộng`, `Cộng tiền hàng`, `Tổng tiền thanh toán`) vào mảng `items`; chỉ bóc từng dòng phí chi tiết.\n"
+    "3. XỬ LÝ ĐA TIỀN TỆ & THUẾ VAT: Nếu hóa đơn hiển thị song song nguyên tệ (ví dụ USD) và tiền quy đổi (VND), chỉ lấy số tiền theo nguyên tệ khớp `currency` của hóa đơn và ghi tỷ giá/quy đổi vào `remarks`. "
+    "Nếu dòng thuế VAT tách riêng thì tách thành dòng `Tax` (hoặc ghi chú rõ nếu đã gồm VAT); các khoản **Chi hộ (Disbursement/On-behalf)** ghi chú rõ `Chi hộ` trong `remarks` để kế toán đối chiếu hóa đơn gốc.\n"
+    "4. Giữ nguyên số tiền thực tế (`actual_cost` >= 0); không bịa số hóa đơn, ngày hoặc nhà cung cấp nếu không thấy trên chứng từ.\n"
+    "5. Chỉ trả về đúng 1 JSON object hợp lệ khớp schema."
 )
 
 

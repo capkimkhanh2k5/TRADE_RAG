@@ -48,6 +48,8 @@ class TestBusinessAgents(unittest.TestCase):
         for prompt in (COST_SYSTEM_PROMPT, WAREHOUSE_SYSTEM_PROMPT, EXCEPTION_SYSTEM_PROMPT):
             self.assertIn("TUYỆT ĐỐI KHÔNG in tên biến", prompt)
             self.assertIn("<erp_facts>", prompt)
+        self.assertIn("VAS 02", COST_SYSTEM_PROMPT)
+        self.assertIn("1331", COST_SYSTEM_PROMPT)
 
     def test_system_prompts_contain_no_internal_module_codes(self):
         self.assertIn("M4", NO_TECHNICAL_LEAKAGE_RULE)

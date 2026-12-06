@@ -33,8 +33,21 @@ class TestAnalyticsAgent(unittest.TestCase):
             stripped = prompt.replace(NO_TECHNICAL_LEAKAGE_RULE, "")
             self.assertIsNone(re.search(r"\bM[1-7]\b", stripped))
             self.assertIn("KHÔNG", prompt)
+        self.assertIn("Trade Cost Sheet", ANALYTICS_PLAN_PROMPT)
+        self.assertIn('group_by: "currency"', ANALYTICS_PLAN_PROMPT)
 
     def test_validate_and_sanitize_plan_enforces_whitelist_and_rejects_injection(self):
+        valid_cost = validate_and_sanitize_plan(
+            {
+                "supported": True,
+                "doctype": "Trade Cost Sheet",
+                "fields": ["name", "currency", "total_actual_cost"],
+                "group_by": "currency",
+                "aggregates": [{"op": "sum", "field": "total_actual_cost", "alias": "sum_actual"}],
+            }
+        )
+        self.assertTrue(valid_cost["supported"])
+        self.assertEqual(valid_cost["doctype"], "Trade Cost Sheet")
         valid = validate_and_sanitize_plan(
             {
                 "supported": True,

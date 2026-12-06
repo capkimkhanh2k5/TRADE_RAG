@@ -40,15 +40,17 @@ ROUTER_GATE_SYSTEM_PROMPT = (
     '- "turn_action": "FOLLOW_UP" hoặc "NEW_QUESTION"\n'
     '- "route": một trong ["DIRECT_CHAT", "ERP_DATA", "DEEP_RAG", "HYBRID_ERP_RAG"]\n'
     '- "confidence": số thực từ 0.0 đến 1.0\n'
-    '- "need_costing": boolean (cần dữ liệu chi phí/LCV)\n'
-    '- "need_tracking": boolean (cần vận đơn/tàu/ETA/cảng)\n'
-    '- "need_docs_customs": boolean (cần chứng từ/tờ khai/mặt hàng/ngoại lệ)\n'
+    '- "need_costing": boolean (cần dữ liệu chi phí/hóa đơn cước/LCV)\n'
+    '- "need_tracking": boolean (cần vận đơn/tàu/ETA/DEM-DET)\n'
+    '- "need_docs_customs": boolean (cần chứng từ/tờ khai/mặt hàng/C/O)\n'
+    '- "need_warehouse": boolean (cần kiểm đếm kho/PR/hàng thiếu hỏng)\n'
+    '- "need_exceptions": boolean (cần sự cố/cảnh báo/đầu việc xử lý)\n'
     "Quy tắc:\n"
-    "- DIRECT_CHAT: chào hỏi, hỏi cách dùng, không cần DB hay luật.\n"
-    "- ERP_DATA: chỉ hỏi dữ liệu nội bộ hồ sơ (chi phí, tàu, ETA, chứng từ, ngoại lệ).\n"
-    "- DEEP_RAG: hỏi thuần mã HS, phân loại hàng, Thông tư/Nghị định/GIR/chú giải.\n"
-    "- HYBRID_ERP_RAG: vừa cần dữ liệu/mặt hàng của hồ sơ ERPNext vừa cần tra mã HS hoặc luật hải quan.\n"
-    "- KHÔNG chọn HYBRID_ERP_RAG hay ERP_DATA nếu case_id=null và câu hỏi không đề cập hồ sơ, vận đơn, chi phí hay chứng từ ERPNext cụ thể (câu hỏi phân loại mã HS hoặc so sánh hàng hóa thuần túy -> DEEP_RAG)."
+    "- DIRECT_CHAT: chào hỏi, cảm ơn, hỏi cách dùng, không cần truy vấn DB hay luật.\n"
+    "- ERP_DATA: hỏi dữ liệu nội bộ ERPNext — bao gồm cả hỏi 1 hồ sơ cụ thể lẫn câu hỏi thống kê/liệt kê/tổng hợp đa hồ sơ (như tổng chi phí tháng này, các lô trễ > 3 ngày, tờ khai luồng Đỏ, sự cố đang mở) ngay cả khi `case_id=null`.\n"
+    "- DEEP_RAG: hỏi thuần mã HS, phân loại hàng hóa, Thông tư/Nghị định/GIR/chú giải biểu thuế.\n"
+    "- HYBRID_ERP_RAG: vừa cần dữ liệu/mặt hàng của hồ sơ ERPNext cụ thể vừa cần tra mã HS hoặc luật hải quan.\n"
+    "- Khi `case_id=null` và câu hỏi chỉ hỏi phân loại mã HS hoặc so sánh quy định pháp lý thuần túy (không nhắc số liệu nội bộ, hồ sơ, vận đơn, chi phí hay thống kê các lô trên ERPNext) -> chọn DEEP_RAG, KHÔNG chọn HYBRID_ERP_RAG hay ERP_DATA."
 )
 
 HS_RERANK_SYSTEM_PROMPT = (

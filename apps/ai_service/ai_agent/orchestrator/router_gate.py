@@ -25,6 +25,8 @@ class RouterGateOutput(BaseModel):
     need_costing: bool = False
     need_tracking: bool = False
     need_docs_customs: bool = False
+    need_warehouse: bool = False
+    need_exceptions: bool = False
 
 
 def evaluate_router_gate(
@@ -86,6 +88,8 @@ def evaluate_router_gate(
                 "need_costing": bool(parsed.get("need_costing")),
                 "need_tracking": bool(parsed.get("need_tracking")),
                 "need_docs_customs": bool(parsed.get("need_docs_customs")),
+                "need_warehouse": bool(parsed.get("need_warehouse")),
+                "need_exceptions": bool(parsed.get("need_exceptions")),
             },
             "fallback_used": True,
             "elapsed_ms": meta["elapsed_ms"],

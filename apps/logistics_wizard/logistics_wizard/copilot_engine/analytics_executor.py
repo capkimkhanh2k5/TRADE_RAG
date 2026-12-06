@@ -123,6 +123,27 @@ ALLOWED_SCHEMAS: Dict[str, List[str]] = {
         "due_date",
         "delay_days",
     ],
+    "Trade Cost Sheet": [
+        "name",
+        "trade_case",
+        "case_title",
+        "trade_type",
+        "status",
+        "company",
+        "posting_date",
+        "currency",
+        "allocation_rule",
+        "total_purchase_value",
+        "total_estimated_cost",
+        "total_actual_cost",
+        "variance_amount",
+        "variance_pct",
+        "actual_landed_cost",
+        "cost_finalization_status",
+        "export_revenue",
+        "export_gross_margin",
+        "export_net_profit",
+    ],
 }
 
 ALLOWED_OPERATORS = {"=", "!=", ">", ">=", "<", "<=", "like", "in", "between"}
