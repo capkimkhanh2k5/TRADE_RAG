@@ -39,9 +39,9 @@ class ModelPreset:
     reasoning_effort: str
 
 
-DEFAULT_MODEL_PRESET = "4-xhigh"
+DEFAULT_MODEL_PRESET = "4-high"
 MODEL_PRESETS = {
-    "4-xhigh": ModelPreset("Gemini 4 Hydrogen xHigh", "gemini-4-hydrogen-high", "xhigh"),
+    "4-high": ModelPreset("Gemini 4 Hydrogen high", "gemini-4-hydrogen-high", "high"),
     "3.8-high": ModelPreset("Gemini 3.8 Tiered High", "gemini-3.8-flash-tiered", "high"),
     "3.5-lite-high": ModelPreset("Gemini 3.5 Lite High", "gemini-3.5-flash-lite", "high"),
     "120b": ModelPreset("GPT-OSS 120B", "gpt-oss-120b-medium", "medium"),
@@ -138,7 +138,7 @@ class CLIProxyConfig:
     fallback_model: str = "gemini-3.8-flash-tiered"
     fallback_reasoning_effort: str = "high"
     max_output_tokens: int | None = None
-    reasoning_effort: str = "xhigh"
+    reasoning_effort: str = "high"
     timeout_seconds: float = 90.0
     transport_retries: int = 2
     temperature: float = 0.2
@@ -165,14 +165,14 @@ class CLIProxyConfig:
         if not self.fallback_model.strip() or self.fallback_model == self.model:
             raise ValueError("CLIProxyAPI fallback model must be nonempty and distinct")
         if any(
-            value not in {"low", "medium", "high", "xhigh"}
+            value not in {"low", "medium", "high", "high"}
             for value in (
                 self.reasoning_effort,
                 self.fallback_reasoning_effort,
                 self.aux_reasoning_effort,
             )
         ):
-            raise ValueError("CLIPROXYAPI_REASONING_EFFORT must be low, medium, high or xhigh")
+            raise ValueError("CLIPROXYAPI_REASONING_EFFORT must be low, medium, high or high")
         if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0:
             raise ValueError("CLIPROXYAPI_TIMEOUT_SECONDS must be finite and positive")
         if (
