@@ -10,8 +10,16 @@ from logistics_wizard.costing_engine.api import (
     parse_cost_invoice_ai,
     register_mock_cost_sheet,
 )
-from logistics_wizard.customs_engine.api import draft_customs_item_description_ai
-from logistics_wizard.document_engine.api import advise_case_document_checklist_ai
+from logistics_wizard.customs_engine.api import (
+    apply_customs_descriptions_draft,
+    draft_customs_item_description_ai,
+    in_memory_customs_store,
+)
+from logistics_wizard.document_engine.api import (
+    add_case_documents_from_ai,
+    advise_case_document_checklist_ai,
+)
+from logistics_wizard.document_engine.checklist_manager import in_memory_document_store
 
 
 class TestAgentExtensionsAdapter(unittest.TestCase):
@@ -93,6 +101,58 @@ class TestAgentExtensionsAdapter(unittest.TestCase):
         )
         self.assertFalse(blocked_sub["ok"])
         clear_mock_cost_sheet_registry()
+
+    def test_apply_customs_descriptions_draft_and_add_case_documents_guards(self):
+        in_memory_customs_store.reset()
+        in_memory_customs_store.save(
+            {
+                "name": "CDEC-PREP",
+                "trade_case": "IMP-B1",
+                "workflow_status": "Preparing",
+                "docstatus": 0,
+                "items": [{"item_code": "A1", "description": "Old text"}],
+            }
+        )
+        ok_cus = apply_customs_descriptions_draft(
+            "CDEC-PREP",
+            [{"item_code": "A1", "description": "Xe ô tô điện mới 100% " + ("x" * 220)}],
+        )
+        self.assertTrue(ok_cus["ok"])
+        self.assertLessEqual(len(in_memory_customs_store.get("CDEC-PREP")["items"][0]["description"]), 200)
+
+        in_memory_customs_store.save(
+            {
+                "name": "CDEC-LOCKED",
+                "trade_case": "IMP-B1",
+                "workflow_status": "Cleared",
+                "docstatus": 0,
+                "items": [{"item_code": "A1", "description": "Final"}],
+            }
+        )
+        blocked_cus = apply_customs_descriptions_draft("CDEC-LOCKED", [{"item_code": "A1", "description": "New"}])
+        self.assertFalse(blocked_cus["ok"])
+        in_memory_customs_store.reset()
+
+        in_memory_document_store.reset()
+        in_memory_document_store.save({"trade_case": "IMP-B2", "document_code": "DOC-INV", "document_name": "Invoice"})
+        doc_res = add_case_documents_from_ai(
+            "IMP-B2",
+            [
+                {"document_code": "DOC-INV", "document_name": "Invoice", "priority": "Mandatory"},
+                {"document_code": "DOC-CO", "document_name": "Certificate of Origin", "priority": "Mandatory"},
+            ],
+        )
+        self.assertTrue(doc_res["ok"])
+        self.assertEqual(doc_res["created_count"], 1)
+        self.assertEqual(doc_res["skipped_codes"], ["DOC-INV"])
+
+        closed_res = add_case_documents_from_ai(
+            "IMP-B2",
+            [{"document_code": "DOC-PL", "document_name": "Packing List", "priority": "Mandatory"}],
+            case_status="Closed",
+        )
+        self.assertFalse(closed_res["ok"])
+        in_memory_document_store.reset()
 
 
 if __name__ == "__main__":

@@ -1523,6 +1523,7 @@ class TradeCaseOverviewController {
     }
 
     open_ai_document_checklist_dialog(caseId) {
+        const self = this;
         const esc = frappe.utils.escape_html;
         frappe.call({
             method: 'logistics_wizard.document_engine.api.advise_case_document_checklist_ai',
@@ -1549,14 +1550,18 @@ class TradeCaseOverviewController {
                 };
                 const recRows = recs.length
                     ? `<table class="table table-bordered table-sm" style="margin-top:10px;font-size:12.5px;">
-                        <thead><tr><th style="width:110px;">Mức độ</th><th style="width:120px;">Mã</th><th>Tên chứng từ</th><th>Lý do theo Incoterms / Tuyến</th></tr></thead>
-                        <tbody>${recs.map(item => `
+                        <thead><tr><th style="width:36px;text-align:center;"><input type="checkbox" class="tc-doc-check-all" title="Chọn tất cả"/></th><th style="width:105px;">Mức độ</th><th style="width:120px;">Mã</th><th>Tên chứng từ</th><th>Lý do theo Incoterms / Tuyến</th></tr></thead>
+                        <tbody>${recs.map((item, idx) => {
+                            const isMandatory = String(item.priority || '').toLowerCase() === 'mandatory';
+                            return `
                             <tr>
+                                <td style="text-align:center;"><input type="checkbox" class="tc-doc-add-chk" data-idx="${idx}" ${isMandatory ? 'checked' : ''}/></td>
                                 <td><span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;${priorityStyle(item.priority)}">${esc(item.priority || 'Recommended')}</span></td>
                                 <td><code>${esc(item.document_code || '—')}</code></td>
                                 <td><strong>${esc(item.document_name || '')}</strong></td>
                                 <td>${esc(item.reason || '')}</td>
-                            </tr>`).join('')}
+                            </tr>`;
+                        }).join('')}
                         </tbody></table>`
                     : `<div class="alert alert-success" style="font-size:12.5px;margin-top:8px;">Không phát hiện chứng từ bắt buộc nào còn thiếu theo thông tin hiện có.</div>`;
                 const notesHtml = notes.length
@@ -1564,6 +1569,12 @@ class TradeCaseOverviewController {
                         <strong style="color:#0f172a;font-size:12.5px;">Lưu ý tuân thủ Incoterms &amp; Hải quan:</strong>
                         <ul style="margin:6px 0 0 18px;padding:0;font-size:12.5px;color:#334155;">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
                        </div>`
+                    : '';
+                const actionBar = recs.length
+                    ? `<div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-xs btn-default tc-btn-doc-request-ncc"><i class="fa fa-plus-square-o"></i> Soạn việc yêu cầu NCC bổ sung</button>
+                        <button type="button" class="btn btn-xs btn-primary tc-btn-doc-add-checklist"><i class="fa fa-check-circle-o"></i> Thêm chứng từ đã chọn vào Checklist</button>
+                       </div><div id="tc-doc-apply-feedback" style="margin-top:8px;"></div>`
                     : '';
 
                 const d = new frappe.ui.Dialog({
@@ -1574,22 +1585,70 @@ class TradeCaseOverviewController {
                         fieldtype: 'HTML',
                         options: `<div style="font-size:13px;line-height:1.55;color:#1e293b;">
                             <div style="padding:10px 12px;border-radius:6px;background:#f0fdfa;border:1px solid #99f6e4;color:#0f766e;margin-bottom:10px;">
-                                <strong>Chế độ tham vấn (Read-only):</strong> Đối chiếu bộ chứng từ hiện có của <b>${esc(caseId)}</b> theo Incoterms &amp; tuyến vận chuyển.
+                                <strong>Actionable Checklist (Human-in-the-Loop):</strong> Tick các chứng từ còn thiếu để khởi tạo dòng <code>Required</code> vào <b>${esc(caseId)}</b> hoặc tạo đầu việc yêu cầu NCC.
                             </div>
                             ${res.summary_html || ''}
                             ${recRows}
                             ${notesHtml}
+                            ${actionBar}
                         </div>`
                     }],
                     primary_action_label: __('Đóng'),
                     primary_action() { d.hide(); }
                 });
                 d.show();
+                const $wrap = d.fields_dict.doc_advice.$wrapper;
+                $wrap.find('.tc-doc-check-all').on('change', function () {
+                    $wrap.find('.tc-doc-add-chk').prop('checked', $(this).is(':checked'));
+                });
+                $wrap.find('.tc-btn-doc-add-checklist').on('click', function () {
+                    const selected = [];
+                    $wrap.find('.tc-doc-add-chk:checked').each(function () {
+                        const it = recs[Number($(this).attr('data-idx'))];
+                        if (it) selected.push(it);
+                    });
+                    if (!selected.length) {
+                        frappe.msgprint(__('Hãy chọn ít nhất 1 chứng từ trong bảng.'));
+                        return;
+                    }
+                    const btnEl = $(this);
+                    btnEl.prop('disabled', true);
+                    frappe.call({
+                        method: 'logistics_wizard.document_engine.api.add_case_documents_from_ai',
+                        args: { case_id: caseId, documents: JSON.stringify(selected) },
+                        callback: function (ar) {
+                            btnEl.prop('disabled', false);
+                            const out = ar && ar.message;
+                            if (!out || !out.ok) {
+                                $wrap.find('#tc-doc-apply-feedback').html(`<div class="alert alert-danger" style="padding:6px 10px;font-size:12px;">${esc((out && out.error) || 'Không thể thêm chứng từ.')}</div>`);
+                                return;
+                            }
+                            const skippedTxt = (out.skipped_codes && out.skipped_codes.length)
+                                ? ` (bỏ qua mã đã có: ${esc(out.skipped_codes.join(', '))})`
+                                : '';
+                            $wrap.find('#tc-doc-apply-feedback').html(`<div class="alert alert-success" style="padding:6px 10px;font-size:12px;">Đã thêm <strong>${esc(out.created_count)}</strong> chứng từ mới vào Checklist${skippedTxt}.</div>`);
+                            frappe.show_alert({ message: __('Đã cập nhật checklist chứng từ cho {0}', [caseId]), indicator: 'green' });
+                            if (self && self.load_case) self.load_case(caseId, false);
+                        },
+                        error: function () { btnEl.prop('disabled', false); }
+                    });
+                });
+                $wrap.find('.tc-btn-doc-request-ncc').on('click', async function () {
+                    await frappe.require('exception_operations.bundle.js');
+                    const missingNames = recs.map(x => `${x.document_code || ''}: ${x.document_name || ''}`.trim()).join('; ');
+                    window.LogisticsExceptionUI.newAction(caseId, null, {
+                        action_title: `Yêu cầu NCC / Đối tác bổ sung chứng từ (${caseId})`.slice(0, 140),
+                        department: 'Procurement',
+                        priority: recs.some(x => String(x.priority || '').toLowerCase() === 'mandatory') ? 'High' : 'Medium',
+                        notes: `Chứng từ cần rà soát: ${missingNames}\nLưu ý: ${(notes || []).slice(0, 3).join(' | ')}`
+                    });
+                });
             }
         });
     }
 
     open_ai_customs_draft_dialog(caseId) {
+        const self = this;
         const esc = frappe.utils.escape_html;
         frappe.call({
             method: 'logistics_wizard.customs_engine.api.draft_customs_item_description_ai',
@@ -1607,43 +1666,64 @@ class TradeCaseOverviewController {
                     return;
                 }
                 const items = res.items || [];
+                const canApply = Boolean(res.can_apply_draft && res.declaration_name);
+                const wfStatus = res.workflow_status || '';
                 const declLabel = res.declaration_name ? ` (${esc(res.declaration_name)})` : '';
+                const allFlags = [];
                 const cards = items.length
                     ? items.map((it, idx) => {
                         const vi = String(it.standardized_description_vi || '');
+                        const orig = String(it.original_description || '');
                         const en = String(it.standardized_description_en || '');
                         const missing = it.missing_attributes || [];
                         const flags = it.specialized_inspection_flags || [];
+                        flags.forEach(f => { if (f && !allFlags.includes(f)) allFlags.push(f); });
                         const charCount = vi.length;
                         const countColor = charCount > 200 ? '#dc2626' : '#0f766e';
                         return `<div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-bottom:10px;background:#ffffff;">
                             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-                                <strong style="color:#0f172a;">${idx + 1}. ${esc(it.commercial_name || it.item_code || 'Mặt hàng')}</strong>
+                                <label style="margin:0;color:#0f172a;font-weight:700;cursor:pointer;">
+                                    ${canApply ? `<input type="checkbox" class="tc-vnaccs-apply-chk" data-idx="${idx}" checked style="margin-right:6px;"/>` : ''}
+                                    ${idx + 1}. ${esc(it.commercial_name || it.item_code || 'Mặt hàng')}
+                                </label>
                                 <div style="display:flex;align-items:center;gap:6px;">
                                     <span style="font-size:11px;font-weight:600;color:${countColor};">${charCount}/200 ký tự</span>
                                     <button type="button" class="btn btn-xs btn-default tc-copy-vnaccs-btn" data-text="${esc(vi)}"><i class="fa fa-copy"></i> Copy VNACCS</button>
                                 </div>
                             </div>
-                            <div style="padding:8px 10px;background:#f8fafc;border-left:3px solid #0284c7;border-radius:4px;font-family:monospace;font-size:12.5px;color:#0f172a;">${esc(vi)}</div>
+                            <div style="display:grid;grid-template-columns:1fr;gap:6px;">
+                                <div style="padding:6px 10px;background:#f1f5f9;border-left:3px solid #94a3b8;border-radius:4px;font-size:12px;color:#475569;"><strong>Mô tả hiện tại (Trước):</strong> ${esc(orig || '(Trống)')}</div>
+                                <div style="padding:8px 10px;background:#f8fafc;border-left:3px solid #0284c7;border-radius:4px;font-family:monospace;font-size:12.5px;color:#0f172a;"><strong>Mô tả VNACCS (Sau):</strong> ${esc(vi)}</div>
+                            </div>
                             ${en ? `<div style="margin-top:6px;font-size:12px;color:#475569;"><strong>EN:</strong> ${esc(en)}</div>` : ''}
                             ${missing.length ? `<div style="margin-top:6px;font-size:12px;color:#92400e;"><strong>Thông số cần bổ sung:</strong> ${esc(missing.join(', '))}</div>` : ''}
                             ${flags.length ? `<div style="margin-top:4px;font-size:12px;color:#991b1b;"><strong>Kiểm tra chuyên ngành / Giấy phép:</strong> ${esc(flags.join('; '))}</div>` : ''}
                         </div>`;
                     }).join('')
                     : `<div class="text-muted">Không có dòng hàng nào được chuẩn hóa.</div>`;
+                const statusNotice = canApply
+                    ? `<div style="padding:8px 12px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:6px;font-size:12px;color:#0f766e;margin-bottom:10px;"><strong>Tờ khai ${esc(res.declaration_name)} (${esc(wfStatus)}):</strong> Có thể áp dụng mô tả VNACCS trực tiếp vào bản nháp tờ khai.</div>`
+                    : `<div style="padding:8px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:12px;color:#475569;margin-bottom:10px;"><strong>Chế độ tham khảo (${esc(wfStatus || 'Chưa gắn tờ khai nháp')}):</strong> Chỉ cho phép ghi trực tiếp khi tờ khai ở trạng thái <code>Preparing</code> hoặc <code>Ready</code>.</div>`;
                 const reminder = res.compliance_reminder
                     ? `<div style="padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:12px;color:#92400e;"><em>${esc(res.compliance_reminder)}</em></div>`
+                    : '';
+                const actionBar = items.length
+                    ? `<div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+                        ${allFlags.length ? '<button type="button" class="btn btn-xs btn-default tc-btn-customs-insp-action"><i class="fa fa-plus-square-o"></i> Soạn việc kiểm tra chuyên ngành</button>' : ''}
+                        ${canApply ? '<button type="button" class="btn btn-xs btn-primary tc-btn-customs-apply-draft"><i class="fa fa-check-circle-o"></i> Áp dụng mô tả đã chọn vào Tờ khai nháp</button>' : ''}
+                       </div><div id="tc-customs-apply-feedback" style="margin-top:8px;"></div>`
                     : '';
 
                 const d = new frappe.ui.Dialog({
                     title: __('AI Chuẩn hóa Mô tả Khai báo VNACCS — {0}{1}', [caseId, declLabel]),
                     size: 'large',
-                    fields: [{ fieldname: 'customs_draft_html', fieldtype: 'HTML', options: `<div>${cards}${reminder}</div>` }],
+                    fields: [{ fieldname: 'customs_draft_html', fieldtype: 'HTML', options: `<div>${statusNotice}${cards}${reminder}${actionBar}</div>` }],
                     primary_action_label: __('Đóng'),
                     primary_action() { d.hide(); }
                 });
                 d.show();
-                d.fields_dict.customs_draft_html.$wrapper.find('.tc-copy-vnaccs-btn').on('click', function () {
+                const $w = d.fields_dict.customs_draft_html.$wrapper;
+                $w.find('.tc-copy-vnaccs-btn').on('click', function () {
                     const txt = $(this).attr('data-text') || '';
                     if (frappe.utils && frappe.utils.copy_to_clipboard) {
                         frappe.utils.copy_to_clipboard(txt);
@@ -1651,6 +1731,51 @@ class TradeCaseOverviewController {
                         navigator.clipboard.writeText(txt);
                     }
                     frappe.show_alert({ message: __('Đã sao chép mô tả VNACCS.'), indicator: 'green' });
+                });
+                $w.find('.tc-btn-customs-apply-draft').on('click', function () {
+                    const updates = [];
+                    $w.find('.tc-vnaccs-apply-chk:checked').each(function () {
+                        const idx = Number($(this).attr('data-idx'));
+                        const it = items[idx];
+                        if (it && it.standardized_description_vi) {
+                            updates.push({
+                                item_code: it.item_code || '',
+                                row_idx: idx,
+                                description: it.standardized_description_vi
+                            });
+                        }
+                    });
+                    if (!updates.length) {
+                        frappe.msgprint(__('Hãy chọn ít nhất 1 mặt hàng để áp dụng.'));
+                        return;
+                    }
+                    const btnEl = $(this);
+                    btnEl.prop('disabled', true);
+                    frappe.call({
+                        method: 'logistics_wizard.customs_engine.api.apply_customs_descriptions_draft',
+                        args: { declaration_name: res.declaration_name, updates: JSON.stringify(updates) },
+                        callback: function (ar) {
+                            btnEl.prop('disabled', false);
+                            const out = ar && ar.message;
+                            if (!out || !out.ok) {
+                                $w.find('#tc-customs-apply-feedback').html(`<div class="alert alert-danger" style="padding:6px 10px;font-size:12px;">${esc((out && out.error) || 'Không thể cập nhật Tờ khai.')}</div>`);
+                                return;
+                            }
+                            $w.find('#tc-customs-apply-feedback').html(`<div class="alert alert-success" style="padding:6px 10px;font-size:12px;">Đã cập nhật mô tả VNACCS cho <strong>${esc(out.updated_count)}</strong> dòng hàng trên <strong>${esc(out.declaration_name)}</strong> (${esc(out.workflow_status)}).</div>`);
+                            frappe.show_alert({ message: __('Đã cập nhật bản nháp {0}', [out.declaration_name]), indicator: 'green' });
+                            if (self && self.load_case) self.load_case(caseId, false);
+                        },
+                        error: function () { btnEl.prop('disabled', false); }
+                    });
+                });
+                $w.find('.tc-btn-customs-insp-action').on('click', async function () {
+                    await frappe.require('exception_operations.bundle.js');
+                    window.LogisticsExceptionUI.newAction(caseId, null, {
+                        action_title: `Hoàn tất kiểm tra chuyên ngành / Giấy phép (${caseId})`.slice(0, 140),
+                        department: 'Customs',
+                        priority: 'High',
+                        notes: `Cờ kiểm tra chuyên ngành: ${allFlags.join('; ')}`
+                    });
                 });
             }
         });
