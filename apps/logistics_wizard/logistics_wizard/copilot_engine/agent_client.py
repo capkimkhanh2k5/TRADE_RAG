@@ -5,8 +5,10 @@ from __future__ import annotations
 import logging
 import os
 import re
+import sys
 from html.parser import HTMLParser
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
 
 import requests
 
@@ -215,3 +217,48 @@ def rerank_hs_candidates(
         },
         timeout_s=18.0,
     )
+
+
+def _ensure_ai_service_on_path() -> None:
+    """Resolve apps/ai_service once for pure-Python helpers & unit-test llm_fn injection."""
+    candidates = (
+        Path(__file__).resolve().parents[3] / "ai_service",
+        Path("/home/frappe/frappe-bench/ai_service"),
+        Path("/home/frappe/frappe-bench/apps/ai_service"),
+    )
+    for cand in candidates:
+        if (cand / "core").is_dir() and str(cand) not in sys.path:
+            sys.path.insert(0, str(cand))
+            return
+
+
+def get_digest_helpers():
+    _ensure_ai_service_on_path()
+    from ai_agent.case_agent.digest import (
+        build_digest_signature,
+        format_rule_fallback_digest,
+        generate_digest,
+    )
+
+    return build_digest_signature, format_rule_fallback_digest, generate_digest
+
+
+def extract_contract_bytes(content: bytes, filename: str = "") -> str:
+    _ensure_ai_service_on_path()
+    from ai_agent.case_agent.onboarding import extract_text_from_contract_bytes
+
+    return extract_text_from_contract_bytes(content, filename)
+
+
+def run_onboarding_with_llm_fn(raw_text: str, llm_fn: Callable[..., Dict[str, Any]]) -> Dict[str, Any]:
+    _ensure_ai_service_on_path()
+    from ai_agent.case_agent.onboarding import parse_contract_text
+
+    return parse_contract_text(raw_text, llm_fn=llm_fn)
+
+
+def run_ocr_with_llm_fn(text: str, doc_code: str, llm_fn: Callable[..., Dict[str, Any]]) -> Dict[str, Any]:
+    _ensure_ai_service_on_path()
+    from ai_agent.document_agent.ocr_extractor import extract_entities
+
+    return extract_entities(text, doc_code=doc_code, llm_fn=llm_fn)

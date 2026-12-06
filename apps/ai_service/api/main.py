@@ -7,13 +7,24 @@ from typing import Any, Dict
 
 from fastapi import Depends, FastAPI
 
+from ai_agent.case_agent import generate_digest, parse_contract_text
 from ai_agent.costing_agent import analyze_cost
+from ai_agent.document_agent import extract_entities
 from ai_agent.exception_agent import analyze_exception
 from ai_agent.warehouse_agent import analyze_warehouse
 from core.settings import TASK_PROFILES, get_service_settings, resolve_task_models
 
 from .auth import verify_internal_token
-from .contracts import BusinessAnalyzeRequest, BusinessAnalyzeResponse
+from .contracts import (
+    BusinessAnalyzeRequest,
+    BusinessAnalyzeResponse,
+    CaseDigestRequest,
+    CaseDigestResponse,
+    CaseOnboardingRequest,
+    CaseOnboardingResponse,
+    DocumentOcrRequest,
+    DocumentOcrResponse,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -79,3 +90,33 @@ def business_analyze(req: BusinessAnalyzeRequest) -> Dict[str, Any]:
         responsibilities=req.constraints.responsibilities,
         case_status=req.case_status,
     )
+
+
+@app.post(
+    "/v1/case/digest",
+    response_model=CaseDigestResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def case_digest(req: CaseDigestRequest) -> Dict[str, Any]:
+    """Generate M1 Executive Case Digest v5 (+ deterministic rule fallback)."""
+    return generate_digest(req.overview)
+
+
+@app.post(
+    "/v1/case/onboarding",
+    response_model=CaseOnboardingResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def case_onboarding(req: CaseOnboardingRequest) -> Dict[str, Any]:
+    """Extract Trade Case onboarding fields from contract/PO text."""
+    return parse_contract_text(req.raw_text)
+
+
+@app.post(
+    "/v1/document/ocr",
+    response_model=DocumentOcrResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def document_ocr(req: DocumentOcrRequest) -> Dict[str, Any]:
+    """Extract shipping/commercial entities from Invoice/PL/BL text."""
+    return extract_entities(req.text, doc_code=req.doc_code)
