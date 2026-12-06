@@ -5193,6 +5193,10 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
 .m46-ai-body { font-size: 13px; line-height: 1.55; color: #1e293b; }
 .m46-ai-body h1, .m46-ai-body h2, .m46-ai-body h3, .m46-ai-body h4 { font-size: 13.5px; font-weight: 700; color: #0f172a; margin: 10px 0 4px; }
 .m46-ai-body ul, .m46-ai-body ol { padding-left: 18px; margin: 4px 0 8px; }
+.m46-table-wrap { max-width: 100%; overflow-x: auto; margin: 6px 0 10px; }
+.m46-ai-body table { width: 100%; font-size: 12px; margin-bottom: 0; border-collapse: collapse; }
+.m46-ai-body th { background: #f8fafc; color: #0f172a; font-weight: 600; }
+.m46-ai-body th, .m46-ai-body td { padding: 6px 8px; border: 1px solid #e2e8f0; text-align: left; }
 .m46-ai-choice-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; margin-bottom: 8px; }
 .m46-ai-choice-info { font-size: 12px; color: #475569; flex: 1; min-width: 0; }
 .m46-ai-nav-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

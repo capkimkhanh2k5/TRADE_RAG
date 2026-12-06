@@ -52,7 +52,7 @@
         const sections = [];
         let current = {title: 'Phân tích & căn cứ dữ liệu', nodes: []};
         wrap.contents().each(function() {
-            if (/^H[1-4]$/i.test(this.tagName || '')) {
+            if (/^H[2-4]$/i.test(this.tagName || '')) {
                 if (current.nodes.length) sections.push(current);
                 current = {title: root.jQuery(this).text().trim() || 'Phân tích', nodes: []};
             } else {
@@ -133,10 +133,10 @@
         dialog.show();
         try {
             const [result, caseClosed] = await Promise.all([
-                call('logistics_wizard.api.ask_ai_copilot', {
+                call(api + 'analyze', {
                     case_id: caseId,
-                    business_task: task,
-                    context_document: document || undefined
+                    task: task,
+                    document: document || undefined
                 }),
                 isCaseClosed(caseId, opts)
             ]);
@@ -230,5 +230,5 @@
         }
     });
 
-    root.LogisticsBusinessAI = {open, button, controls, execute};
+    root.LogisticsBusinessAI = {open, button, controls, execute, structureAnswer};
 })(window, frappe);

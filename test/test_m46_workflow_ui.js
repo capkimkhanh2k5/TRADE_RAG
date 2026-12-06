@@ -96,3 +96,23 @@ test('M5: Closed PO keeps unreceived and physical quantities without requesting 
         discrepancy_resolution:{...receipt.discrepancy_resolution,po_status:'To Receive and Bill',po_remaining_qty:15}};
     assert.ok(h.window.LogisticsWarehouseUI.renderSummary(open).includes('Tiếp tục theo dõi giao bổ sung'));
 });
+test('M4-M6 AI UI: calls business_tasks.analyze (no chat session) and splits H3/H4 sections cleanly',async()=>{
+    const h=context();const calls=[];
+    h.frappe.call=async opts=>{calls.push(opts);return {message:{success:true,case_id:'IMP-2026-0009',business_analysis:{ai_available:false,analysis_id:'AID',actions:[]}}};};
+    h.frappe.ui={Dialog:class{constructor(opts){this.fields_dict={analysis:{$wrapper:{html(v){this._h=v;},off(){return this;},on(){return this;}}}};this.opts=opts;}show(){}}};
+    // Minimal jQuery DOM node parsing for structureAnswer in vm context
+    const tagWrap=raw=>{
+        const parts=[];const re=/<(h3|h4|p|div|ul|ol)[^>]*>[\s\S]*?<\/\1>/gi;let m;
+        while((m=re.exec(raw))!==null){const tag=m[1].toUpperCase();const text=m[0].replace(/<[^>]+>/g,'');parts.push({tagName:tag,outerHTML:m[0],textContent:text});}
+        return {contents(){return {each(fn){parts.forEach(p=>fn.call(p));}};},text(){return '';}};
+    };
+    const origJq=h.c.window.jQuery;
+    h.c.window.jQuery=arg=>arg==='<div>' ? {html:raw=>tagWrap(raw)} : (arg?.tagName ? {text:()=>arg.textContent} : origJq(arg));
+    vm.runInContext(fs.readFileSync(app+'/public/js/business_ai.js','utf8'),h.c);
+    const sectioned=h.c.window.LogisticsBusinessAI.structureAnswer('<h3>Biến động chi phí</h3><p>Chi tiết 1</p><h4>Đề xuất phân bổ</h4><p>Chi tiết 2</p>');
+    assert.ok(sectioned.includes('<div class="m46-ai-section-title">Biến động chi phí</div>'));
+    assert.ok(sectioned.includes('<div class="m46-ai-section-title">Đề xuất phân bổ</div>'));
+    await h.c.window.LogisticsBusinessAI.open('cost','IMP-2026-0009','TCS-0009');
+    assert.equal(calls[0].method,'logistics_wizard.copilot_engine.business_tasks.analyze');
+    assert.equal(calls[0].args.task,'cost');
+});
