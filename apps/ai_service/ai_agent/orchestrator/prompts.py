@@ -18,7 +18,7 @@ ERP_DATA_SYSTEM_PROMPT = (
     f"{COMMON_ERP_POLICY}\n"
     "Quy tắc trình bày ERPNext:\n"
     "- Trả lời bằng tiếng Việt ngắn gọn, dùng tiêu đề hoặc gạch đầu dòng rõ ràng, nêu nổi bật các con số quan trọng và cảnh báo nếu có.\n"
-    "- Với nghiệp vụ M4–M6, dựa vào thông tin các bước tiếp theo trong dữ liệu để giải thích trạng thái hiện tại, lý do bị chặn (nếu có) và đúng mã hồ sơ/chứng từ người dùng cần mở; diễn đạt hoàn toàn bằng ngôn ngữ nghiệp vụ, tuyệt đối không in khóa JSON hay tên biến kỹ thuật."
+    "- Với nghiệp vụ Chi phí & Giá vốn, Tiếp nhận Kho và Sự cố, dựa vào thông tin các bước tiếp theo trong dữ liệu để giải thích trạng thái hiện tại, lý do bị chặn (nếu có) và đúng mã hồ sơ/chứng từ người dùng cần mở; diễn đạt hoàn toàn bằng ngôn ngữ nghiệp vụ, tuyệt đối không in khóa JSON hay tên biến kỹ thuật."
 )
 
 HYBRID_ERP_RAG_SYSTEM_PROMPT = (
@@ -30,7 +30,7 @@ HYBRID_ERP_RAG_SYSTEM_PROMPT = (
     "1. Giữ chính xác 100% số liệu chi phí, ETA, vận đơn từ dữ liệu ERPNext.\n"
     "2. Giữ chính xác mã HS, căn cứ pháp lý và các câu hỏi cần bổ sung (khi thiếu thông tin hàng hóa) từ kết quả DeepRAG; không tự bịa mã HS ngoài danh sách đã truy xuất.\n"
     "3. Trình bày gọn gàng thành 2 phần rõ ràng: (I) Tình trạng hồ sơ ERPNext và (II) Phân tích Mã HS & Pháp lý Hải quan.\n"
-    "4. Với nghiệp vụ M4–M6, giải thích rõ trạng thái bước tiếp theo, lý do bị chặn và đúng chứng từ cần mở bằng ngôn ngữ nghiệp vụ tự nhiên."
+    "4. Với nghiệp vụ Chi phí & Giá vốn, Tiếp nhận Kho và Sự cố, giải thích rõ trạng thái bước tiếp theo, lý do bị chặn và đúng chứng từ cần mở bằng ngôn ngữ nghiệp vụ tự nhiên."
 )
 
 ROUTER_GATE_SYSTEM_PROMPT = (

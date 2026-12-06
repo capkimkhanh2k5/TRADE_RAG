@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -19,9 +20,18 @@ from ai_agent.costing_agent.agent import analyze_cost
 from ai_agent.costing_agent.prompt import COST_SYSTEM_PROMPT
 from ai_agent.exception_agent.agent import analyze_exception
 from ai_agent.exception_agent.prompt import EXCEPTION_SYSTEM_PROMPT
+from ai_agent.orchestrator.hs_compare import HS_COMPARISON_SYSTEM_PROMPT
+from ai_agent.orchestrator.prompts import (
+    DIRECT_CHAT_SYSTEM_PROMPT,
+    ERP_DATA_SYSTEM_PROMPT,
+    HS_RERANK_SYSTEM_PROMPT,
+    HYBRID_ERP_RAG_SYSTEM_PROMPT,
+    ROUTER_GATE_SYSTEM_PROMPT,
+)
 from ai_agent.warehouse_agent.agent import analyze_warehouse
 from ai_agent.warehouse_agent.prompt import WAREHOUSE_SYSTEM_PROMPT
 from api.main import app
+from core.prompt_policy import NO_TECHNICAL_LEAKAGE_RULE
 
 
 class TestBusinessAgents(unittest.TestCase):
@@ -38,6 +48,26 @@ class TestBusinessAgents(unittest.TestCase):
         for prompt in (COST_SYSTEM_PROMPT, WAREHOUSE_SYSTEM_PROMPT, EXCEPTION_SYSTEM_PROMPT):
             self.assertIn("TUYỆT ĐỐI KHÔNG in tên biến", prompt)
             self.assertIn("<erp_facts>", prompt)
+
+    def test_system_prompts_contain_no_internal_module_codes(self):
+        self.assertIn("M4", NO_TECHNICAL_LEAKAGE_RULE)
+        prompts = {
+            "COST_SYSTEM_PROMPT": COST_SYSTEM_PROMPT,
+            "WAREHOUSE_SYSTEM_PROMPT": WAREHOUSE_SYSTEM_PROMPT,
+            "EXCEPTION_SYSTEM_PROMPT": EXCEPTION_SYSTEM_PROMPT,
+            "DIRECT_CHAT_SYSTEM_PROMPT": DIRECT_CHAT_SYSTEM_PROMPT,
+            "ERP_DATA_SYSTEM_PROMPT": ERP_DATA_SYSTEM_PROMPT,
+            "HYBRID_ERP_RAG_SYSTEM_PROMPT": HYBRID_ERP_RAG_SYSTEM_PROMPT,
+            "ROUTER_GATE_SYSTEM_PROMPT": ROUTER_GATE_SYSTEM_PROMPT,
+            "HS_RERANK_SYSTEM_PROMPT": HS_RERANK_SYSTEM_PROMPT,
+            "HS_COMPARISON_SYSTEM_PROMPT": HS_COMPARISON_SYSTEM_PROMPT,
+        }
+        for name, prompt_text in prompts.items():
+            stripped = prompt_text.replace(NO_TECHNICAL_LEAKAGE_RULE, "")
+            self.assertIsNone(
+                re.search(r"\bM[1-7]\b", stripped),
+                f"{name} leaked internal module label M1-M7 outside NO_TECHNICAL_LEAKAGE_RULE",
+            )
 
     def test_cost_agent_filters_rules_and_renders_sections_and_tables(self):
         captured = {}
