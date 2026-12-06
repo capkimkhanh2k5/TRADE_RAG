@@ -24,18 +24,21 @@ services:
       RAG_DB_PORT: "5432"
       RAG_GRAPH_ENGINE: apache_age
       CLIPROXYAPI_BASE_URL: http://cliproxyapi:8317/v1
-      CLIPROXYAPI_REASONING_EFFORT: "medium"
-      CLIPROXYAPI_AUX_MODEL: gemini-3.5-flash-lite
-      CLIPROXYAPI_AUX_REASONING_EFFORT: "low"
-      CLIPROXYAPI_FALLBACK_MODEL: gemini-3.5-flash-lite
-      CLIPROXYAPI_FALLBACK_REASONING_EFFORT: "low"
+      CLIPROXYAPI_REASONING_EFFORT: ${CLIPROXYAPI_REASONING_EFFORT:-xhigh}
+      CLIPROXYAPI_AUX_MODEL: ${CLIPROXYAPI_AUX_MODEL:-gemini-3.5-flash-lite}
+      CLIPROXYAPI_AUX_REASONING_EFFORT: ${CLIPROXYAPI_AUX_REASONING_EFFORT:-low}
+      CLIPROXYAPI_FALLBACK_MODEL: ${CLIPROXYAPI_FALLBACK_MODEL:-gemini-3.8-flash-tiered}
+      CLIPROXYAPI_FALLBACK_REASONING_EFFORT: ${CLIPROXYAPI_FALLBACK_REASONING_EFFORT:-high}
       CLIPROXYAPI_TIMEOUT_SECONDS: "60"
       CLIPROXYAPI_TRANSPORT_RETRIES: "0"
       GUNICORN_TIMEOUT: "600"
-      COPILOT_FAST_LLM_MODEL: gemini-3.5-flash-lite
-      COPILOT_FAST_LLM_FALLBACK_MODEL: gemini-3.1-flash-lite
+      COPILOT_FAST_LLM_MODEL: ${COPILOT_FAST_LLM_MODEL:-gemini-3.5-flash-lite}
+      COPILOT_FAST_LLM_FALLBACK_MODEL: ${COPILOT_FAST_LLM_FALLBACK_MODEL:-gemini-3.1-flash-lite}
       AI_ROUTER_URL: http://ai-router-service:8002
       AI_RAG_SERVICE_URL: http://ai-rag-service:8001
+      AI_AGENT_SERVICE_URL: http://ai-agent-service:8003
+      AI_AGENT_SERVICE_TOKEN: ${AI_AGENT_SERVICE_TOKEN:-lw-internal-agent-v1}
+      AI_AGENT_SERVICE_ENABLED: ${AI_AGENT_SERVICE_ENABLED:-1}
     depends_on:
       create-site:
         condition: service_completed_successfully
@@ -188,6 +191,9 @@ services:
     environment:
       FRAPPE_REDIS_CACHE: redis://redis-cache:6379
       FRAPPE_REDIS_QUEUE: redis://redis-queue:6379
+      AI_AGENT_SERVICE_URL: http://ai-agent-service:8003
+      AI_AGENT_SERVICE_TOKEN: ${AI_AGENT_SERVICE_TOKEN:-lw-internal-agent-v1}
+      AI_AGENT_SERVICE_ENABLED: ${AI_AGENT_SERVICE_ENABLED:-1}
     depends_on:
       create-site:
         condition: service_completed_successfully
@@ -213,6 +219,9 @@ services:
     environment:
       FRAPPE_REDIS_CACHE: redis://redis-cache:6379
       FRAPPE_REDIS_QUEUE: redis://redis-queue:6379
+      AI_AGENT_SERVICE_URL: http://ai-agent-service:8003
+      AI_AGENT_SERVICE_TOKEN: ${AI_AGENT_SERVICE_TOKEN:-lw-internal-agent-v1}
+      AI_AGENT_SERVICE_ENABLED: ${AI_AGENT_SERVICE_ENABLED:-1}
     depends_on:
       create-site:
         condition: service_completed_successfully
@@ -362,11 +371,11 @@ services:
       RAG_DB_PORT: "5432"
       RAG_GRAPH_ENGINE: apache_age
       CLIPROXYAPI_BASE_URL: http://cliproxyapi:8317/v1
-      CLIPROXYAPI_REASONING_EFFORT: "medium"
-      CLIPROXYAPI_AUX_MODEL: gemini-3.5-flash-lite
-      CLIPROXYAPI_AUX_REASONING_EFFORT: "low"
-      CLIPROXYAPI_FALLBACK_MODEL: gemini-3.5-flash-lite
-      CLIPROXYAPI_FALLBACK_REASONING_EFFORT: "low"
+      CLIPROXYAPI_REASONING_EFFORT: ${CLIPROXYAPI_REASONING_EFFORT:-xhigh}
+      CLIPROXYAPI_AUX_MODEL: ${CLIPROXYAPI_AUX_MODEL:-gemini-3.5-flash-lite}
+      CLIPROXYAPI_AUX_REASONING_EFFORT: ${CLIPROXYAPI_AUX_REASONING_EFFORT:-low}
+      CLIPROXYAPI_FALLBACK_MODEL: ${CLIPROXYAPI_FALLBACK_MODEL:-gemini-3.8-flash-tiered}
+      CLIPROXYAPI_FALLBACK_REASONING_EFFORT: ${CLIPROXYAPI_FALLBACK_REASONING_EFFORT:-high}
       CLIPROXYAPI_TIMEOUT_SECONDS: "60"
       CLIPROXYAPI_TRANSPORT_RETRIES: "0"
       RAG_REDIS_CACHE_URL: redis://redis-cache:6379/1
@@ -384,6 +393,39 @@ services:
         condition: service_healthy
       redis-cache:
         condition: service_started
+      cliproxyapi:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ai-agent-service:
+    image: logistics_wizard_ai_agent:latest
+    build:
+      context: ./apps/ai_service
+      dockerfile: Dockerfile.agent_service
+    networks:
+      - frappe_network
+    env_file:
+      - ./apps/ai_service/ai_rag/.env
+    environment:
+      CLIPROXYAPI_BASE_URL: http://cliproxyapi:8317/v1
+      COPILOT_FAST_LLM_MODEL: ${COPILOT_FAST_LLM_MODEL:-gemini-3.5-flash-lite}
+      COPILOT_FAST_LLM_FALLBACK_MODEL: ${COPILOT_FAST_LLM_FALLBACK_MODEL:-gemini-3.1-flash-lite}
+      AI_AGENT_BALANCED_MODEL: ${AI_AGENT_BALANCED_MODEL:-gemini-3.8-flash-tiered}
+      CLIPROXYAPI_REASONING_EFFORT: ${CLIPROXYAPI_REASONING_EFFORT:-xhigh}
+      CLIPROXYAPI_FALLBACK_MODEL: ${CLIPROXYAPI_FALLBACK_MODEL:-gemini-3.8-flash-tiered}
+      AI_AGENT_SERVICE_TOKEN: ${AI_AGENT_SERVICE_TOKEN:-lw-internal-agent-v1}
+      AI_AGENT_TOTAL_DEADLINE_S: ${AI_AGENT_TOTAL_DEADLINE_S:-30}
+    ports:
+      - "127.0.0.1:${AI_AGENT_SERVICE_PORT:-8003}:8003"
+    volumes:
+      - ./apps/ai_service:/app
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8003/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    depends_on:
       cliproxyapi:
         condition: service_healthy
     restart: unless-stopped
