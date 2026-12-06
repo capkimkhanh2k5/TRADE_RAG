@@ -13,6 +13,7 @@ from ai_agent.costing_agent import analyze_cost
 from ai_agent.document_agent import extract_entities
 from ai_agent.exception_agent import analyze_exception
 from ai_agent.orchestrator import compare_hs_candidates, evaluate_router_gate, rerank_hs_candidates, synthesize_chat
+from ai_agent.tracking_agent import analyze_tracking_risk
 from ai_agent.warehouse_agent import analyze_warehouse
 from core.settings import TASK_PROFILES, get_service_settings, resolve_task_models
 
@@ -38,6 +39,8 @@ from .contracts import (
     HsRerankResponse,
     RouterGateRequest,
     RouterGateResponse,
+    TrackingAnalyzeRequest,
+    TrackingAnalyzeResponse,
 )
 
 logging.basicConfig(
@@ -220,3 +223,13 @@ def analytics_summarize(req: AnalyticsSummarizeRequest) -> Dict[str, Any]:
         rows=req.rows,
         summary_stats=req.summary_stats,
     )
+
+
+@app.post(
+    "/v1/tracking/analyze",
+    response_model=TrackingAnalyzeResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def tracking_analyze(req: TrackingAnalyzeRequest) -> Dict[str, Any]:
+    """Run Control Tower Shipment Risk & DEM/DET advisory agent."""
+    return analyze_tracking_risk(req.shipment_facts)

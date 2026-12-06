@@ -43,6 +43,7 @@ TASK_PROFILES: Dict[str, TaskProfile] = {
     "hs_compare": TaskProfile("fast", 0.1, 1400, 14.0, 20.0),
     "analytics_plan": TaskProfile("balanced", 0.0, 900, 15.0, 25.0),
     "analytics_summarize": TaskProfile("fast", 0.1, 1400, 12.0, 20.0),
+    "tracking_analyze": TaskProfile("balanced", 0.1, 1600, 15.0, 25.0),
 }
 
 

@@ -268,6 +268,17 @@ def summarize_nlq_results(
     return res
 
 
+def analyze_tracking_risk(shipment_facts: Dict[str, Any]) -> Dict[str, Any]:
+    res = _post_v1(
+        "/v1/tracking/analyze",
+        {"shipment_facts": shipment_facts},
+        timeout_s=28.0,
+    )
+    if res.get("analysis_html"):
+        res["analysis_html"] = sanitize_agent_html(res["analysis_html"])
+    return res
+
+
 def _ensure_ai_service_on_path() -> None:
     """Resolve apps/ai_service once for pure-Python helpers & unit-test llm_fn injection."""
     candidates = (

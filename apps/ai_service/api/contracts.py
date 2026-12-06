@@ -181,3 +181,20 @@ class AnalyticsSummarizeResponse(BaseModel):
     fallback_used: bool = False
     error: str = ""
     meta: AgentMeta = Field(default_factory=AgentMeta)
+
+
+class TrackingAnalyzeRequest(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    shipment_facts: Dict[str, Any] = Field(default_factory=dict)
+
+
+class TrackingAnalyzeResponse(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    ok: bool
+    analysis_markdown: str = ""
+    analysis_html: str = ""
+    risk_summary: str = ""
+    recommended_actions: List[Dict[str, str]] = Field(default_factory=list)
+    partner_message_draft: str = ""
+    error: str = ""
+    meta: AgentMeta = Field(default_factory=AgentMeta)
