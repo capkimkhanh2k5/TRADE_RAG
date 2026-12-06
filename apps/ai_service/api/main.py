@@ -11,6 +11,7 @@ from ai_agent.case_agent import generate_digest, parse_contract_text
 from ai_agent.costing_agent import analyze_cost
 from ai_agent.document_agent import extract_entities
 from ai_agent.exception_agent import analyze_exception
+from ai_agent.orchestrator import compare_hs_candidates, evaluate_router_gate, rerank_hs_candidates, synthesize_chat
 from ai_agent.warehouse_agent import analyze_warehouse
 from core.settings import TASK_PROFILES, get_service_settings, resolve_task_models
 
@@ -22,8 +23,16 @@ from .contracts import (
     CaseDigestResponse,
     CaseOnboardingRequest,
     CaseOnboardingResponse,
+    ChatSynthesizeRequest,
+    ChatSynthesizeResponse,
     DocumentOcrRequest,
     DocumentOcrResponse,
+    HsCompareRequest,
+    HsCompareResponse,
+    HsRerankRequest,
+    HsRerankResponse,
+    RouterGateRequest,
+    RouterGateResponse,
 )
 
 logging.basicConfig(
@@ -120,3 +129,64 @@ def case_onboarding(req: CaseOnboardingRequest) -> Dict[str, Any]:
 def document_ocr(req: DocumentOcrRequest) -> Dict[str, Any]:
     """Extract shipping/commercial entities from Invoice/PL/BL text."""
     return extract_entities(req.text, doc_code=req.doc_code)
+
+
+@app.post(
+    "/v1/chat/synthesize",
+    response_model=ChatSynthesizeResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def chat_synthesize(req: ChatSynthesizeRequest) -> Dict[str, Any]:
+    """Synthesize Copilot response for DIRECT_CHAT, ERP_DATA, or HYBRID_ERP_RAG."""
+    return synthesize_chat(
+        branch=req.branch,
+        query=req.query,
+        erp_facts=req.erp_facts,
+        deep_rag_result=req.deep_rag_result,
+        sliding_window=req.sliding_window,
+    )
+
+
+@app.post(
+    "/v1/router/gate",
+    response_model=RouterGateResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def router_gate(req: RouterGateRequest) -> Dict[str, Any]:
+    """Run LLM Confidence Gate fallback for ambiguous routing."""
+    return evaluate_router_gate(
+        message=req.message,
+        case_id=req.case_id,
+        working_state=req.working_state,
+        recent_turns=req.recent_turns,
+        forced_action=req.forced_action,
+    )
+
+
+@app.post(
+    "/v1/hs/rerank",
+    response_model=HsRerankResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def hs_rerank(req: HsRerankRequest) -> Dict[str, Any]:
+    """Bounded HS code rerank + GIR explanation across retrieved candidates."""
+    return rerank_hs_candidates(
+        raw_query=req.raw_query,
+        candidates=req.candidates,
+        legal_notes=req.legal_notes,
+    )
+
+
+@app.post(
+    "/v1/hs/compare",
+    response_model=HsCompareResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def hs_compare(req: HsCompareRequest) -> Dict[str, Any]:
+    """Compare 8-digit HS candidates using hierarchy and sibling exclusions."""
+    return compare_hs_candidates(
+        product_query=req.product_query,
+        recommended_hs_code=req.recommended_hs_code,
+        legal_summary=req.legal_summary,
+        candidates_8_digit=req.candidates_8_digit,
+    )

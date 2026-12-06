@@ -133,3 +133,19 @@ class HsRerankResponse(BaseModel):
     result: Optional[Dict[str, Any]] = None
     error: str = ""
     meta: AgentMeta = Field(default_factory=AgentMeta)
+
+
+class HsCompareRequest(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    product_query: str = ""
+    recommended_hs_code: str = ""
+    legal_summary: str = ""
+    candidates_8_digit: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class HsCompareResponse(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    ok: bool
+    items: Dict[str, Dict[str, str]] = Field(default_factory=dict)
+    error: str = ""
+    meta: AgentMeta = Field(default_factory=AgentMeta)

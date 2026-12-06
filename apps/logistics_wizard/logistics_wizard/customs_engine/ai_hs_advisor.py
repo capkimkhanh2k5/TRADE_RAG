@@ -890,89 +890,28 @@ def _optional_llm_rerank(
     timeout_seconds: float = 12.0,
 ) -> Optional[Dict[str, Any]]:
     """
-    Tier 3: Optional bounded LLM reasoning via CLIProxyAPI.
+    Tier 3: Optional bounded LLM reasoning via ai-agent-service (:8003).
     Strictly constrains the LLM to pick from retrieved candidates (zero hallucination).
     """
     if not candidates:
         return None
-    ensure_ai_rag_path()
     try:
-        from dataclasses import replace
-        from config.settings import CLIProxyConfig
-        from rag.llm.providers.cliproxy_client import CLIProxyClient
+        from logistics_wizard.copilot_engine.agent_client import rerank_hs_candidates
 
-        cfg = replace(
-            CLIProxyConfig.from_env(),
-            timeout_seconds=float(timeout_seconds),
-            transport_retries=0,
-            max_output_tokens=512,
+        resp = rerank_hs_candidates(
+            raw_query=str(query_info.get("raw_query") or ""),
+            candidates=candidates,
+            legal_notes=legal_notes,
         )
-        client = CLIProxyClient(cfg)
-    except Exception as exc:
-        logger.debug("CLIProxyClient unavailable for LLM rerank: %s", exc)
-        return None
-
-    allowed_codes = [c["hs_code"] for c in candidates]
-    cand_lines = "\n".join(
-        f"- {c['hs_code']} | {c['full_hierarchy_path'][:220]}"
-        for c in candidates
-    )
-    note_lines = "\n".join(
-        f"- {n['id']}: {n['text'][:180]}"
-        for n in legal_notes[:4]
-    ) or "(Áp dụng Quy tắc tổng quát GIR 1 và GIR 6 theo TT31/2022/TT-BTC)"
-
-    schema = {
-        "type": "object",
-        "properties": {
-            "selected_hs_code": {"type": "string", "enum": allowed_codes},
-            "confidence_score": {"type": "number"},
-            "gir_rationale_vi": {"type": "string"},
-            "specialist_check_points": {
-                "type": "array",
-                "items": {"type": "string"},
-            },
-        },
-        "required": ["selected_hs_code", "confidence_score", "gir_rationale_vi", "specialist_check_points"],
-        "additionalProperties": False,
-    }
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "Bạn là trợ lý phân loại mã HS Hải quan Việt Nam (TT31/2022/TT-BTC). "
-                "CHỈ được chọn 1 mã HS phù hợp nhất từ danh sách ứng viên đã truy xuất, "
-                "không tự bịa mã mới. Trả lời bằng tiếng Việt ngắn gọn, rõ căn cứ GIR."
-            ),
-        },
-        {
-            "role": "user",
-            "content": (
-                f"Mô tả hàng hóa: {query_info['raw_query']}\n\n"
-                f"Ứng viên HS truy xuất từ RAG:\n{cand_lines}\n\n"
-                f"Chú giải pháp lý liên quan:\n{note_lines}"
-            ),
-        },
-    ]
-
-    try:
-        resp = client.complete(messages, schema, model=os.getenv("HS_ADVISOR_LLM_MODEL") or "gemini-3-flash")
-        parsed = json.loads(resp["content"])
-        selected = normalize_hs_code(parsed.get("selected_hs_code", ""))
+        if not resp or not resp.get("ok") or not isinstance(resp.get("result"), dict):
+            return None
+        result = dict(resp["result"])
+        allowed_codes = {c["hs_code"] for c in candidates}
+        selected = normalize_hs_code(result.get("selected_hs_code", ""))
         if selected not in allowed_codes:
             return None
-        conf = float(parsed.get("confidence_score") or 0)
-        if 0 < conf <= 1.0:
-            conf *= 100.0
-        conf = round(max(40.0, min(95.0, conf or 80.0)), 1)
-        return {
-            "selected_hs_code": selected,
-            "confidence_score": conf,
-            "gir_rationale_vi": str(parsed.get("gir_rationale_vi") or "").strip(),
-            "specialist_check_points": list(parsed.get("specialist_check_points") or [])[:4],
-            "model": resp.get("model") or resp.get("requested_model"),
-            "elapsed_ms": round(float(resp.get("elapsed_ms") or 0), 1),
-        }
+        result["selected_hs_code"] = selected
+        return result
     except Exception as exc:
         logger.warning("LLM HS rerank skipped (falling back to deterministic RAG): %s", exc)
         return None

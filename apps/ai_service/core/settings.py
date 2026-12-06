@@ -40,6 +40,7 @@ TASK_PROFILES: Dict[str, TaskProfile] = {
     "chat_hybrid": TaskProfile("deep", 0.1, None, 22.0, 35.0),
     "router_gate": TaskProfile("fast", 0.0, 250, 8.0, 12.0),
     "hs_rerank": TaskProfile("fast", 0.1, 700, 10.0, 15.0),
+    "hs_compare": TaskProfile("fast", 0.1, 1400, 14.0, 20.0),
 }
 
 

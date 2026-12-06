@@ -219,6 +219,25 @@ def rerank_hs_candidates(
     )
 
 
+def compare_hs_candidates(
+    *,
+    product_query: str,
+    recommended_hs_code: str,
+    legal_summary: str,
+    candidates_8_digit: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    return _post_v1(
+        "/v1/hs/compare",
+        {
+            "product_query": product_query,
+            "recommended_hs_code": recommended_hs_code,
+            "legal_summary": legal_summary,
+            "candidates_8_digit": candidates_8_digit,
+        },
+        timeout_s=22.0,
+    )
+
+
 def _ensure_ai_service_on_path() -> None:
     """Resolve apps/ai_service once for pure-Python helpers & unit-test llm_fn injection."""
     candidates = (
