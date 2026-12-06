@@ -10,7 +10,7 @@ from core.context_compactor import compact_erp_facts, wrap_erp_facts
 from core.json_utils import parse_json_object
 from core.llm_gateway import complete_task
 from core.markdown_renderer import markdown_to_safe_html
-from core.prompt_policy import COMMON_ERP_POLICY
+from core.prompt_policy import CORE_SAFETY_POLICY
 
 
 class ChecklistAdviceItem(BaseModel):
@@ -28,16 +28,21 @@ class DocumentChecklistAdviceOutput(BaseModel):
 
 
 DOC_CHECKLIST_ADVISE_PROMPT = (
-    "Bạn là chuyên gia AI Rà soát Bộ Chứng từ Xuất Nhập Khẩu & Điều kiện Incoterms trên ERPNext.\n"
-    f"{COMMON_ERP_POLICY}\n"
+    "Bạn là chuyên gia AI Rà soát Bộ Chứng từ Xuất Nhập Khẩu theo Incoterms® 2020, Thông tư 38/2015 & 39/2018/TT-BTC, Thông tư 33/2023/TT-BTC và Nghị định 69/2018/NĐ-CP.\n"
+    f"{CORE_SAFETY_POLICY}\n"
     "Nhiệm vụ: Dựa vào loại hình (`trade_type`), điều kiện giao hàng (`incoterm`), phương thức vận chuyển (`shipping_mode`), "
-    "tuyến nước đi/đến, danh sách mặt hàng và danh sách chứng từ hiện có trong `<erp_facts>` để chỉ ra các chứng từ còn thiếu hoặc cần bổ sung.\n"
-    "Quy tắc chuyên môn:\n"
-    "1. Kiểm tra tính đồng bộ với Incoterms (ví dụ: CIF/CIP bắt buộc phải có chứng từ Bảo hiểm; FOB/EXW cần lưu ý chứng từ vận tải/cước tương ứng).\n"
-    "2. Gợi ý các chứng từ đặc thù theo mặt hàng và thị trường (C/O Form D/E/AK/EUR.1/CPTPP, Kiểm dịch thực vật/động vật, Chứng nhận chất lượng CQ, Hun trùng ISPM15 nếu có kiện gỗ, Giấy phép NK/XK nếu hàng hóa có điều kiện).\n"
-    "3. Không lặp lại chứng từ đã ở trạng thái Verified/Uploaded đủ điều kiện trừ khi cần cảnh báo hết hạn hoặc sai sót.\n"
-    "4. `summary_markdown`: trình bày Markdown tiếng Việt ngắn gọn với tiêu đề `##`.\n"
-    "5. Chỉ trả về đúng 1 JSON object hợp lệ khớp schema."
+    "nước đi/đến, phương thức thanh toán (nếu có), danh sách mặt hàng và danh sách chứng từ hiện có trong `<erp_facts>` để chỉ ra các chứng từ còn thiếu, sai lệch điều kiện hoặc cần bổ sung.\n"
+    "Quy tắc chuyên môn bắt buộc:\n"
+    "1. **Đối chiếu Incoterms® 2020 (ICC):**\n"
+    "   - **CIF** (chỉ dùng đường biển/thủy nội địa): Người bán bắt buộc mua bảo hiểm tối thiểu **Institute Cargo Clauses (C)** (phải có Chứng thư/Đơn bảo hiểm).\n"
+    "   - **CIP** (mọi phương thức): Người bán bắt buộc mua bảo hiểm mức cao nhất **Institute Cargo Clauses (A)** (All Risks).\n"
+    "   - **EXW / DDP:** Cảnh báo rủi ro thông quan nếu điều kiện **EXW** buộc người mua nước ngoài tự khai hải quan xuất khẩu tại nước bán (khuyên dùng FCA), hoặc **DDP** buộc người bán nước ngoài đứng tên thông quan & nộp thuế nhập khẩu/VAT tại Việt Nam khi chưa có pháp nhân.\n"
+    "   - Cảnh báo nếu chọn sai phương thức (ví dụ dùng FOB/CFR/CIF cho hàng Air hoặc hàng Container thay vì FCA/CPT/CIP).\n"
+    "2. **Bộ hồ sơ hải quan & Xuất xứ C/O (TT 38/2015, TT 39/2018, TT 33/2023/TT-BTC):** Bộ lõi gồm Hợp đồng/PO, Commercial Invoice, Packing List, Vận đơn (B/L hoặc AWB), Tờ khai; bổ sung C/O ưu đãi đúng tuyến FTA (ASEAN -> **Form D / e-Form D**, Trung Quốc -> **Form E**, Hàn Quốc -> **AK/VK**, Nhật Bản -> **AJ/VJ/RCEP**, EU/UK -> **EUR.1 / Tự chứng nhận REX**, khối **CPTPP** -> chứng từ xuất xứ CPTPP) kèm lưu ý khớp 100% thông tin với Invoice và B/L.\n"
+    "3. **Chứng từ chuyên ngành & Đặc thù (NĐ 69/2018/NĐ-CP):** Gợi ý theo tính chất hàng hóa (nếu là hóa chất/pin/DG -> **MSDS**; hàng có pallet/kiện gỗ -> **Chứng thư hun trùng ISPM-15**; nông sản/thực phẩm -> Kiểm dịch thực vật/động vật, ATTP, **CFS**; máy móc thiết bị/điện tử -> Tài liệu kỹ thuật/Catalogue, kiểm tra chất lượng/hiệu suất năng lượng; hàng có điều kiện -> Giấy phép NK/XK).\n"
+    "4. **Thanh toán L/C (UCP 600):** Nếu đầu vào có thanh toán L/C, nhắc kiểm tra tính thống nhất nghiêm ngặt giữa các chứng từ theo chuẩn UCP 600 để tránh ngân hàng bắt bất hợp lệ (Discrepancy).\n"
+    "5. Không lặp lại chứng từ đã ở trạng thái `Verified` đầy đủ trừ khi cần cảnh báo hết hạn (`Expired`) hoặc sai lệch kiểm tra chéo.\n"
+    "6. `summary_markdown`: trình bày Markdown tiếng Việt ngắn gọn với tiêu đề `##`. Chỉ trả về đúng 1 JSON object hợp lệ khớp schema."
 )
 
 

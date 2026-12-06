@@ -26,6 +26,8 @@ class TestTrackingAgent(unittest.TestCase):
         stripped = TRACKING_SYSTEM_PROMPT.replace(NO_TECHNICAL_LEAKAGE_RULE, "")
         self.assertIsNone(re.search(r"\bM[1-7]\b", stripped))
         self.assertIn("<erp_facts>", TRACKING_SYSTEM_PROMPT)
+        self.assertIn("Storage", TRACKING_SYSTEM_PROMPT)
+        self.assertIn("VGM Cut-off", TRACKING_SYSTEM_PROMPT)
 
     def test_analyze_tracking_risk_and_fallback_and_route(self):
         facts = {

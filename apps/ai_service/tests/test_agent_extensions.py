@@ -28,6 +28,9 @@ class TestAgentExtensions(unittest.TestCase):
         for prompt in (COST_INVOICE_PARSE_PROMPT, DOC_CHECKLIST_ADVISE_PROMPT, CUSTOMS_DRAFTER_PROMPT):
             stripped = prompt.replace(NO_TECHNICAL_LEAKAGE_RULE, "")
             self.assertIsNone(re.search(r"\bM[1-7]\b", stripped))
+        self.assertIn("Subtotal", COST_INVOICE_PARSE_PROMPT)
+        self.assertIn("Institute Cargo Clauses (A)", DOC_CHECKLIST_ADVISE_PROMPT)
+        self.assertIn("UCP 600", DOC_CHECKLIST_ADVISE_PROMPT)
 
     def test_cost_invoice_parser_and_route(self):
         res = parse_cost_invoice(

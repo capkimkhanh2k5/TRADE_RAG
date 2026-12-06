@@ -9,15 +9,21 @@ from pydantic import BaseModel, ConfigDict, Field
 from core.context_compactor import sanitize_untrusted_text
 from core.json_utils import parse_json_object
 from core.llm_gateway import complete_task
-from core.prompt_policy import UNTRUSTED_DATA_RULE
+from core.prompt_policy import NO_TECHNICAL_LEAKAGE_RULE, UNTRUSTED_DATA_RULE
 
 OCR_SYSTEM_PROMPT = (
-    "Bạn là chuyên gia bóc tách chứng từ XNK (Commercial Invoice, Packing List, Bill of Lading).\n"
+    "Bạn là chuyên gia bóc tách thực thể chứng từ Xuất Nhập Khẩu (Commercial Invoice, Packing List, Bill of Lading / Air Waybill).\n"
     f"{UNTRUSTED_DATA_RULE}\n"
-    "Trả về DUY NHẤT một JSON object với các key: "
-    "doc_number, packages (số nguyên tổng số kiện), gross_weight_kg (số), net_weight_kg (số), "
-    "volume_cbm (số), total_amount (số), currency (vd USD), containers (mảng số cont), "
-    "seals (mảng số seal), item_descriptions (mảng tên hàng). Để null nếu không có."
+    f"{NO_TECHNICAL_LEAKAGE_RULE}\n"
+    "Quy tắc trích xuất & chuẩn hóa dữ liệu:\n"
+    "1. Đơn vị trọng lượng: chuẩn hóa `gross_weight_kg` và `net_weight_kg` về đơn vị **kg** "
+    "(nếu chứng từ ghi `MT`/`TON`/`Tấn` thì nhân 1000; nếu ghi `LBS`/`Pound` thì nhân 0.453592). Giữ `volume_cbm` theo đơn vị m³ (CBM).\n"
+    "2. Container & Seal: số container theo chuẩn **ISO 6346** gồm 4 chữ cái + 7 chữ số (ví dụ `MSKU1234567`); KHÔNG nhầm số Booking hoặc số Vận đơn thành số container.\n"
+    "3. Theo loại chứng từ (`doc_code`): Vận đơn (B/L, AWB) thường không có giá trị thương mại `total_amount` -> để `null`; Commercial Invoice (CI) thường không có `seals` -> để mảng rỗng `[]`. TUYỆT ĐỐI không bịa hoặc suy diễn số liệu không có trong văn bản.\n"
+    "4. Trả về DUY NHẤT một JSON object hợp lệ với các key: "
+    "doc_number, packages (số nguyên tổng số kiện), gross_weight_kg (số kg), net_weight_kg (số kg), "
+    "volume_cbm (số m3), total_amount (số), currency (mã ISO 3 ký tự vd USD/EUR/VND), containers (mảng số cont), "
+    "seals (mảng số seal), item_descriptions (mảng tên/mô tả hàng). Để `null` nếu không có."
 )
 
 
