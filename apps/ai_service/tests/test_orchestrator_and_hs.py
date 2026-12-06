@@ -37,8 +37,10 @@ class TestOrchestratorAndHs(unittest.TestCase):
             self.assertIn("Closed/Completed/Cancelled", prompt)
             self.assertNotIn("stock_receipt_effective=true", prompt)
         self.assertIn("<erp_facts>", ROUTER_GATE_SYSTEM_PROMPT)
+        self.assertIn("need_warehouse", ROUTER_GATE_SYSTEM_PROMPT)
         self.assertIn("TT31/2022/TT-BTC", HS_RERANK_SYSTEM_PROMPT)
-        self.assertTrue(DIRECT_CHAT_SYSTEM_PROMPT)
+        self.assertIn("GIR 6", HS_RERANK_SYSTEM_PROMPT)
+        self.assertIn("VNACCS", DIRECT_CHAT_SYSTEM_PROMPT)
 
     def test_synthesize_chat_tiers_and_delimiters(self):
         captured = {}

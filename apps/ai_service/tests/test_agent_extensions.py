@@ -31,6 +31,8 @@ class TestAgentExtensions(unittest.TestCase):
         self.assertIn("Subtotal", COST_INVOICE_PARSE_PROMPT)
         self.assertIn("Institute Cargo Clauses (A)", DOC_CHECKLIST_ADVISE_PROMPT)
         self.assertIn("UCP 600", DOC_CHECKLIST_ADVISE_PROMPT)
+        self.assertIn("200 ký tự", CUSTOMS_DRAFTER_PROMPT)
+        self.assertIn("18/2019/QĐ-TTg", CUSTOMS_DRAFTER_PROMPT)
 
     def test_cost_invoice_parser_and_route(self):
         res = parse_cost_invoice(

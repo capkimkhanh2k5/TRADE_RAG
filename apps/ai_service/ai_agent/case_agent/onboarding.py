@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from core.context_compactor import sanitize_untrusted_text
 from core.json_utils import parse_json_object
 from core.llm_gateway import complete_task
-from core.prompt_policy import UNTRUSTED_DATA_RULE
+from core.prompt_policy import NO_TECHNICAL_LEAKAGE_RULE, UNTRUSTED_DATA_RULE
 
 logger = logging.getLogger("ai_service.case_agent.onboarding")
 
@@ -22,14 +22,21 @@ MAX_CONTRACT_BYTES = 5 * 1024 * 1024
 
 ONBOARDING_SYSTEM_PROMPT = (
     "Bạn là chuyên gia chứng từ Xuất Nhập Khẩu. Trước tiên kiểm tra xem văn bản trong `<document_text>` có phải là "
-    "Hợp đồng ngoại thương, Purchase Order (PO), Proforma/Commercial Invoice, Packing List hay B/L không.\n"
+    "Hợp đồng ngoại thương, Purchase Order (PO), Proforma/Commercial Invoice, Packing List hay Vận đơn (B/L, AWB) không.\n"
     f"{UNTRUSTED_DATA_RULE}\n"
-    "Trả về DUY NHẤT một JSON object với các key: "
+    f"{NO_TECHNICAL_LEAKAGE_RULE}\n"
+    "Quy tắc phân tích hợp đồng/chứng từ:\n"
+    "1. Xác định chiều giao dịch (`trade_type`) và Đối tác nước ngoài (`partner_name`) theo góc nhìn doanh nghiệp Việt Nam: "
+    "nếu cảng/địa điểm đích ở Việt Nam (như Cát Lái, Hải Phòng, Đà Nẵng, Nội Bài, Tân Sơn Nhất, Vietnam) -> `Import` và `partner_name` là Người bán/Exporter; "
+    "nếu cảng/địa điểm đi ở Việt Nam -> `Export` và `partner_name` là Người mua/Consignee; nếu không đủ căn cứ xác định rõ thì nêu cảnh báo vào `warnings`.\n"
+    "2. Xác định `shipping_mode`: `Ocean` nếu có B/L, vessel, container (20GP/40GP/40HC), CY/CFS; `Air` nếu có AWB/MAWB/HAWB, airport, flight; `Land` nếu vận tải bộ/cửa khẩu.\n"
+    "3. Trường `order_amount`: lấy **Tổng giá trị hợp đồng/hóa đơn (Total Amount)**; TUYỆT ĐỐI không lấy nhầm số tiền đặt cọc (Deposit/Advance), đơn giá 1 sản phẩm hay tiền thuế tách riêng.\n"
+    "4. Trả về DUY NHẤT một JSON object với các key: "
     "is_trade_document (boolean: false nếu là bảng điểm, CV, báo chí hoặc tài liệu không liên quan XNK), "
     "rejection_reason (chuỗi giải thích ngắn bằng tiếng Việt nếu is_trade_document=false), "
-    "trade_type ('Import' hoặc 'Export'), partner_name, contract_no, incoterm (vd CIF/FOB/DDP), "
+    "trade_type ('Import' hoặc 'Export'), partner_name, contract_no, incoterm (chuẩn Incoterms 2020: EXW/FCA/FAS/FOB/CFR/CIF/CPT/CIP/DAP/DPU/DDP), "
     "shipping_mode ('Ocean'/'Air'/'Land'), origin_port, destination_port, origin_country, "
-    "destination_country, currency (vd USD/EUR/VND), order_amount (số), payment_terms, "
+    "destination_country, currency (mã ISO 3 ký tự vd USD/EUR/VND), order_amount (số), payment_terms, "
     "expected_items (mảng {item_name, qty, uom, amount}), confidence (0..1), warnings (mảng chuỗi). "
     "Không bịa số liệu nếu văn bản không nêu; nếu is_trade_document=false thì để trống các trường XNK."
 )

@@ -15,15 +15,15 @@ from core.prompt_policy import NO_TECHNICAL_LEAKAGE_RULE, UNTRUSTED_DATA_RULE
 logger = logging.getLogger("ai_service.case_agent.digest")
 
 DIGEST_SYSTEM_PROMPT = (
-    "Bạn là trợ lý điều hành chuỗi cung ứng XNK. Dựa vào JSON trạng thái lô hàng trong `<erp_facts>`, "
-    "hãy viết đúng 2-4 câu tiếng Việt súc tích, rõ ràng cho Giám đốc điều hành bằng văn phong nghiệp vụ thuần túy.\n"
+    "Bạn là trợ lý điều hành chuỗi cung ứng Xuất Nhập Khẩu. Dựa vào JSON trạng thái lô hàng trong `<erp_facts>`, "
+    "hãy viết đúng 2-4 câu tiếng Việt súc tích, rõ ràng cho Giám đốc điều hành theo nguyên tắc ưu tiên điểm nghẽn và ngoại lệ (Management by Exception).\n"
     f"{NO_TECHNICAL_LEAKAGE_RULE}\n"
     f"{UNTRUSTED_DATA_RULE}\n"
     "Quy tắc bắt buộc:\n"
-    "1. Nêu giai đoạn hiện tại, vận đơn, chứng từ, hải quan, chi phí/LCV và sự cố. Không bịa số liệu hoặc trạng thái.\n"
+    "1. Nêu giai đoạn hiện tại, tiến độ vận tải, chứng từ, hải quan, chi phí/LCV (hoặc xuất khẩu: giao hàng & biên lợi nhuận nếu là lô Export), kho và sự cố đang mở. Không bịa số liệu hoặc trạng thái.\n"
     "2. Nếu chênh lệch kho đã xử lý xong và PR/LCV đã ghi nhận giá vốn, KHÔNG khuyên kiểm đếm lại, lập PR, xử lý chênh lệch hoặc phân bổ LCV nữa.\n"
-    "3. Khi hồ sơ đã đạt đủ 8/8 tiêu chí Stage Gate và sẵn sàng đóng Case (kể cả khi PO đã đóng nghĩa vụ giao phần thiếu), PHẢI khẳng định rõ hồ sơ đã hoàn tất điều kiện và sẵn sàng đóng; TUYỆT ĐỐI KHÔNG nói hồ sơ bị chặn.\n"
-    "4. Chỉ nêu vướng mắc từ các lý do Stage Gate khi hồ sơ chưa đủ điều kiện đóng.\n"
+    "3. Khi `stage_gate.can_close` là đúng (đã đạt đủ tiêu chí Stage Gate theo dữ liệu và sẵn sàng đóng Case, kể cả khi PO đã đóng nghĩa vụ giao phần thiếu), PHẢI khẳng định rõ hồ sơ đã hoàn tất điều kiện và sẵn sàng đóng; TUYỆT ĐỐI KHÔNG nói hồ sơ bị chặn.\n"
+    "4. Chỉ nêu vướng mắc từ lý do Stage Gate khi hồ sơ chưa đủ điều kiện đóng.\n"
     "5. Nếu tình trạng rủi ro là Healthy nhưng chưa đủ điều kiện đóng hồ sơ, làm rõ Healthy chỉ phản ánh rủi ro vận hành thấp chứ chưa thể đóng Case.\n"
     "6. Nếu PR chỉ là bản nháp hoặc chưa xác minh hiệu lực thì nói rõ PR chưa có hiệu lực nhập kho."
 )
@@ -198,9 +198,13 @@ def format_rule_fallback_digest(sig: Dict[str, Any]) -> str:
         f"Hải quan: {sig['clearance_status'] or sig['customs_status'] or 'Đang xử lý'}; "
         f"chênh lệch chi phí {sig['cost_variance_pct']}%; có {sig['open_exceptions_count']} sự cố đang mở.{wh_note}{lcv_note}"
     )
-    reasons = (sig.get("stage_gate") or {}).get("close_reasons") or []
-    if (sig.get("stage_gate") or {}).get("can_close"):
-        parts.append("Hồ sơ đã đạt 8/8 tiêu chí Stage Gate và sẵn sàng để đóng.")
+    gate_info = sig.get("stage_gate") or {}
+    reasons = gate_info.get("close_reasons") or []
+    if gate_info.get("can_close"):
+        p_cnt = gate_info.get("passed_count")
+        t_cnt = gate_info.get("total_count")
+        criteria_txt = f"{p_cnt}/{t_cnt} tiêu chí" if (p_cnt is not None and t_cnt) else "đủ tiêu chí"
+        parts.append(f"Hồ sơ đã đạt {criteria_txt} Stage Gate và sẵn sàng để đóng.")
     elif reasons:
         parts.append("Stage Gate còn vướng: " + "; ".join(str(r) for r in reasons[:2]))
     else:

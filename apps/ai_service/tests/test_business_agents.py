@@ -16,10 +16,17 @@ if str(AI_ROOT) not in sys.path:
 
 from fastapi.testclient import TestClient
 
+from ai_agent.analytics_agent.prompt import ANALYTICS_PLAN_PROMPT, ANALYTICS_SUMMARIZE_PROMPT
+from ai_agent.case_agent.digest import DIGEST_SYSTEM_PROMPT
+from ai_agent.case_agent.onboarding import ONBOARDING_SYSTEM_PROMPT
 from ai_agent.costing_agent.agent import analyze_cost
+from ai_agent.costing_agent.invoice_parser import COST_INVOICE_PARSE_PROMPT
 from ai_agent.costing_agent.prompt import COST_SYSTEM_PROMPT
+from ai_agent.document_agent.checklist_advisor import DOC_CHECKLIST_ADVISE_PROMPT
+from ai_agent.document_agent.ocr_extractor import OCR_SYSTEM_PROMPT
 from ai_agent.exception_agent.agent import analyze_exception
 from ai_agent.exception_agent.prompt import EXCEPTION_SYSTEM_PROMPT
+from ai_agent.orchestrator.customs_drafter import CUSTOMS_DRAFTER_PROMPT
 from ai_agent.orchestrator.hs_compare import HS_COMPARISON_SYSTEM_PROMPT
 from ai_agent.orchestrator.prompts import (
     DIRECT_CHAT_SYSTEM_PROMPT,
@@ -28,6 +35,7 @@ from ai_agent.orchestrator.prompts import (
     HYBRID_ERP_RAG_SYSTEM_PROMPT,
     ROUTER_GATE_SYSTEM_PROMPT,
 )
+from ai_agent.tracking_agent.prompt import TRACKING_SYSTEM_PROMPT
 from ai_agent.warehouse_agent.agent import analyze_warehouse
 from ai_agent.warehouse_agent.prompt import WAREHOUSE_SYSTEM_PROMPT
 from api.main import app
@@ -66,7 +74,17 @@ class TestBusinessAgents(unittest.TestCase):
             "ROUTER_GATE_SYSTEM_PROMPT": ROUTER_GATE_SYSTEM_PROMPT,
             "HS_RERANK_SYSTEM_PROMPT": HS_RERANK_SYSTEM_PROMPT,
             "HS_COMPARISON_SYSTEM_PROMPT": HS_COMPARISON_SYSTEM_PROMPT,
+            "DIGEST_SYSTEM_PROMPT": DIGEST_SYSTEM_PROMPT,
+            "ONBOARDING_SYSTEM_PROMPT": ONBOARDING_SYSTEM_PROMPT,
+            "OCR_SYSTEM_PROMPT": OCR_SYSTEM_PROMPT,
+            "DOC_CHECKLIST_ADVISE_PROMPT": DOC_CHECKLIST_ADVISE_PROMPT,
+            "TRACKING_SYSTEM_PROMPT": TRACKING_SYSTEM_PROMPT,
+            "COST_INVOICE_PARSE_PROMPT": COST_INVOICE_PARSE_PROMPT,
+            "CUSTOMS_DRAFTER_PROMPT": CUSTOMS_DRAFTER_PROMPT,
+            "ANALYTICS_PLAN_PROMPT": ANALYTICS_PLAN_PROMPT,
+            "ANALYTICS_SUMMARIZE_PROMPT": ANALYTICS_SUMMARIZE_PROMPT,
         }
+        self.assertGreaterEqual(len(prompts), 15)
         for name, prompt_text in prompts.items():
             stripped = prompt_text.replace(NO_TECHNICAL_LEAKAGE_RULE, "")
             self.assertIsNone(
