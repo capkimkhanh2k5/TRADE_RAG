@@ -238,6 +238,36 @@ def compare_hs_candidates(
     )
 
 
+def plan_nlq_query(question: str, today_iso: str = "") -> Dict[str, Any]:
+    return _post_v1(
+        "/v1/analytics/plan",
+        {"question": question, "today_iso": today_iso},
+        timeout_s=28.0,
+    )
+
+
+def summarize_nlq_results(
+    *,
+    question: str,
+    query_plan: Dict[str, Any],
+    rows: List[Dict[str, Any]],
+    summary_stats: Dict[str, Any],
+) -> Dict[str, Any]:
+    res = _post_v1(
+        "/v1/analytics/summarize",
+        {
+            "question": question,
+            "query_plan": query_plan,
+            "rows": rows,
+            "summary_stats": summary_stats,
+        },
+        timeout_s=22.0,
+    )
+    if res.get("summary_html"):
+        res["summary_html"] = sanitize_agent_html(res["summary_html"])
+    return res
+
+
 def _ensure_ai_service_on_path() -> None:
     """Resolve apps/ai_service once for pure-Python helpers & unit-test llm_fn injection."""
     candidates = (

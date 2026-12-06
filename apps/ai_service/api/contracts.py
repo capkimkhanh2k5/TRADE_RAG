@@ -149,3 +149,35 @@ class HsCompareResponse(BaseModel):
     items: Dict[str, Dict[str, str]] = Field(default_factory=dict)
     error: str = ""
     meta: AgentMeta = Field(default_factory=AgentMeta)
+
+
+class AnalyticsPlanRequest(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    question: str = Field(..., min_length=1)
+    today_iso: str = ""
+
+
+class AnalyticsPlanResponse(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    ok: bool
+    query_plan: Dict[str, Any] = Field(default_factory=dict)
+    error: str = ""
+    meta: AgentMeta = Field(default_factory=AgentMeta)
+
+
+class AnalyticsSummarizeRequest(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    question: str = Field(..., min_length=1)
+    query_plan: Dict[str, Any] = Field(default_factory=dict)
+    rows: List[Dict[str, Any]] = Field(default_factory=list)
+    summary_stats: Dict[str, Any] = Field(default_factory=dict)
+
+
+class AnalyticsSummarizeResponse(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    ok: bool
+    summary_markdown: str = ""
+    summary_html: str = ""
+    fallback_used: bool = False
+    error: str = ""
+    meta: AgentMeta = Field(default_factory=AgentMeta)

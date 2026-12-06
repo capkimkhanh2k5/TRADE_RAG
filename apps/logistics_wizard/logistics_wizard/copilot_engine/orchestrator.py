@@ -16,6 +16,7 @@ import frappe
 import requests
 
 from .agent_client import compare_hs_candidates, synthesize_chat
+from .analytics_executor import is_multi_case_analytics_query, run_nlq_query
 from .erp_tools import collect_erp_context, resolve_case_id_from_query
 from .llm_client import markdown_to_safe_html
 from .router_client import route_query
@@ -793,8 +794,15 @@ def handle_copilot_query(
         sub_tools["need_docs_customs"] = True
 
     downgraded_note = ""
+    use_multi_case_nlq = False
     if route == "ERP_DATA" and not resolved_case_id:
-        resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=True)
+        explicit_case_id = resolve_case_id_from_query(q, None, allow_default_latest=False)
+        if explicit_case_id:
+            resolved_case_id = explicit_case_id
+        elif is_multi_case_analytics_query(q, None):
+            use_multi_case_nlq = True
+        else:
+            resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=True)
     elif route == "HYBRID_ERP_RAG" and not resolved_case_id:
         resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=False)
         if not resolved_case_id:
@@ -846,57 +854,95 @@ def handle_copilot_query(
             )
 
     elif route == "ERP_DATA":
-        need_costing = bool(sub_tools.get("need_costing"))
-        need_tracking = bool(sub_tools.get("need_tracking"))
-        need_docs = bool(sub_tools.get("need_docs_customs"))
-        need_warehouse = bool(sub_tools.get("need_warehouse"))
-        need_exceptions = bool(sub_tools.get("need_exceptions"))
-        if not (need_costing or need_tracking or need_docs or need_warehouse or need_exceptions):
-            need_costing = need_tracking = need_docs = True
+        nlq_handled = False
+        if use_multi_case_nlq:
+            _emit_progress(
+                req_id,
+                "Đang lập kế hoạch truy vấn đa hồ sơ qua Analytics AI & Frappe ORM...",
+                "erp_analytics",
+                None,
+                user,
+            )
+            thinking_steps.append("2. Nhánh ERP_DATA (Multi-case NLQ): Lập query plan an toàn & thực thi Frappe ORM.")
+            nlq_res = run_nlq_query(q)
+            if nlq_res.get("ok") and nlq_res.get("answer_html"):
+                nlq_handled = True
+                meta = nlq_res.get("meta") or {}
+                llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
+                answer_html = nlq_res["answer_html"]
+                dt = nlq_res.get("doctype") or "Trade Case"
+                total_matched = (nlq_res.get("summary_stats") or {}).get("total_matched", 0)
+                sources.append(
+                    {
+                        "id": "ERP-NLQ",
+                        "title": f"Thống kê {dt} ({total_matched} bản ghi)",
+                        "snippet": (nlq_res.get("query_plan") or {}).get("intent_summary") or q,
+                    }
+                )
+                thinking_steps.append(f"3. Đã truy vấn an toàn {dt} ({total_matched} bản ghi) và tổng hợp kết quả.")
+            elif nlq_res.get("unsupported") and nlq_res.get("error"):
+                nlq_handled = True
+                answer_html = (
+                    "<p><strong>Chưa thể truy vấn tự động câu hỏi này:</strong> "
+                    f"{html.escape(str(nlq_res['error']))}</p>"
+                )
+            else:
+                if not resolved_case_id:
+                    resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=True)
+                thinking_steps.append("2b. NLQ đa hồ sơ không khớp; chuyển về ngữ cảnh hồ sơ gần nhất.")
 
-        active_tools = [
-            name
-            for name, flag in [
-                ("Costing", need_costing),
-                ("Tracking", need_tracking),
-                ("Docs/Customs", need_docs),
-                ("Warehouse", need_warehouse),
-                ("Exceptions", need_exceptions),
+        if not nlq_handled:
+            need_costing = bool(sub_tools.get("need_costing"))
+            need_tracking = bool(sub_tools.get("need_tracking"))
+            need_docs = bool(sub_tools.get("need_docs_customs"))
+            need_warehouse = bool(sub_tools.get("need_warehouse"))
+            need_exceptions = bool(sub_tools.get("need_exceptions"))
+            if not (need_costing or need_tracking or need_docs or need_warehouse or need_exceptions):
+                need_costing = need_tracking = need_docs = True
+
+            active_tools = [
+                name
+                for name, flag in [
+                    ("Costing", need_costing),
+                    ("Tracking", need_tracking),
+                    ("Docs/Customs", need_docs),
+                    ("Warehouse", need_warehouse),
+                    ("Exceptions", need_exceptions),
+                ]
+                if flag
             ]
-            if flag
-        ]
-        step_msg = f"Đang truy vấn dữ liệu MariaDB ({', '.join(active_tools)}) cho hồ sơ {resolved_case_id}..."
-        _emit_progress(req_id, step_msg, "erp_data", resolved_case_id, user)
-        thinking_steps.append(f"2. Nhánh ERP_DATA: {step_msg}")
+            step_msg = f"Đang truy vấn dữ liệu MariaDB ({', '.join(active_tools)}) cho hồ sơ {resolved_case_id}..."
+            _emit_progress(req_id, step_msg, "erp_data", resolved_case_id, user)
+            thinking_steps.append(f"2. Nhánh ERP_DATA: {step_msg}")
 
-        erp_facts, erp_sources = collect_erp_context(
-            resolved_case_id,
-            need_costing=need_costing,
-            need_tracking=need_tracking,
-            need_docs_customs=need_docs,
-            include_items=need_docs,
-        )
-        sources.extend(erp_sources)
-        last_facts["erp"] = {
-            "case_id": resolved_case_id,
-            "party": erp_facts.get("party"),
-            "stage": erp_facts.get("current_stage"),
-        }
+            erp_facts, erp_sources = collect_erp_context(
+                resolved_case_id,
+                need_costing=need_costing,
+                need_tracking=need_tracking,
+                need_docs_customs=need_docs,
+                include_items=need_docs,
+            )
+            sources.extend(erp_sources)
+            last_facts["erp"] = {
+                "case_id": resolved_case_id,
+                "party": erp_facts.get("party"),
+                "stage": erp_facts.get("current_stage"),
+            }
 
-        _emit_progress(req_id, "Đang tổng hợp phân tích từ số liệu thật ERPNext...", "synthesis", resolved_case_id, user)
-        thinking_steps.append(f"3. Đã lấy {len(erp_sources)} nguồn dữ liệu thật từ MariaDB; tổng hợp câu trả lời.")
-        llm_res = synthesize_chat(
-            branch="ERP_DATA",
-            query=q,
-            erp_facts=erp_facts,
-            sliding_window=sliding_window,
-        )
-        if llm_res.get("ok") and llm_res.get("content_html"):
-            meta = llm_res.get("meta") or {}
-            llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
-            answer_html = llm_res["content_html"]
-        else:
-            answer_html = _render_erp_fallback_html(erp_facts)
+            _emit_progress(req_id, "Đang tổng hợp phân tích từ số liệu thật ERPNext...", "synthesis", resolved_case_id, user)
+            thinking_steps.append(f"3. Đã lấy {len(erp_sources)} nguồn dữ liệu thật từ MariaDB; tổng hợp câu trả lời.")
+            llm_res = synthesize_chat(
+                branch="ERP_DATA",
+                query=q,
+                erp_facts=erp_facts,
+                sliding_window=sliding_window,
+            )
+            if llm_res.get("ok") and llm_res.get("content_html"):
+                meta = llm_res.get("meta") or {}
+                llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
+                answer_html = llm_res["content_html"]
+            else:
+                answer_html = _render_erp_fallback_html(erp_facts)
 
     elif route == "DEEP_RAG":
         thinking_steps.append(

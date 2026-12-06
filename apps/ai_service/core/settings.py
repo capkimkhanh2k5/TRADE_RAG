@@ -41,6 +41,8 @@ TASK_PROFILES: Dict[str, TaskProfile] = {
     "router_gate": TaskProfile("fast", 0.0, 250, 8.0, 12.0),
     "hs_rerank": TaskProfile("fast", 0.1, 700, 10.0, 15.0),
     "hs_compare": TaskProfile("fast", 0.1, 1400, 14.0, 20.0),
+    "analytics_plan": TaskProfile("balanced", 0.0, 900, 15.0, 25.0),
+    "analytics_summarize": TaskProfile("fast", 0.1, 1400, 12.0, 20.0),
 }
 
 

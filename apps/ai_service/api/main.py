@@ -7,6 +7,7 @@ from typing import Any, Dict
 
 from fastapi import Depends, FastAPI
 
+from ai_agent.analytics_agent import plan_nlq_query, summarize_nlq_results
 from ai_agent.case_agent import generate_digest, parse_contract_text
 from ai_agent.costing_agent import analyze_cost
 from ai_agent.document_agent import extract_entities
@@ -17,6 +18,10 @@ from core.settings import TASK_PROFILES, get_service_settings, resolve_task_mode
 
 from .auth import verify_internal_token
 from .contracts import (
+    AnalyticsPlanRequest,
+    AnalyticsPlanResponse,
+    AnalyticsSummarizeRequest,
+    AnalyticsSummarizeResponse,
     BusinessAnalyzeRequest,
     BusinessAnalyzeResponse,
     CaseDigestRequest,
@@ -189,4 +194,29 @@ def hs_compare(req: HsCompareRequest) -> Dict[str, Any]:
         recommended_hs_code=req.recommended_hs_code,
         legal_summary=req.legal_summary,
         candidates_8_digit=req.candidates_8_digit,
+    )
+
+
+@app.post(
+    "/v1/analytics/plan",
+    response_model=AnalyticsPlanResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def analytics_plan(req: AnalyticsPlanRequest) -> Dict[str, Any]:
+    """Generate a strictly whitelisted read-only ORM query plan from natural language."""
+    return plan_nlq_query(req.question, today_iso=req.today_iso)
+
+
+@app.post(
+    "/v1/analytics/summarize",
+    response_model=AnalyticsSummarizeResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def analytics_summarize(req: AnalyticsSummarizeRequest) -> Dict[str, Any]:
+    """Summarize safe multi-case ORM query results into Vietnamese Markdown and safe HTML."""
+    return summarize_nlq_results(
+        question=req.question,
+        query_plan=req.query_plan,
+        rows=req.rows,
+        summary_stats=req.summary_stats,
     )
