@@ -4893,6 +4893,61 @@ class EmbeddedLogisticsAICopilot {
             if (self.isPopup) $('#logistics-ai-drawer').fadeOut(150);
             frappe.set_route('List', payload.doctype);
         });
+
+        // Verified Business AI Apply-Action inside Copilot Chat
+        $root.off('click' + ns, '.btn-copilot-apply-ba').on('click' + ns, '.btn-copilot-apply-ba', async function () {
+            const $btn = $(this);
+            const mId = $btn.attr('data-msg-id');
+            const actId = $btn.attr('data-action-id');
+            const ba = (self._msgPayloads && self._msgPayloads[mId] && self._msgPayloads[mId].business_analysis) || {};
+            if (!ba.analysis_id || !actId) return;
+            $btn.prop('disabled', true);
+            try {
+                const res = await new Promise((resolve, reject) => {
+                    frappe.call({
+                        method: 'logistics_wizard.copilot_engine.business_tasks.prepare_action',
+                        args: { analysis_id: ba.analysis_id, action_id: actId },
+                        type: 'POST',
+                        callback: r => (r && r.message && !r.exc) ? resolve(r.message) : reject(new Error('Không xác minh được điều kiện áp dụng.')),
+                        error: err => reject(new Error((err && err.responseJSON && err.responseJSON.exception) || 'Đề xuất hết hạn hoặc dữ liệu đã thay đổi.'))
+                    });
+                });
+                if (self.isPopup) $('#logistics-ai-drawer').fadeOut(150);
+                await frappe.require('business_ai.bundle.js');
+                await window.LogisticsBusinessAI.execute(res);
+            } catch (err) {
+                frappe.msgprint(frappe.utils.escape_html(err.message || 'Không thể thực thi đề xuất.'));
+            } finally {
+                $btn.prop('disabled', false);
+            }
+        });
+
+        // Specialist Suggested Action inside Copilot Chat (Draft-First)
+        $root.off('click' + ns, '.btn-copilot-suggested-action').on('click' + ns, '.btn-copilot-suggested-action', async function () {
+            const $btn = $(this);
+            const mId = $btn.attr('data-msg-id');
+            const idx = Number($btn.attr('data-idx'));
+            const list = (self._msgPayloads && self._msgPayloads[mId] && self._msgPayloads[mId].suggested_actions) || [];
+            const act = list[idx];
+            if (!act) return;
+            if (act.kind === 'new_action') {
+                await frappe.require('exception_operations.bundle.js');
+                if (self.isPopup) $('#logistics-ai-drawer').fadeOut(150);
+                window.LogisticsExceptionUI.newAction(act.case_id || self.currentCaseId || '', null, {
+                    action_title: act.action_title || '',
+                    department: act.department || 'Logistics',
+                    priority: act.priority || 'Medium',
+                    notes: act.notes || ''
+                });
+            } else if (act.kind === 'open_form' && act.doctype && act.name) {
+                if (self.isPopup) $('#logistics-ai-drawer').fadeOut(150);
+                frappe.set_route('Form', act.doctype, act.name);
+            } else if (act.kind === 'open_doc_checklist' && act.case_id) {
+                TradeCaseOverviewController.prototype.open_ai_document_checklist_dialog.call({ load_case: null }, act.case_id);
+            } else if (act.kind === 'open_customs_draft' && act.case_id) {
+                TradeCaseOverviewController.prototype.open_ai_customs_draft_dialog.call({ load_case: null }, act.case_id);
+            }
+        });
     }
 
     send_message(prompt) {
@@ -5269,10 +5324,39 @@ class EmbeddedLogisticsAICopilot {
 
         const actionsHtml = actionBtns.length ? `<div class="lw-chat-actions">${actionBtns.join('')}</div>` : '';
 
+        let applyCardHtml = '';
+        const ba = data.business_analysis || {};
+        const baApplyList = Array.isArray(ba.actions) ? ba.actions.filter(a => a && !String(a.id || '').startsWith('nav:')) : [];
+        if (ba.analysis_id && baApplyList.length) {
+            const rows = baApplyList.map(a => `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 10px;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;margin-top:6px;">
+                    <div style="font-size:12.5px;color:#0f172a;"><strong>${frappe.utils.escape_html(a.label || '')}</strong>${a.reason ? `<div style="font-size:11.5px;color:#475569;margin-top:2px;">${frappe.utils.escape_html(a.reason)}</div>` : ''}</div>
+                    <button type="button" class="btn btn-xs btn-primary btn-copilot-apply-ba" data-msg-id="${msgId}" data-action-id="${frappe.utils.escape_html(a.id)}" ${a.blocked ? 'disabled' : ''} style="white-space:nowrap;">Áp dụng đề xuất</button>
+                </div>
+            `).join('');
+            applyCardHtml = `
+                <div class="lw-chat-apply-panel" style="margin-top:10px;padding:10px 12px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;">
+                    <div style="font-size:12px;font-weight:700;color:#0f766e;"><i class="fa fa-check-circle-o"></i> Đề xuất xử lý có thể áp dụng (Xác minh máy chủ)</div>
+                    ${rows}
+                </div>
+            `;
+        } else if (Array.isArray(data.suggested_actions) && data.suggested_actions.length) {
+            const btns = data.suggested_actions.map((sa, idx) =>
+                `<button type="button" class="btn btn-xs btn-default btn-copilot-suggested-action" data-msg-id="${msgId}" data-idx="${idx}" style="background:#ffffff;border-color:#94a3b8;color:#0f172a;"><i class="fa fa-magic"></i> ${frappe.utils.escape_html(sa.label || 'Áp dụng')}</button>`
+            ).join('');
+            applyCardHtml = `
+                <div class="lw-chat-apply-panel" style="margin-top:10px;padding:10px 12px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;">
+                    <div style="font-size:12px;font-weight:700;color:#0f766e;margin-bottom:6px;"><i class="fa fa-hand-pointer-o"></i> Thao tác nhanh từ đề xuất AI (Chưa tự lưu DB)</div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">${btns}</div>
+                </div>
+            `;
+        }
+
         const finalBubbleHtml = `
             ${metaBarHtml}
             ${thinkingHtml}
             <div class="lw-chat-text">${data.answer || ''}</div>
+            ${applyCardHtml}
             ${sourcesHtml}
             ${actionsHtml}
         `;

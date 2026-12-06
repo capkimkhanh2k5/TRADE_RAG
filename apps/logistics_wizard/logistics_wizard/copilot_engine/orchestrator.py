@@ -846,6 +846,8 @@ def handle_copilot_query(
     llm_meta: Dict[str, Any] = {}
     agent_used = "orchestrator"
     nlq_payload: Optional[Dict[str, Any]] = None
+    sp_business_analysis: Optional[Dict[str, Any]] = None
+    sp_suggested_actions: List[Dict[str, Any]] = []
 
     # 4. Dispatch strictly across the 4 branches
     if route == "DIRECT_CHAT":
@@ -936,6 +938,8 @@ def handle_copilot_query(
                     meta = sp_res.get("meta") or {}
                     llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
                     answer_html = sp_res["answer_html"]
+                    sp_business_analysis = sp_res.get("business_analysis")
+                    sp_suggested_actions = list(sp_res.get("suggested_actions") or [])
                     sources.extend(sp_res.get("sources") or [])
                     thinking_steps.append(f"2. {sp_res.get('thinking_note') or ('Specialist Dispatch: ' + specialist)}")
                 elif sp_res.get("reason"):
@@ -1188,4 +1192,6 @@ def handle_copilot_query(
         "thinking": thinking_text,
         "sources": sources,
         "nlq_payload": nlq_payload,
+        "business_analysis": sp_business_analysis,
+        "suggested_actions": sp_suggested_actions,
     }

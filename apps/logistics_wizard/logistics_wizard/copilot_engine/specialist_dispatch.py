@@ -273,6 +273,21 @@ def _render_customs_draft_html(res: Dict[str, Any], case_id: str) -> str:
     return sanitize_agent_html("".join(parts))
 
 
+def _map_role_department(role: str) -> str:
+    r = str(role or "").lower()
+    if "kho" in r or "warehouse" in r:
+        return "Warehouse"
+    if "hải quan" in r or "customs" in r:
+        return "Customs"
+    if "kế toán" in r or "accounting" in r:
+        return "Accounting"
+    if "mua" in r or "procurement" in r or "purchasing" in r:
+        return "Procurement"
+    if "quản lý" in r or "management" in r:
+        return "Management"
+    return "Logistics"
+
+
 def dispatch_specialist_agent(
     specialist: str,
     *,
@@ -300,11 +315,33 @@ def dispatch_specialist_agent(
             res = fn(shipment_name) or {}
             if not res.get("ok") or not res.get("analysis_html"):
                 return {"handled": False, "reason": res.get("error") or "tracking_agent không khả dụng"}
+            suggested: List[Dict[str, Any]] = [
+                {
+                    "kind": "new_action",
+                    "label": f"Soạn việc: {str(a.get('title') or '')[:60]}",
+                    "case_id": case_id,
+                    "action_title": str(a.get("title") or "")[:140],
+                    "department": _map_role_department(str(a.get("owner_role") or "")),
+                    "priority": a.get("priority") if a.get("priority") in ("Low", "Medium", "High", "Urgent") else (a.get("urgency") if a.get("urgency") in ("Low", "Medium", "High", "Urgent") else "Medium"),
+                    "notes": str(a.get("rationale") or "")[:1000],
+                }
+                for a in (res.get("recommended_actions") or [])[:4]
+                if isinstance(a, dict) and a.get("title")
+            ]
+            suggested.append(
+                {
+                    "kind": "open_form",
+                    "label": f"Mở vận đơn {shipment_name}",
+                    "doctype": "Shipment Tracking",
+                    "name": shipment_name,
+                }
+            )
             return {
                 "handled": True,
                 "agent_used": "tracking_agent",
                 "answer_html": _render_tracking_html(res, shipment_name),
                 "meta": res.get("meta") or {},
+                "suggested_actions": suggested,
                 "sources": [
                     {
                         "id": f"trk-{shipment_name}",
@@ -336,6 +373,12 @@ def dispatch_specialist_agent(
                 "agent_used": specialist,
                 "answer_html": _render_business_html(res, task),
                 "meta": ba.get("meta") or {},
+                "business_analysis": {
+                    "analysis_id": ba.get("analysis_id"),
+                    "case_id": case_id,
+                    "task": task,
+                    "actions": list(ba.get("actions") or []),
+                },
                 "sources": [
                     {
                         "id": f"biz-{task}-{case_id}",
@@ -355,11 +398,33 @@ def dispatch_specialist_agent(
             res = fn(case_id) or {}
             if not res.get("ok") or not res.get("summary_html"):
                 return {"handled": False, "reason": res.get("error") or "document_agent không khả dụng"}
+            recs = [r for r in (res.get("missing_or_recommended") or []) if isinstance(r, dict)]
+            suggested_doc: List[Dict[str, Any]] = [
+                {
+                    "kind": "open_doc_checklist",
+                    "label": "Chọn & thêm chứng từ vào Checklist",
+                    "case_id": case_id,
+                }
+            ]
+            if recs:
+                missing_str = "; ".join(f"{r.get('document_code') or ''}: {r.get('document_name') or ''}".strip() for r in recs[:6])
+                suggested_doc.append(
+                    {
+                        "kind": "new_action",
+                        "label": "Soạn việc yêu cầu NCC bổ sung",
+                        "case_id": case_id,
+                        "action_title": f"Yêu cầu NCC / Đối tác bổ sung chứng từ ({case_id})"[:140],
+                        "department": "Procurement",
+                        "priority": "High" if any(str(r.get("priority") or "").lower() == "mandatory" for r in recs) else "Medium",
+                        "notes": f"Chứng từ cần bổ sung/kiểm tra: {missing_str}"[:1000],
+                    }
+                )
             return {
                 "handled": True,
                 "agent_used": "document_agent",
                 "answer_html": _render_document_checklist_html(res, case_id),
                 "meta": res.get("meta") or {},
+                "suggested_actions": suggested_doc,
                 "sources": [
                     {
                         "id": f"doc-{case_id}",
@@ -395,11 +460,29 @@ def dispatch_specialist_agent(
 
             if not res.get("ok") or not res.get("items"):
                 return {"handled": False, "reason": res.get("error") or "customs_drafter không khả dụng"}
+            suggested_cus: List[Dict[str, Any]] = [
+                {
+                    "kind": "open_customs_draft",
+                    "label": "Xem Diff & Áp dụng VNACCS vào Tờ khai",
+                    "case_id": case_id,
+                    "declaration_name": decl_name or res.get("declaration_name") or "",
+                }
+            ]
+            if decl_name:
+                suggested_cus.append(
+                    {
+                        "kind": "open_form",
+                        "label": f"Mở Tờ khai {decl_name}",
+                        "doctype": "Customs Declaration",
+                        "name": decl_name,
+                    }
+                )
             return {
                 "handled": True,
                 "agent_used": "customs_drafter",
                 "answer_html": _render_customs_draft_html(res, case_id),
                 "meta": res.get("meta") or {},
+                "suggested_actions": suggested_cus,
                 "sources": [
                     {
                         "id": f"cus-draft-{case_id}",

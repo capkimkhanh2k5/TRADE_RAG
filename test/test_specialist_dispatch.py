@@ -85,8 +85,9 @@ class TestSpecialistDispatch(unittest.TestCase):
                     "answer": "<h3>Biến động chi phí</h3><p>Chênh lệch +200 USD.</p>",
                     "business_analysis": {
                         "ai_available": True,
+                        "analysis_id": "ana-01",
                         "actions": [
-                            {"kind": "preview", "label": "Xem trước: Theo giá trị", "rule": "By Value", "reason": "Tỷ trọng trị giá lớn"}
+                            {"kind": "preview", "id": "preview:By Value", "label": "Xem trước: Theo giá trị", "rule": "By Value", "reason": "Tỷ trọng trị giá lớn"}
                         ],
                         "meta": {"model": "gemini-3.8-flash-tiered"},
                     },
@@ -96,6 +97,9 @@ class TestSpecialistDispatch(unittest.TestCase):
         self.assertTrue(cost["handled"])
         self.assertEqual(cost["agent_used"], "costing_agent")
         self.assertIn("Theo giá trị", str(cost["answer_html"]))
+        self.assertEqual(cost["business_analysis"]["analysis_id"], "ana-01")
+        self.assertEqual(trk["suggested_actions"][0]["kind"], "new_action")
+        self.assertEqual(trk["suggested_actions"][0]["department"], "Logistics")
 
         doc = dispatch_specialist_agent(
             "document_agent",
@@ -114,6 +118,8 @@ class TestSpecialistDispatch(unittest.TestCase):
         )
         self.assertTrue(doc["handled"])
         self.assertIn("Insurance Policy", doc["answer_html"])
+        self.assertEqual(doc["suggested_actions"][0]["kind"], "open_doc_checklist")
+        self.assertEqual(doc["suggested_actions"][1]["kind"], "new_action")
 
         cus = dispatch_specialist_agent(
             "customs_drafter",
@@ -138,6 +144,7 @@ class TestSpecialistDispatch(unittest.TestCase):
         )
         self.assertTrue(cus["handled"])
         self.assertIn("Máy điều hòa công nghiệp", cus["answer_html"])
+        self.assertEqual(cus["suggested_actions"][0]["kind"], "open_customs_draft")
 
         dig = dispatch_specialist_agent(
             "case_agent",
