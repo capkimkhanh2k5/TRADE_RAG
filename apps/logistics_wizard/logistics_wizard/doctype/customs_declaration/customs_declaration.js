@@ -352,6 +352,58 @@ frappe.ui.form.on('Customs Declaration', {
 			_lw_open_hs_approval_dialog(frm, 1);
 		}, __('AI & Tuân thủ HS'));
 
+		// 2b. AI Customs Description Drafter (Advisory only)
+		frm.add_custom_button(__('AI chuẩn hóa mô tả hàng'), function() {
+			const items = (frm.doc.items || []).map(it => ({
+				item_code: it.item_code || '',
+				item_name: it.item_name || '',
+				description: it.description || '',
+				suggested_hs_code: it.approved_hs_code || it.suggested_hs_code || ''
+			}));
+			if (!items.length) {
+				frappe.msgprint(__('Tờ khai chưa có dòng hàng nào để chuẩn hóa mô tả.'));
+				return;
+			}
+			frappe.call({
+				method: 'logistics_wizard.customs_engine.api.draft_customs_item_description_ai',
+				args: {
+					declaration_name: frm.doc.name,
+					items: items,
+					trade_type: frm.doc.trade_type || 'Import'
+				},
+				freeze: true,
+				freeze_message: __('Đang soạn bản nháp mô tả khai báo hải quan...'),
+				callback: function(r) {
+					const res = (r && r.message) || {};
+					if (!res.ok || !(res.items || []).length) {
+						frappe.msgprint(frappe.utils.escape_html(res.error || __('Không tạo được bản nháp mô tả.')));
+						return;
+					}
+					const esc = frappe.utils.escape_html;
+					const cards = res.items.map(it => {
+						const missing = (it.missing_attributes || []).length
+							? `<div style="color:#b45309;font-size:11px;margin-top:4px;"><b>Thông số cần bổ sung:</b> ${esc(it.missing_attributes.join(', '))}</div>`
+							: '';
+						const flags = (it.specialized_inspection_flags || []).length
+							? `<div style="color:#0369a1;font-size:11px;margin-top:4px;"><b>Gợi ý kiểm tra chuyên ngành:</b> ${esc(it.specialized_inspection_flags.join('; '))}</div>`
+							: '';
+						return `<div style="padding:10px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:8px;background:#f8fafc;">
+							<div style="font-weight:700;color:#0f172a;">${esc(it.commercial_name || it.item_code)}</div>
+							<div style="margin-top:4px;"><b>Mô tả VNACCS (Nháp):</b> ${esc(it.standardized_description_vi)}</div>
+							${it.standardized_description_en ? `<div style="color:#475569;font-size:12px;margin-top:2px;"><b>EN:</b> ${esc(it.standardized_description_en)}</div>` : ''}
+							${missing}${flags}
+						</div>`;
+					}).join('');
+					frappe.msgprint({
+						title: __('AI Chuẩn hóa Mô tả Khai báo (Bản nháp tham khảo)'),
+						indicator: 'blue',
+						wide: true,
+						message: `<p style="color:#0f766e;"><b>Lưu ý:</b> Bản nháp hỗ trợ chuyên viên đối chiếu, hệ thống không tự ghi đè dữ liệu tờ khai.</p>${cards}`
+					});
+				}
+			});
+		}, __('AI & Tuân thủ HS'));
+
 		// 3. Advance Workflow Button
 		frm.add_custom_button(__('Chuyển bước Quy trình Hải quan'), function() {
 			frappe.prompt([

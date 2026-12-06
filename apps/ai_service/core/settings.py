@@ -44,6 +44,9 @@ TASK_PROFILES: Dict[str, TaskProfile] = {
     "analytics_plan": TaskProfile("balanced", 0.0, 900, 15.0, 25.0),
     "analytics_summarize": TaskProfile("fast", 0.1, 1400, 12.0, 20.0),
     "tracking_analyze": TaskProfile("balanced", 0.1, 1600, 15.0, 25.0),
+    "cost_invoice_parse": TaskProfile("balanced", 0.0, 1400, 15.0, 25.0),
+    "doc_checklist_advise": TaskProfile("balanced", 0.1, 1400, 15.0, 25.0),
+    "customs_draft_desc": TaskProfile("balanced", 0.1, 1400, 15.0, 25.0),
 }
 
 

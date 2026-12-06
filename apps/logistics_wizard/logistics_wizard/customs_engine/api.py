@@ -19,7 +19,7 @@ Implements:
 
 from datetime import date, datetime
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 try:
     import frappe
@@ -785,6 +785,46 @@ def scheduled_check_overdue_customs(as_of_date: Optional[str] = None) -> Dict[st
     }
 
 
+@_frappe_whitelist()
+def draft_customs_item_description_ai(
+    declaration_name: Optional[str] = None,
+    items: Optional[List[Dict[str, Any]]] = None,
+    trade_type: str = "Import",
+    *,
+    client_fn: Optional[Callable[[List[Dict[str, Any]], str], Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Draft standardized VN customs item descriptions for specialist review (read-only advisory)."""
+    target_items = list(items) if items is not None else []
+    eff_trade_type = trade_type or "Import"
+
+    if not target_items and declaration_name:
+        if is_frappe_db_ready():
+            if hasattr(frappe, "has_permission") and not frappe.has_permission("Customs Declaration", "read", declaration_name):
+                frappe.throw("Bạn không có quyền xem Tờ khai Hải quan này.", frappe.PermissionError)
+            doc = frappe.get_doc("Customs Declaration", declaration_name)
+            eff_trade_type = str(getattr(doc, "trade_type", eff_trade_type) or eff_trade_type)
+            target_items = [
+                {
+                    "item_code": getattr(row, "item_code", ""),
+                    "item_name": getattr(row, "item_name", ""),
+                    "description": getattr(row, "description", ""),
+                    "suggested_hs_code": getattr(row, "approved_hs_code", "") or getattr(row, "suggested_hs_code", ""),
+                }
+                for row in (getattr(doc, "items", None) or [])
+            ]
+        else:
+            decl = in_memory_customs_store.get(declaration_name) or {}
+            eff_trade_type = str(decl.get("trade_type") or eff_trade_type)
+            target_items = list(decl.get("items") or [])
+
+    if client_fn is None:
+        from logistics_wizard.copilot_engine.agent_client import draft_customs_descriptions
+
+        client_fn = draft_customs_descriptions
+
+    return client_fn(target_items, eff_trade_type)
+
+
 __all__ = [
     "InMemoryCustomsStore",
     "in_memory_customs_store",
@@ -798,4 +838,5 @@ __all__ = [
     "advance_customs_workflow",
     "sync_trade_case_customs_metrics",
     "scheduled_check_overdue_customs",
+    "draft_customs_item_description_ai",
 ]

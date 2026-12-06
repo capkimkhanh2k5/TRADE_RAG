@@ -15,7 +15,7 @@ Implements the public API facade conforming 100% to todoTradeCase.md Section 3.3
 """
 
 import sys
-from typing import Dict, Any, List, Optional, Tuple, Union
+from typing import Dict, Any, List, Optional, Tuple, Union, Callable
 
 try:
     import frappe
@@ -848,3 +848,27 @@ def get_cost_dashboard_data(
 def preview_allocation(cost_sheet_name: str, rule=None, custom_weights=None):
     from logistics_wizard.costing_engine.operations import sheet_doc,preview
     return preview(sheet_doc(cost_sheet_name),rule,custom_weights)
+
+
+@_frappe_whitelist()
+def parse_cost_invoice_ai(
+    invoice_text: str,
+    cost_sheet_name: Optional[str] = None,
+    default_currency: str = "USD",
+    *,
+    client_fn: Optional[Callable[[str, str], Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Parse invoice/debit-note text into draft Trade Cost Item rows (human review required)."""
+    if cost_sheet_name and frappe and getattr(frappe, "db", None):
+        if hasattr(frappe, "has_permission") and not frappe.has_permission("Trade Cost Sheet", "read", cost_sheet_name):
+            frappe.throw(_("Bạn không có quyền xem Trade Cost Sheet {0}.").format(cost_sheet_name), frappe.PermissionError)
+        cur = frappe.db.get_value("Trade Cost Sheet", cost_sheet_name, "currency")
+        if cur:
+            default_currency = str(cur)
+
+    if client_fn is None:
+        from logistics_wizard.copilot_engine.agent_client import parse_cost_invoice
+
+        client_fn = parse_cost_invoice
+
+    return client_fn(invoice_text, default_currency)

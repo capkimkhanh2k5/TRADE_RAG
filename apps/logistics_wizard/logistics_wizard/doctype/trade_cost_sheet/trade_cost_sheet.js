@@ -29,6 +29,44 @@
             frm.toggle_display('section_export_profitability',frm.doc.trade_type==='Export');frm._m4Preview=null;
             if(frm.is_new())return;
             frm.add_custom_button('AI phân tích chi phí',()=>{if(saved(frm))window.LogisticsBusinessAI.open('cost',frm.doc.trade_case,frm.doc.name);},'Thao tác');
+            frm.add_custom_button('AI bóc tách hóa đơn chi phí',()=>{
+                const d=new frappe.ui.Dialog({
+                    title:'AI Bóc tách Hóa đơn Chi phí (Bản nháp)',
+                    size:'large',
+                    fields:[{fieldname:'invoice_text',fieldtype:'Small Text',label:'Dán nội dung hóa đơn / Debit Note',reqd:1}],
+                    primary_action_label:'Bóc tách dòng chi phí',
+                    primary_action(vals){
+                        frappe.call({
+                            method:API+'parse_cost_invoice_ai',
+                            args:{invoice_text:vals.invoice_text,cost_sheet_name:frm.doc.name,default_currency:frm.doc.currency||'USD'},
+                            freeze:true,
+                            callback(r){
+                                const res=r&&r.message;
+                                if(!res||!res.ok||!(res.items||[]).length){frappe.msgprint(frappe.utils.escape_html((res&&res.error)||'Không bóc tách được dòng chi phí.'));return;}
+                                const esc=v=>frappe.utils.escape_html(String(v==null?'':v));
+                                const rowsHtml=res.items.map(it=>`<tr><td>${esc(it.cost_type)}</td><td>${esc(it.cost_description)}</td><td>${esc(it.service_provider)}</td><td>${esc(it.invoice_number)}</td><td style="text-align:right;">${esc(it.actual_cost)} ${esc(it.currency)}</td></tr>`).join('');
+                                const previewDlg=new frappe.ui.Dialog({
+                                    title:'Xem trước Dòng chi phí AI bóc tách',
+                                    size:'large',
+                                    fields:[{fieldname:'preview_html',fieldtype:'HTML',options:`<p style="color:#0f766e;"><b>Lưu ý:</b> Dữ liệu chỉ là bản nháp. Kiểm tra kỹ và bấm Lưu biểu mẫu sau khi chèn.</p><table class="table table-bordered table-condensed"><thead><tr><th>Loại chi phí</th><th>Mô tả</th><th>Nhà cung cấp</th><th>Số HĐ</th><th>Thực tế</th></tr></thead><tbody>${rowsHtml}</tbody></table>`}],
+                                    primary_action_label:'Chèn bản nháp vào bảng (Chưa lưu)',
+                                    primary_action(){
+                                        res.items.forEach(it=>{
+                                            const row=frm.add_child('cost_items');
+                                            row.cost_type=it.cost_type;row.cost_description=it.cost_description;row.service_provider=it.service_provider;row.invoice_number=it.invoice_number;row.invoice_date=it.invoice_date||undefined;row.currency=it.currency;row.actual_cost=it.actual_cost;row.remarks=it.remarks;
+                                        });
+                                        frm.refresh_field('cost_items');
+                                        previewDlg.hide();d.hide();
+                                        frappe.show_alert({message:'Đã thêm các dòng chi phí bản nháp. Vui lòng kiểm tra và Lưu.',indicator:'blue'});
+                                    }
+                                });
+                                previewDlg.show();
+                            }
+                        });
+                    }
+                });
+                d.show();
+            },'Thao tác');
             frm.add_custom_button('Kiểm toán',()=>{if(saved(frm))frappe.call({method:API+'audit_case_costs',args:{case_id:frm.doc.trade_case},callback:r=>showAudit(r.message)});},'Thao tác');
             if(frm.doc.trade_type==='Import'){
                 frm.add_custom_button('Xem trước phân bổ',()=>preview(frm),'Thao tác');

@@ -198,3 +198,53 @@ class TrackingAnalyzeResponse(BaseModel):
     partner_message_draft: str = ""
     error: str = ""
     meta: AgentMeta = Field(default_factory=AgentMeta)
+
+
+class CostInvoiceParseRequest(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    invoice_text: str = Field(..., min_length=1)
+    default_currency: str = "USD"
+
+
+class CostInvoiceParseResponse(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    ok: bool
+    invoice_number: str = ""
+    invoice_date: str = ""
+    service_provider: str = ""
+    currency: str = "USD"
+    items: List[Dict[str, Any]] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+    error: str = ""
+    meta: AgentMeta = Field(default_factory=AgentMeta)
+
+
+class DocumentChecklistAdviseRequest(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    case_facts: Dict[str, Any] = Field(default_factory=dict)
+
+
+class DocumentChecklistAdviseResponse(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    ok: bool
+    summary_markdown: str = ""
+    summary_html: str = ""
+    missing_or_recommended: List[Dict[str, str]] = Field(default_factory=list)
+    compliance_notes: List[str] = Field(default_factory=list)
+    error: str = ""
+    meta: AgentMeta = Field(default_factory=AgentMeta)
+
+
+class CustomsDescriptionDraftRequest(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    items: List[Dict[str, Any]] = Field(default_factory=list)
+    trade_type: str = "Import"
+
+
+class CustomsDescriptionDraftResponse(BaseModel):
+    contract_version: Literal["v1"] = "v1"
+    ok: bool
+    items: List[Dict[str, Any]] = Field(default_factory=list)
+    compliance_reminder: str = ""
+    error: str = ""
+    meta: AgentMeta = Field(default_factory=AgentMeta)

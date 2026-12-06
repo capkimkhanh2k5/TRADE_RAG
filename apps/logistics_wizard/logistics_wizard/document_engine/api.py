@@ -18,7 +18,7 @@ Implements Section 3.1 contract from docs/todoTradeCase.md:
 """
 
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 try:
     import frappe
@@ -469,6 +469,58 @@ def scheduled_check_expiring_documents(as_of_date: Optional[str] = None) -> Dict
     }
 
 
+def _auth_whitelist():
+    if frappe and hasattr(frappe, "whitelist"):
+        return frappe.whitelist()
+    return lambda fn: fn
+
+
+@_auth_whitelist()
+def advise_case_document_checklist_ai(
+    case_id: str,
+    *,
+    case_facts: Optional[Dict[str, Any]] = None,
+    client_fn: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Authenticated endpoint advising missing/conditional trade documents for a Trade Case."""
+    if not case_id:
+        raise ValueError("Thiếu case_id.")
+
+    facts = dict(case_facts) if case_facts is not None else None
+    if facts is None:
+        if is_frappe_db_ready():
+            if hasattr(frappe, "has_permission") and not frappe.has_permission("Trade Case", "read", case_id):
+                frappe.throw("Bạn không có quyền xem Trade Case này.", frappe.PermissionError)
+            case_doc = frappe.get_doc("Trade Case", case_id)
+            docs = _fetch_case_documents(case_id)
+            facts = {
+                "case_id": case_id,
+                "trade_type": getattr(case_doc, "trade_type", ""),
+                "incoterm": getattr(case_doc, "incoterm", ""),
+                "shipping_mode": getattr(case_doc, "shipping_mode", "") or getattr(case_doc, "mode", ""),
+                "origin_country": getattr(case_doc, "origin_country", ""),
+                "destination_country": getattr(case_doc, "destination_country", ""),
+                "existing_documents": [
+                    {
+                        "document_code": d.get("document_code"),
+                        "document_name": d.get("document_name"),
+                        "status": d.get("status"),
+                        "is_mandatory": d.get("is_mandatory"),
+                    }
+                    for d in docs
+                ],
+            }
+        else:
+            facts = {"case_id": case_id, "existing_documents": _fetch_case_documents(case_id)}
+
+    if client_fn is None:
+        from logistics_wizard.copilot_engine.agent_client import advise_document_checklist
+
+        client_fn = advise_document_checklist
+
+    return client_fn(facts)
+
+
 __all__ = [
     "get_case_documents_status",
     "get_case_documents_list",
@@ -478,4 +530,5 @@ __all__ = [
     "sync_trade_case_document_metrics",
     "on_trade_case_after_insert",
     "scheduled_check_expiring_documents",
+    "advise_case_document_checklist_ai",
 ]

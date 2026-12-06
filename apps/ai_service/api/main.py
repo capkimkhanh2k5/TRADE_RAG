@@ -9,10 +9,16 @@ from fastapi import Depends, FastAPI
 
 from ai_agent.analytics_agent import plan_nlq_query, summarize_nlq_results
 from ai_agent.case_agent import generate_digest, parse_contract_text
-from ai_agent.costing_agent import analyze_cost
-from ai_agent.document_agent import extract_entities
+from ai_agent.costing_agent import analyze_cost, parse_cost_invoice
+from ai_agent.document_agent import advise_document_checklist, extract_entities
 from ai_agent.exception_agent import analyze_exception
-from ai_agent.orchestrator import compare_hs_candidates, evaluate_router_gate, rerank_hs_candidates, synthesize_chat
+from ai_agent.orchestrator import (
+    compare_hs_candidates,
+    draft_customs_descriptions,
+    evaluate_router_gate,
+    rerank_hs_candidates,
+    synthesize_chat,
+)
 from ai_agent.tracking_agent import analyze_tracking_risk
 from ai_agent.warehouse_agent import analyze_warehouse
 from core.settings import TASK_PROFILES, get_service_settings, resolve_task_models
@@ -31,6 +37,12 @@ from .contracts import (
     CaseOnboardingResponse,
     ChatSynthesizeRequest,
     ChatSynthesizeResponse,
+    CostInvoiceParseRequest,
+    CostInvoiceParseResponse,
+    CustomsDescriptionDraftRequest,
+    CustomsDescriptionDraftResponse,
+    DocumentChecklistAdviseRequest,
+    DocumentChecklistAdviseResponse,
     DocumentOcrRequest,
     DocumentOcrResponse,
     HsCompareRequest,
@@ -233,3 +245,33 @@ def analytics_summarize(req: AnalyticsSummarizeRequest) -> Dict[str, Any]:
 def tracking_analyze(req: TrackingAnalyzeRequest) -> Dict[str, Any]:
     """Run Control Tower Shipment Risk & DEM/DET advisory agent."""
     return analyze_tracking_risk(req.shipment_facts)
+
+
+@app.post(
+    "/v1/cost/parse-invoice",
+    response_model=CostInvoiceParseResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def cost_parse_invoice(req: CostInvoiceParseRequest) -> Dict[str, Any]:
+    """Extract draft Trade Cost Item rows from freight/local-charges invoice text."""
+    return parse_cost_invoice(req.invoice_text, default_currency=req.default_currency)
+
+
+@app.post(
+    "/v1/document/checklist-advise",
+    response_model=DocumentChecklistAdviseResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def document_checklist_advise(req: DocumentChecklistAdviseRequest) -> Dict[str, Any]:
+    """Advise missing or conditional trade documents from Trade Case and Incoterms."""
+    return advise_document_checklist(req.case_facts)
+
+
+@app.post(
+    "/v1/customs/draft-description",
+    response_model=CustomsDescriptionDraftResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+def customs_draft_description(req: CustomsDescriptionDraftRequest) -> Dict[str, Any]:
+    """Standardize commercial item names into VN customs declaration draft descriptions."""
+    return draft_customs_descriptions(req.items, trade_type=req.trade_type)

@@ -145,6 +145,33 @@ def analyze_business_task(
     return res
 
 
+def parse_cost_invoice(invoice_text: str, default_currency: str = "USD") -> Dict[str, Any]:
+    return _post_v1(
+        "/v1/cost/parse-invoice",
+        {"invoice_text": invoice_text, "default_currency": default_currency},
+        timeout_s=28.0,
+    )
+
+
+def advise_document_checklist(case_facts: Dict[str, Any]) -> Dict[str, Any]:
+    res = _post_v1(
+        "/v1/document/checklist-advise",
+        {"case_facts": case_facts},
+        timeout_s=28.0,
+    )
+    if res.get("summary_html"):
+        res["summary_html"] = sanitize_agent_html(res["summary_html"])
+    return res
+
+
+def draft_customs_descriptions(items: List[Dict[str, Any]], trade_type: str = "Import") -> Dict[str, Any]:
+    return _post_v1(
+        "/v1/customs/draft-description",
+        {"items": items, "trade_type": trade_type},
+        timeout_s=28.0,
+    )
+
+
 def generate_case_digest(overview: Dict[str, Any]) -> Dict[str, Any]:
     return _post_v1("/v1/case/digest", {"overview": overview}, timeout_s=8.0)
 
@@ -277,6 +304,33 @@ def analyze_tracking_risk(shipment_facts: Dict[str, Any]) -> Dict[str, Any]:
     if res.get("analysis_html"):
         res["analysis_html"] = sanitize_agent_html(res["analysis_html"])
     return res
+
+
+def parse_cost_invoice(invoice_text: str, default_currency: str = "USD") -> Dict[str, Any]:
+    return _post_v1(
+        "/v1/cost/parse-invoice",
+        {"invoice_text": invoice_text, "default_currency": default_currency},
+        timeout_s=28.0,
+    )
+
+
+def advise_document_checklist(case_facts: Dict[str, Any]) -> Dict[str, Any]:
+    res = _post_v1(
+        "/v1/document/checklist-advise",
+        {"case_facts": case_facts},
+        timeout_s=28.0,
+    )
+    if res.get("summary_html"):
+        res["summary_html"] = sanitize_agent_html(res["summary_html"])
+    return res
+
+
+def draft_customs_descriptions(items: List[Dict[str, Any]], trade_type: str = "Import") -> Dict[str, Any]:
+    return _post_v1(
+        "/v1/customs/draft-description",
+        {"items": items, "trade_type": trade_type},
+        timeout_s=28.0,
+    )
 
 
 def _ensure_ai_service_on_path() -> None:
