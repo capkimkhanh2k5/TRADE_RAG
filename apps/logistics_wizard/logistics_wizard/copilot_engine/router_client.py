@@ -38,7 +38,9 @@ def _heuristic_fallback(
         for k in [
             "chi phí", "landed cost", "lcv", "chênh lệch", "dự toán", "thực tế", "lợi nhuận",
             "tàu", "hành trình", "vận đơn", "eta", "cảng", "chậm", "container", "chứng từ",
-            "hồ sơ", "tờ khai", "ngoại lệ", "po ", "so ", "imp-", "exp-", "tc-",
+            "dem", "det", "free-time", "lưu bãi", "kiểm đếm", "hàng thiếu", "hàng hỏng",
+            "sự cố", "checklist", "incoterm", "chuẩn hóa mô tả", "vnaccs", "tóm tắt nhanh",
+            "thống kê", "liệt kê", "hồ sơ", "tờ khai", "ngoại lệ", "po ", "so ", "imp-", "exp-", "tc-",
         ]
     ) or bool(_CASE_RE.search(message))
     is_rag = any(
@@ -74,8 +76,10 @@ def _heuristic_fallback(
         "route_probs": {route: 0.65},
         "sub_tools": {
             "need_costing": any(k in q for k in ["chi phí", "landed cost", "lcv", "chênh lệch", "giá vốn", "lợi nhuận", "phí"]),
-            "need_tracking": any(k in q for k in ["tàu", "hành trình", "vận đơn", "eta", "cảng", "container", "chậm", "tracking"]),
-            "need_docs_customs": any(k in q for k in ["chứng từ", "tờ khai", "ngoại lệ", "mặt hàng", "hàng hóa", "sản phẩm"]),
+            "need_tracking": any(k in q for k in ["tàu", "hành trình", "vận đơn", "eta", "cảng", "container", "chậm", "tracking", "dem", "det", "free-time", "lưu bãi"]),
+            "need_docs_customs": any(k in q for k in ["chứng từ", "tờ khai", "mặt hàng", "hàng hóa", "sản phẩm", "checklist", "incoterm", "vnaccs"]),
+            "need_warehouse": any(k in q for k in ["kiểm đếm", "phiếu kho", "nhập kho", "hàng thiếu", "hàng hỏng", "roroc", "cor", "tổn thất"]),
+            "need_exceptions": any(k in q for k in ["sự cố", "ngoại lệ", "điểm nghẽn", "cảnh báo", "giao việc"]),
         },
         "fallback_used": True,
         "elapsed_ms": 0.5,
@@ -140,13 +144,19 @@ def route_query(
         q_lower = (message or "").lower()
         has_case_context = bool(case_id) or bool(_CASE_RE.search(message or ""))
         sub_tools_raw = quyet_result.get("sub_tools") or {}
-        any_erp_subtool = any(bool(sub_tools_raw.get(k)) for k in ("need_costing", "need_tracking", "need_docs_customs"))
+        any_erp_subtool = any(
+            bool(sub_tools_raw.get(k))
+            for k in ("need_costing", "need_tracking", "need_docs_customs", "need_warehouse", "need_exceptions")
+        )
         has_erp_keyword = any(
             k in q_lower
             for k in (
                 "chi phí", "landed cost", "lcv", "chênh lệch", "dự toán", "lợi nhuận",
                 "vận đơn", "eta", "hành trình", "container", "chứng từ", "hồ sơ",
-                "tờ khai", "ngoại lệ", "nhà cung cấp", "đơn hàng",
+                "tờ khai", "ngoại lệ", "sự cố", "nhà cung cấp", "đơn hàng",
+                "dem", "det", "free-time", "lưu bãi", "kiểm đếm", "hàng thiếu", "hàng hỏng",
+                "checklist", "incoterm", "chuẩn hóa mô tả", "vnaccs", "tóm tắt nhanh",
+                "thống kê", "liệt kê",
             )
         )
         ungrounded_hybrid = (

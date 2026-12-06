@@ -18,6 +18,7 @@ import requests
 from .agent_client import compare_hs_candidates, synthesize_chat
 from .analytics_executor import is_multi_case_analytics_query, run_nlq_query
 from .erp_tools import collect_erp_context, resolve_case_id_from_query
+from .specialist_dispatch import dispatch_specialist_agent, select_specialist_agent
 from .llm_client import markdown_to_safe_html
 from .router_client import route_query
 from .session_store import (
@@ -833,6 +834,7 @@ def handle_copilot_query(
     last_facts: Dict[str, Any] = dict(working_state.get("last_facts") or {})
     last_facts["attachments"] = active_attachments
     llm_meta: Dict[str, Any] = {}
+    agent_used = "orchestrator"
 
     # 4. Dispatch strictly across the 4 branches
     if route == "DIRECT_CHAT":
@@ -867,6 +869,7 @@ def handle_copilot_query(
             nlq_res = run_nlq_query(q)
             if nlq_res.get("ok") and nlq_res.get("answer_html"):
                 nlq_handled = True
+                agent_used = "analytics_agent"
                 meta = nlq_res.get("meta") or {}
                 llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
                 answer_html = nlq_res["answer_html"]
@@ -892,57 +895,87 @@ def handle_copilot_query(
                 thinking_steps.append("2b. NLQ đa hồ sơ không khớp; chuyển về ngữ cảnh hồ sơ gần nhất.")
 
         if not nlq_handled:
-            need_costing = bool(sub_tools.get("need_costing"))
-            need_tracking = bool(sub_tools.get("need_tracking"))
-            need_docs = bool(sub_tools.get("need_docs_customs"))
-            need_warehouse = bool(sub_tools.get("need_warehouse"))
-            need_exceptions = bool(sub_tools.get("need_exceptions"))
-            if not (need_costing or need_tracking or need_docs or need_warehouse or need_exceptions):
-                need_costing = need_tracking = need_docs = True
+            specialist_handled = False
+            specialist = select_specialist_agent(q, sub_tools, active_attachments) if resolved_case_id else None
+            if specialist:
+                _emit_progress(
+                    req_id,
+                    f"Đang điều phối tới chuyên gia AI ({specialist}) cho hồ sơ {resolved_case_id}...",
+                    "specialist",
+                    resolved_case_id,
+                    user,
+                )
+                sp_res = dispatch_specialist_agent(
+                    specialist,
+                    case_id=resolved_case_id,
+                    query=q,
+                    attachments=active_attachments,
+                )
+                if sp_res.get("handled") and sp_res.get("answer_html"):
+                    specialist_handled = True
+                    agent_used = sp_res.get("agent_used") or specialist
+                    meta = sp_res.get("meta") or {}
+                    llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
+                    answer_html = sp_res["answer_html"]
+                    sources.extend(sp_res.get("sources") or [])
+                    thinking_steps.append(f"2. {sp_res.get('thinking_note') or ('Specialist Dispatch: ' + specialist)}")
+                elif sp_res.get("reason"):
+                    thinking_steps.append(
+                        f"2. Specialist Dispatch ({specialist}) chuyển về tổng hợp ERPNext chung: {sp_res['reason']}"
+                    )
 
-            active_tools = [
-                name
-                for name, flag in [
-                    ("Costing", need_costing),
-                    ("Tracking", need_tracking),
-                    ("Docs/Customs", need_docs),
-                    ("Warehouse", need_warehouse),
-                    ("Exceptions", need_exceptions),
+            if not specialist_handled:
+                need_costing = bool(sub_tools.get("need_costing"))
+                need_tracking = bool(sub_tools.get("need_tracking"))
+                need_docs = bool(sub_tools.get("need_docs_customs"))
+                need_warehouse = bool(sub_tools.get("need_warehouse"))
+                need_exceptions = bool(sub_tools.get("need_exceptions"))
+                if not (need_costing or need_tracking or need_docs or need_warehouse or need_exceptions):
+                    need_costing = need_tracking = need_docs = True
+
+                active_tools = [
+                    name
+                    for name, flag in [
+                        ("Costing", need_costing),
+                        ("Tracking", need_tracking),
+                        ("Docs/Customs", need_docs),
+                        ("Warehouse", need_warehouse),
+                        ("Exceptions", need_exceptions),
+                    ]
+                    if flag
                 ]
-                if flag
-            ]
-            step_msg = f"Đang truy vấn dữ liệu MariaDB ({', '.join(active_tools)}) cho hồ sơ {resolved_case_id}..."
-            _emit_progress(req_id, step_msg, "erp_data", resolved_case_id, user)
-            thinking_steps.append(f"2. Nhánh ERP_DATA: {step_msg}")
+                step_msg = f"Đang truy vấn dữ liệu MariaDB ({', '.join(active_tools)}) cho hồ sơ {resolved_case_id}..."
+                _emit_progress(req_id, step_msg, "erp_data", resolved_case_id, user)
+                thinking_steps.append(f"2. Nhánh ERP_DATA: {step_msg}")
 
-            erp_facts, erp_sources = collect_erp_context(
-                resolved_case_id,
-                need_costing=need_costing,
-                need_tracking=need_tracking,
-                need_docs_customs=need_docs,
-                include_items=need_docs,
-            )
-            sources.extend(erp_sources)
-            last_facts["erp"] = {
-                "case_id": resolved_case_id,
-                "party": erp_facts.get("party"),
-                "stage": erp_facts.get("current_stage"),
-            }
+                erp_facts, erp_sources = collect_erp_context(
+                    resolved_case_id,
+                    need_costing=need_costing,
+                    need_tracking=need_tracking,
+                    need_docs_customs=need_docs,
+                    include_items=need_docs,
+                )
+                sources.extend(erp_sources)
+                last_facts["erp"] = {
+                    "case_id": resolved_case_id,
+                    "party": erp_facts.get("party"),
+                    "stage": erp_facts.get("current_stage"),
+                }
 
-            _emit_progress(req_id, "Đang tổng hợp phân tích từ số liệu thật ERPNext...", "synthesis", resolved_case_id, user)
-            thinking_steps.append(f"3. Đã lấy {len(erp_sources)} nguồn dữ liệu thật từ MariaDB; tổng hợp câu trả lời.")
-            llm_res = synthesize_chat(
-                branch="ERP_DATA",
-                query=q,
-                erp_facts=erp_facts,
-                sliding_window=sliding_window,
-            )
-            if llm_res.get("ok") and llm_res.get("content_html"):
-                meta = llm_res.get("meta") or {}
-                llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
-                answer_html = llm_res["content_html"]
-            else:
-                answer_html = _render_erp_fallback_html(erp_facts)
+                _emit_progress(req_id, "Đang tổng hợp phân tích từ số liệu thật ERPNext...", "synthesis", resolved_case_id, user)
+                thinking_steps.append(f"3. Đã lấy {len(erp_sources)} nguồn dữ liệu thật từ MariaDB; tổng hợp câu trả lời.")
+                llm_res = synthesize_chat(
+                    branch="ERP_DATA",
+                    query=q,
+                    erp_facts=erp_facts,
+                    sliding_window=sliding_window,
+                )
+                if llm_res.get("ok") and llm_res.get("content_html"):
+                    meta = llm_res.get("meta") or {}
+                    llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
+                    answer_html = llm_res["content_html"]
+                else:
+                    answer_html = _render_erp_fallback_html(erp_facts)
 
     elif route == "DEEP_RAG":
         thinking_steps.append(
@@ -1124,6 +1157,7 @@ def handle_copilot_query(
         "router_engine": router_engine,
         "turn_action": turn_action,
         "sub_tools": sub_tools,
+        "agent_used": agent_used,
         "cache_hit": cache_hit,
         "elapsed_ms": elapsed_ms,
         "llm": llm_meta,

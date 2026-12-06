@@ -54,7 +54,14 @@ Mỗi tác vụ đọc cấu hình từ biến môi trường (có thể ghi đ�
 - Tất cả system prompt đều dùng `core/prompt_policy.py` (`COMMON_ERP_POLICY` / `NO_TECHNICAL_LEAKAGE_RULE`), **tuyệt đối không rò rỉ tên biến kỹ thuật, khóa JSON hay ký hiệu giai đoạn nội bộ (`M1`–`M7`)** vào câu trả lời cho người dùng.
 - Toàn bộ kết quả AI đều là **tham khảo / bản nháp (Human-in-the-Loop)**: không tự submit chứng từ, không tự gửi email/tin nhắn ra ngoài, không sinh hoặc chạy Raw SQL.
 
-## 5. Quy trình thêm/mở rộng Agent AI mới
+## 5. Luồng kích hoạt 2 kênh (Page Shortcuts + Chat Specialist Dispatch)
+
+- **Lối tắt trực tiếp trên từng Page/Form:** Các nút bấm nghiệp vụ trên `Trade Case`, `Shipment Tracking`, `Trade Document`, `Customs Declaration`, `Trade Cost Sheet`, `Trade Warehouse Receipt`, `Shipment Exception` gọi thẳng agent chuyên biệt tương ứng để tối ưu độ trễ.
+- **Điều phối qua Chat Copilot (`orchestrator.py` + `specialist_dispatch.py`):** Mọi câu chat đều qua Tầng 0 (`Quyet-1.0-Small` + Confidence Gate). Trên nhánh `ERP_DATA`:
+  - Câu hỏi thống kê/liệt kê **đa hồ sơ** (không gắn `case_id`) → điều phối sang **`analytics_agent`** (`analytics_executor.py`).
+  - Câu hỏi chuyên sâu **1 hồ sơ** → `select_specialist_agent()` điều phối sang đúng chuyên gia (`tracking_agent`, `costing_agent`, `warehouse_agent`, `exception_agent`, `document_agent`, `customs_drafter`, `case_agent`); nếu đa miền hoặc thiếu chứng từ nền sẽ fallback mượt về tổng hợp `ERP_DATA` của `orchestrator`.
+
+## 6. Quy trình thêm/mở rộng Agent AI mới
 
 1. Tạo hoặc mở rộng package trong `apps/ai_service/ai_agent/<ten_agent>/` gồm prompt (kế thừa `core/prompt_policy.py`, không gắn nhãn `M1–M7`), schema (Pydantic v2) và runner (dùng `core/context_compactor.py` + `core/llm_gateway.py`).
 2. Khai báo `TaskProfile` vào `TASK_PROFILES` trong `apps/ai_service/core/settings.py`.
