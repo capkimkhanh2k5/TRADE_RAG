@@ -26,10 +26,10 @@ frappe.ui.form.on("Shipment Tracking", {
                 const guard = res.free_time_guardian || {};
                 const color = guard.at_risk ? 'red' : (pred.risk_level === 'High' ? 'orange' : 'blue');
                 const predTxt = `Dự báo trễ: ${pred.predicted_delay_days ?? 0} ngày (${pred.risk_level || 'Low'})`;
-                const guardTxt = guard.message || '';
+                const guardTxt = (guard.message || '').trim();
                 frm.dashboard.clear_headline();
                 frm.dashboard.set_headline(
-                    `<span style="font-weight:600;">${frappe.utils.escape_html(predTxt)}</span> &bull; ${frappe.utils.escape_html(guardTxt)}`,
+                    `<span style="font-weight:600;">${frappe.utils.escape_html(predTxt)}</span>${guardTxt ? ` — ${frappe.utils.escape_html(guardTxt)}` : ''}`,
                     color
                 );
             };
@@ -52,11 +52,15 @@ frappe.ui.form.on("Shipment Tracking", {
                             renderGuardianHeadline(r.message);
                             const pred = r.message.predictive_delay || {};
                             const guard = r.message.free_time_guardian || {};
+                            const reasonsText = (pred.reasons || []).filter(Boolean).join('; ');
+                            const reasonRow = reasonsText
+                                ? `<p><b>Lý do:</b> ${frappe.utils.escape_html(reasonsText)}</p>`
+                                : '';
                             frappe.msgprint({
                                 title: __('Predictive Delay & Free-time Guardian'),
                                 indicator: guard.at_risk ? 'red' : 'green',
                                 message: `<p><b>Dự báo trễ:</b> ${pred.predicted_delay_days ?? 0} ngày (${frappe.utils.escape_html(pred.risk_level || 'Low')})</p>
-                                          <p><b>Lý do:</b> ${frappe.utils.escape_html((pred.reasons || []).join('; '))}</p>
+                                          ${reasonRow}
                                           <p><b>Free-time DEM/DET:</b> ${frappe.utils.escape_html(guard.message || '')}</p>`
                             });
                         }

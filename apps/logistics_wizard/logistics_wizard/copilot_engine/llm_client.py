@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -18,6 +19,22 @@ _LOCAL_ENV_CANDIDATES = [
     Path("/home/frappe/frappe-bench/ai_service/ai_rag/config/cliproxyapi/local/credentials.env"),
     Path(__file__).resolve().parents[4] / "ai_service/ai_rag/config/cliproxyapi/local/credentials.env",
 ]
+
+_AI_SERVICE_ROOTS = [
+    Path("/home/frappe/frappe-bench/ai_service"),
+    Path(__file__).resolve().parents[3] / "ai_service",
+]
+
+
+def ensure_ai_service_on_path() -> Optional[Path]:
+    """Ensure apps/ai_service (or Docker /home/frappe/frappe-bench/ai_service) is importable."""
+    for root in _AI_SERVICE_ROOTS:
+        if root.is_dir():
+            s = str(root)
+            if s not in sys.path:
+                sys.path.insert(0, s)
+            return root
+    return None
 
 
 def _read_key_from_env_file(path: Path, key_name: str) -> str:
@@ -108,6 +125,7 @@ def chat_completion(
                             "content": content,
                             "provider": "cliproxyapi",
                             "model": model,
+                            "usage": data.get("usage") or {},
                         }
                 errors.append(f"cliproxyapi/{model}: HTTP {resp.status_code}")
             except Exception as exc:
@@ -145,6 +163,7 @@ def chat_completion(
                             "content": content,
                             "provider": "groq",
                             "model": model,
+                            "usage": data.get("usage") or {},
                         }
                 errors.append(f"groq/{model}: HTTP {resp.status_code}")
             except Exception as exc:

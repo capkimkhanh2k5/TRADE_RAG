@@ -17,6 +17,23 @@ frappe.ui.form.on("Trade Document", {
                 frm.dashboard.set_headline(__("Đối chiếu chéo 3 bên: Chưa kiểm tra (Pending)"), "blue");
             }
 
+            if (frm.doc.file_url) {
+                frm.add_custom_button(__("Xem tài liệu"), () => {
+                    const url = frm.doc.file_url;
+                    const safeUrl = encodeURI(url);
+                    const isImage = /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(url);
+                    const body = isImage
+                        ? `<div style="text-align:center;"><img src="${safeUrl}" style="max-width:100%;max-height:70vh;border:1px solid #e5e7eb;border-radius:6px;" /></div>`
+                        : `<iframe src="${safeUrl}" style="width:100%;height:70vh;border:1px solid #e5e7eb;border-radius:6px;"></iframe>`;
+                    const d = new frappe.ui.Dialog({
+                        title: __("Xem chứng từ: {0}", [frm.doc.document_name || frm.doc.name]),
+                        size: "large",
+                        fields: [{ fieldtype: "HTML", fieldname: "preview_html", options: `${body}<div style="margin-top:8px;text-align:right;"><a href="${safeUrl}" target="_blank" rel="noopener" class="btn btn-xs btn-default">Mở tab mới / Tải về &rarr;</a></div>` }],
+                    });
+                    d.show();
+                });
+            }
+
             frm.add_custom_button(__("Trích xuất OCR (AI)"), () => {
                 if (frm.doc.file_url) {
                     frappe.call({

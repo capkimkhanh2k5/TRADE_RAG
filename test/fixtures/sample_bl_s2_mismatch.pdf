@@ -1,0 +1,46 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 802 >>
+stream
+BT /F2 14 Tf 190 790 Td (BILL OF LADING \(ORIGINAL\)) Tj ET
+BT /F1 9 Tf 190 772 Td (B/L No.: BL-COSCO-2026-902  |  Date: December 02, 2026) Tj ET
+0.6 w 50 760 m 545 760 l S
+BT /F2 9 Tf 50 740 Td (SHIPPER: Shanghai NetComm Technologies Co., Ltd., Shanghai, China) Tj ET
+BT /F2 9 Tf 50 724 Td (CONSIGNEE: Cap Khanh Logistics Co., Ltd., Da Nang, Vietnam) Tj ET
+BT /F1 9 Tf 50 708 Td (POL: Shanghai Port, China  |  POD: Da Nang Port, Vietnam) Tj ET
+0.6 w 50 692 m 545 692 l S
+BT /F1 9 Tf 55 674 Td (Container / Seal: COSU8192044 / CS-90211) Tj ET
+BT /F2 9 Tf 55 658 Td (Packages & Goods: 38 Cartons - Enterprise 5G Network Router NR-5000) Tj ET
+BT /F2 9 Tf 55 642 Td (Gross Weight: 3,050.00 kg  |  Volume: 11.80 CBM) Tj ET
+BT /F1 9 Tf 55 624 Td (SHIPPED ON BOARD  |  FREIGHT COLLECT \(FOB SHANGHAI\)) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000001104 00000 n 
+0000001174 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1249
+%%EOF

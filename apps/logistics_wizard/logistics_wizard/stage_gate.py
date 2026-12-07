@@ -34,7 +34,7 @@ def decisions(doc,signals,finance=None):
     if unavailable('documents') or not docs.get('total_count'):add(1,UNKNOWN,'Chưa có readiness hồ sơ áp dụng được xác minh; không tự waiver Documents.')
     elif docs.get('percentage',0)<100 or docs.get('missing_urgent'):
         add(1,FAIL,f"Readiness chưa đủ: {docs.get('ready_count',0)}/{docs['total_count']} chứng từ.",docs.get('missing_urgent'))
-    else:add(1,PASS,'Readiness M2 đạt 100% và không còn chứng từ thiếu/hết hạn.')
+    else:add(1,PASS,'Readiness M2 đạt 100% và không còn chứng từ thiếu/hết hạn.',{'ready_count':docs.get('ready_count',0),'total_count':docs.get('total_count',0),'percentage':docs.get('percentage',100)})
     customs=s.get('customs_by_shipment') or {}
     coverage=all(r.get('shipment_id') in customs for r in ships) if len(ships)>1 else bool(customs)
     if unavailable('customs') or not coverage:add(2,UNKNOWN,'Chưa đủ tờ khai thông quan gắn đúng phạm vi các vận đơn.')
@@ -67,7 +67,7 @@ def decisions(doc,signals,finance=None):
     elif active or candidates:add(6,FAIL,'Còn sự cố đang hoạt động hoặc điều kiện rule vẫn tồn tại dù exception đã xử lý.',
         [e.get('name') for e in active]+[c['rule_code'] for c in candidates])
     elif errors:add(6,UNKNOWN,'Evidence M6 chưa đủ để xác nhận không còn rủi ro. '+ '; '.join(errors))
-    else:add(6,PASS,'Không còn exception active và không còn điều kiện rule phát sinh.')
+    else:add(6,PASS,'Không còn exception active và không còn điều kiện rule phát sinh.',{'active_exceptions':0,'rule_hits':0})
     settlement=finance.get('settlement',{})
     add(7,settlement.get('status',UNKNOWN),settlement.get('reason','Chưa xác minh phạm vi hóa đơn và đối soát chi phí.'),settlement.get('evidence'))
     reasons=[i['code']+': '+i['reason'] for i in items if i['status'] not in (PASS,NA)]

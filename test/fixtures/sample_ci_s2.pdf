@@ -1,0 +1,45 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 747 >>
+stream
+BT /F2 15 Tf 200 790 Td (COMMERCIAL INVOICE) Tj ET
+BT /F1 9 Tf 185 772 Td (Invoice No.: INV-2026-902  |  Date: December 01, 2026) Tj ET
+0.6 w 50 760 m 545 760 l S
+BT /F2 9 Tf 50 740 Td (SHIPPER: Shanghai NetComm Technologies Co., Ltd., Shanghai, China) Tj ET
+BT /F2 9 Tf 50 724 Td (CONSIGNEE: Cap Khanh Logistics Co., Ltd., Da Nang, Vietnam) Tj ET
+BT /F1 9 Tf 50 708 Td (PO Ref.: PUR-ORD-2026-00012  |  Incoterm: FOB Shanghai Port) Tj ET
+0.6 w 50 692 m 545 692 l S
+BT /F1 9 Tf 55 676 Td (Description: Enterprise 5G Network Router NR-5000  |  Qty: 200 Units @ USD 500.00) Tj ET
+BT /F1 9 Tf 55 660 Td (Packages: 40 Cartons  |  Gross Weight: 3,200 kg  |  Net Weight: 2,950 kg) Tj ET
+BT /F2 10 Tf 55 642 Td (TOTAL INVOICE AMOUNT: USD 100,000.00) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000001049 00000 n 
+0000001119 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1194
+%%EOF

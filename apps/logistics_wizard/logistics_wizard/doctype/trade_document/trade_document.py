@@ -106,7 +106,19 @@ class TradeDocument(Document):
             )
 
         # 2. Track file version history when a new file_url is attached
+        prev_file = ""
+        if hasattr(self, "get_doc_before_save") and self.get_doc_before_save():
+            prev_file = str(getattr(self.get_doc_before_save(), "file_url", "") or "").strip()
+        curr_file = str(getattr(self, "file_url", "") or "").strip()
+        self._file_url_changed = bool(curr_file and curr_file != prev_file)
         self._sync_file_version_history()
+
+        # 2b. Non-3-way docs (outside CI/PL/BL) should show N/A instead of misleading Pending
+        doc_code_upper = str(getattr(self, "document_code", "") or "").strip().upper()
+        if doc_code_upper and doc_code_upper not in ("DOC-CI", "DOC-PL", "DOC-BL"):
+            if getattr(self, "cross_check_status", None) in (None, "", "Pending"):
+                self.cross_check_status = "N/A"
+                self.cross_check_summary = "Không áp dụng đối chiếu 3 bên (chỉ áp dụng cho CI / PL / B/L)."
 
         # 3. Automatically flag Expired if past expiry_date
         as_of = _parse_date_safe(getattr(self, "_as_of_date", None)) or date.today()
@@ -178,10 +190,40 @@ class TradeDocument(Document):
         except Exception:
             pass
 
+    def _trigger_auto_ocr_and_crosscheck(self):
+        file_url = str(getattr(self, "file_url", "") or "").strip()
+        if not file_url or not getattr(self, "name", None):
+            return
+        if not frappe or not getattr(getattr(frappe, "local", None), "site", None):
+            return
+        if getattr(frappe.flags, "in_auto_ocr", False):
+            return
+        should_ocr = bool(getattr(self, "_file_url_changed", False)) or getattr(self, "ocr_status", None) in (None, "", "Pending")
+        if not should_ocr:
+            return
+        frappe.flags.in_auto_ocr = True
+        try:
+            from logistics_wizard.document_engine.ocr_and_crosscheck import (
+                extract_trade_document_ocr,
+                cross_check_trade_case_documents,
+            )
+            extract_trade_document_ocr(self.name)
+            doc_code = str(getattr(self, "document_code", "") or "").strip().upper()
+            case_id = getattr(self, "trade_case", None)
+            if doc_code in ("DOC-CI", "DOC-PL", "DOC-BL") and case_id:
+                cross_check_trade_case_documents(case_id)
+        except Exception:
+            if hasattr(frappe, "log_error"):
+                frappe.log_error(title="Auto OCR / Cross-check failed", message=frappe.get_traceback())
+        finally:
+            frappe.flags.in_auto_ocr = False
+
     def after_insert(self):
+        self._trigger_auto_ocr_and_crosscheck()
         self._trigger_case_rollup()
 
     def on_update(self):
+        self._trigger_auto_ocr_and_crosscheck()
         self._trigger_case_rollup()
 
     def on_trash(self):

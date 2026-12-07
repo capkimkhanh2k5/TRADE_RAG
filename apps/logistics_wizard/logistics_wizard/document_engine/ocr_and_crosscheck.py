@@ -87,28 +87,64 @@ def extract_document_entities(
     if len(text) < 15:
         return {"ok": False, "error": "Nội dung chứng từ quá ngắn để bóc tách OCR.", "data": {}}
 
+    DOC_CODE_LABELS = {
+        "DOC-CI": "Commercial Invoice",
+        "DOC-PL": "Packing List",
+        "DOC-BL": "Bill of Lading (B/L)",
+        "DOC-AWB": "Air Waybill (AWB)",
+        "DOC-SC": "Sales Contract",
+        "DOC-CO": "Certificate of Origin (C/O)",
+        "DOC-DO": "Delivery Order (D/O)",
+        "DOC-INS": "Cargo Insurance Policy",
+        "DOC-CUS-IMP": "Import Customs Declaration",
+        "DOC-CUS-EXP": "Export Customs Declaration",
+    }
+    expected_label = DOC_CODE_LABELS.get((doc_code or "").strip().upper(), doc_code or "Chứng từ XNK")
+
     caller = llm_fn or _default_llm_fn
-    system_prompt = (
-        "Bạn là chuyên gia bóc tách chứng từ XNK (Commercial Invoice, Packing List, Bill of Lading). "
-        "Trả về DUY NHẤT một JSON object với các key: "
-        "doc_number, packages (số nguyên tổng số kiện), gross_weight_kg (số), net_weight_kg (số), "
-        "volume_cbm (số), total_amount (số), currency (vd USD), containers (mảng số cont), "
-        "seals (mảng số seal), item_descriptions (mảng tên hàng). Để null nếu không có."
-    )
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": f"Document Code: {doc_code}\n\n{text[:8000]}"},
-    ]
+    from logistics_wizard.copilot_engine.llm_client import ensure_ai_service_on_path
+    ensure_ai_service_on_path()
+    from ai_agent import record_ai_usage
+    from ai_agent.document_agent import build_document_ocr_messages
+
+    messages = build_document_ocr_messages(doc_code, expected_label, text)
     logger.info("[M3-OCR] Extracting entities for doc_code='%s' (chars=%d)", doc_code, len(text))
     resp = caller(messages, json_mode=True, fast=True)
     if not resp or not (resp.get("ok") or resp.get("success")):
         err = (resp or {}).get("error") or "LLM không khả dụng"
         logger.warning("[M3-OCR] LLM failed for %s: %s", doc_code, err)
         return {"ok": False, "error": err, "data": {}}
+    record_ai_usage("document_ocr", resp.get("model", ""), resp.get("usage"))
 
     try:
         parsed = _parse_json_object(resp.get("content") or "")
+        if parsed.get("is_trade_document") is False:
+            reason = str(parsed.get("rejection_reason") or "Tài liệu không phải chứng từ Xuất Nhập Khẩu hợp lệ.").strip()
+            logger.info("[M3-OCR] Rejected non-trade document for %s: %s", doc_code, reason)
+            return {"ok": False, "error": reason, "data": {}}
+        if parsed.get("matches_expected_doc_type") is False:
+            detected = str(parsed.get("detected_doc_type") or "Loại chứng từ khác").strip()
+            reason = str(
+                parsed.get("rejection_reason")
+                or f"Sai loại chứng từ: file đính kèm là '{detected}', không khớp với '{expected_label}' ({doc_code})."
+            ).strip()
+            logger.info("[M3-OCR] Rejected mismatched doc_type for %s (detected='%s')", doc_code, detected)
+            return {"ok": False, "error": reason, "data": {}}
         normalized = normalize_extracted_doc(parsed, doc_code=doc_code)
+        has_ocr_signal = any([
+            normalized["doc_number"],
+            normalized["packages"] is not None,
+            normalized["gross_weight_kg"] is not None,
+            normalized["net_weight_kg"] is not None,
+            normalized["volume_cbm"] is not None,
+            normalized["total_amount"] is not None,
+            bool(normalized["containers"]),
+            bool(normalized["item_descriptions"]),
+        ])
+        if not has_ocr_signal:
+            reason = str(parsed.get("rejection_reason") or "Không tìm thấy số liệu chứng từ XNK trong tài liệu.").strip()
+            logger.info("[M3-OCR] Rejected document with zero OCR signals for %s", doc_code)
+            return {"ok": False, "error": reason, "data": {}}
         logger.info("[M3-OCR] Extracted ok doc_code=%s pkg=%s gw=%s", doc_code, normalized["packages"], normalized["gross_weight_kg"])
         return {"ok": True, "data": normalized, "model": resp.get("model", "")}
     except Exception as exc:
@@ -305,6 +341,16 @@ def cross_check_trade_case_documents(case_id: str) -> Dict[str, Any]:
                 {
                     "cross_check_status": result["status"],
                     "cross_check_summary": result["summary"],
+                },
+                update_modified=False,
+            )
+        else:
+            frappe.db.set_value(
+                "Trade Document",
+                row["name"],
+                {
+                    "cross_check_status": "N/A",
+                    "cross_check_summary": "Không áp dụng đối chiếu 3 bên (chỉ áp dụng cho CI / PL / B/L).",
                 },
                 update_modified=False,
             )

@@ -795,6 +795,10 @@ def get_cost_dashboard_data(
             raise
         if not use_db:
             raise
+        if hasattr(frappe, "clear_messages"):
+            frappe.clear_messages()
+        elif getattr(frappe, "local", None) is not None:
+            frappe.local.message_log = []
         alloc_items=[]
         allocation_error=str(exc)
 

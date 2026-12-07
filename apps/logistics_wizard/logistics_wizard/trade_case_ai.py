@@ -166,28 +166,19 @@ def parse_contract_to_trade_case_fields(
         return {"ok": False, "error": "Nội dung hợp đồng quá ngắn (< 20 ký tự) để bóc tách.", "fields": {}, "source": "validation"}
 
     caller = llm_fn or _default_llm_fn
-    system_prompt = (
-        "Bạn là chuyên gia chứng từ Xuất Nhập Khẩu. Trước tiên kiểm tra xem văn bản có phải là "
-        "Hợp đồng ngoại thương, Purchase Order (PO), Proforma/Commercial Invoice, Packing List hay B/L không. "
-        "Trả về DUY NHẤT một JSON object với các key: "
-        "is_trade_document (boolean: false nếu là bảng điểm, CV, báo chí hoặc tài liệu không liên quan XNK), "
-        "rejection_reason (chuỗi giải thích ngắn bằng tiếng Việt nếu is_trade_document=false), "
-        "trade_type ('Import' hoặc 'Export'), partner_name, contract_no, incoterm (vd CIF/FOB/DDP), "
-        "shipping_mode ('Ocean'/'Air'/'Land'), origin_port, destination_port, origin_country, "
-        "destination_country, currency (vd USD/EUR/VND), order_amount (số), payment_terms, "
-        "expected_items (mảng {item_name, qty, uom, amount}), confidence (0..1), warnings (mảng chuỗi). "
-        "Không bịa số liệu nếu văn bản không nêu; nếu is_trade_document=false thì để trống các trường XNK."
-    )
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": text[:8000]},
-    ]
+    from logistics_wizard.copilot_engine.llm_client import ensure_ai_service_on_path
+    ensure_ai_service_on_path()
+    from ai_agent import record_ai_usage
+    from ai_agent.document_agent import build_contract_onboarding_messages
+
+    messages = build_contract_onboarding_messages(text)
     logger.info("[M1-Onboarding] Calling LLM to extract Trade Case fields (chars=%d)", len(text))
     resp = caller(messages, json_mode=True, fast=True)
     if not resp or not (resp.get("ok") or resp.get("success")):
         err = (resp or {}).get("error") or "LLM không khả dụng"
         logger.warning("[M1-Onboarding] LLM extraction failed: %s", err)
         return {"ok": False, "error": err, "fields": {}, "source": "llm_error"}
+    record_ai_usage("contract_onboarding", resp.get("model", ""), resp.get("usage"))
 
     try:
         parsed = _parse_json_object(resp.get("content") or "")
@@ -227,7 +218,17 @@ def _build_digest_signature(overview: Dict[str, Any]) -> Dict[str, Any]:
     docs = overview.get("document_readiness") or {}
     customs = overview.get("customs_readiness") or {}
     cost = overview.get("cost_summary") or {}
-    exceptions = overview.get("open_exceptions") or []
+    exceptions = overview.get("open_exceptions")
+    if isinstance(exceptions, dict):
+        open_exc_count = int(
+            exceptions.get("total_open")
+            if exceptions.get("total_open") is not None
+            else len(exceptions.get("items") or [])
+        )
+    elif isinstance(exceptions, list):
+        open_exc_count = len(exceptions)
+    else:
+        open_exc_count = 0
 
     missing_names = [m.get("name") or m.get("code") for m in (docs.get("missing_urgent") or []) if m.get("name") or m.get("code")]
     return {
@@ -242,7 +243,7 @@ def _build_digest_signature(overview: Dict[str, Any]) -> Dict[str, Any]:
         "customs_status": customs.get("status") or "",
         "clearance_status": customs.get("clearance_status") or "",
         "cost_variance_pct": cost.get("variance_pct") or 0,
-        "open_exceptions_count": len(exceptions),
+        "open_exceptions_count": open_exc_count,
     }
 
 
@@ -292,17 +293,12 @@ def generate_executive_case_digest(
             }
 
     caller = llm_fn or _default_llm_fn
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "Bạn là trợ lý điều hành chuỗi cung ứng XNK. Dựa vào JSON trạng thái lô hàng, "
-                "hãy viết đúng 2-3 câu tiếng Việt súc tích, rõ ràng cho Giám đốc: nêu giai đoạn hiện tại, "
-                "tình trạng tàu/chứng từ/hải quan, chênh lệch chi phí và sự cố cần chú ý (nếu có). Không bịa số."
-            ),
-        },
-        {"role": "user", "content": sig_json},
-    ]
+    from logistics_wizard.copilot_engine.llm_client import ensure_ai_service_on_path
+    ensure_ai_service_on_path()
+    from ai_agent import record_ai_usage
+    from ai_agent.orchestrator import build_executive_digest_messages
+
+    messages = build_executive_digest_messages(sig_json)
 
     summary_text = ""
     source = "rule_fallback"
@@ -311,6 +307,7 @@ def generate_executive_case_digest(
         if resp and (resp.get("ok") or resp.get("success")) and str(resp.get("content") or "").strip():
             summary_text = str(resp["content"]).strip()
             source = "llm"
+            record_ai_usage("executive_digest", resp.get("model", ""), resp.get("usage"), case_id=case_id)
             logger.info("[M1-Digest] Generated via LLM for %s (%s)", case_id, payload_hash)
     except Exception as exc:
         logger.warning("[M1-Digest] LLM unavailable for %s, using rule fallback: %s", case_id, exc)

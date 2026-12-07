@@ -936,24 +936,11 @@ def _optional_llm_rerank(
         "required": ["selected_hs_code", "confidence_score", "gir_rationale_vi", "specialist_check_points"],
         "additionalProperties": False,
     }
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "Bạn là trợ lý phân loại mã HS Hải quan Việt Nam (TT31/2022/TT-BTC). "
-                "CHỈ được chọn 1 mã HS phù hợp nhất từ danh sách ứng viên đã truy xuất, "
-                "không tự bịa mã mới. Trả lời bằng tiếng Việt ngắn gọn, rõ căn cứ GIR."
-            ),
-        },
-        {
-            "role": "user",
-            "content": (
-                f"Mô tả hàng hóa: {query_info['raw_query']}\n\n"
-                f"Ứng viên HS truy xuất từ RAG:\n{cand_lines}\n\n"
-                f"Chú giải pháp lý liên quan:\n{note_lines}"
-            ),
-        },
-    ]
+    from logistics_wizard.copilot_engine.llm_client import ensure_ai_service_on_path
+    ensure_ai_service_on_path()
+    from ai_agent.orchestrator import build_hs_advisor_messages
+
+    messages = build_hs_advisor_messages(query_info["raw_query"], cand_lines, note_lines)
 
     try:
         resp = client.complete(messages, schema, model=os.getenv("HS_ADVISOR_LLM_MODEL") or "gemini-3-flash")

@@ -52,20 +52,45 @@ class ShipmentException(Document):
                 _("Sự cố phải gắn với ít nhất một Hồ sơ XNK (Trade Case) hoặc Vận đơn (Shipment Tracking).")
             )
 
-        # Backfill trade_case from shipment_tracking when possible in DB mode
-        if (
-            not getattr(self, "trade_case", None)
-            and getattr(self, "shipment_tracking", None)
-            and frappe
-            and getattr(frappe, "db", None)
-            and frappe.db.exists("Shipment Tracking", self.shipment_tracking)
-        ):
-            try:
+        # Backfill linked Trade Case, Shipment Tracking, Purchase Order, Carrier, Container in DB mode
+        has_db = bool(frappe and getattr(frappe, "db", None))
+        is_new_doc = bool(self.is_new()) if hasattr(self, "is_new") else True
+        if has_db and is_new_doc and not getattr(self, "trade_case", None) and getattr(self, "shipment_tracking", None):
+            if frappe.db.exists("Shipment Tracking", self.shipment_tracking):
                 tc = frappe.db.get_value("Shipment Tracking", self.shipment_tracking, "trade_case")
                 if tc:
                     self.trade_case = tc
-            except Exception:
-                pass
+
+        if has_db and getattr(self, "trade_case", None) and (
+            (is_new_doc and not getattr(self, "shipment_tracking", None))
+            or not getattr(self, "purchase_order", None)
+        ):
+            if frappe.db.exists("Trade Case", self.trade_case):
+                tc_row = frappe.db.get_value(
+                    "Trade Case",
+                    self.trade_case,
+                    ["shipment_tracking", "purchase_order"],
+                    as_dict=True,
+                ) or {}
+                if is_new_doc and not getattr(self, "shipment_tracking", None) and tc_row.get("shipment_tracking"):
+                    self.shipment_tracking = tc_row["shipment_tracking"]
+                if not getattr(self, "purchase_order", None) and tc_row.get("purchase_order"):
+                    self.purchase_order = tc_row["purchase_order"]
+
+        if has_db and getattr(self, "shipment_tracking", None) and (
+            not getattr(self, "carrier", None) or not getattr(self, "container_id", None)
+        ):
+            if frappe.db.exists("Shipment Tracking", self.shipment_tracking):
+                shp_row = frappe.db.get_value(
+                    "Shipment Tracking",
+                    self.shipment_tracking,
+                    ["carrier", "container_id"],
+                    as_dict=True,
+                ) or {}
+                if not getattr(self, "carrier", None) and shp_row.get("carrier"):
+                    self.carrier = shp_row["carrier"]
+                if not getattr(self, "container_id", None) and shp_row.get("container_id"):
+                    self.container_id = shp_row["container_id"]
 
         if not getattr(self, "status", None):
             self.status = "Open"

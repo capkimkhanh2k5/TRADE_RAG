@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 for(const name of ['unified_logistics_hub.js','unified_logistics_hub.bundle.js']){
- const source=fs.readFileSync('apps/logistics_wizard/logistics_wizard/public/js/'+name,'utf8');
+ const source=fs.readFileSync('apps/logistics_wizard/logistics_wizard/public/js/'+name,'utf8').replace(/\r\n/g,'\n');
  const method=source.slice(source.indexOf('    attempt_close_case()'),source.indexOf('    load_case(caseId)',source.indexOf('    attempt_close_case()')));
  function harness(canClose){
   const calls=[],messages=[];let confirm;
@@ -36,7 +36,7 @@ for(const name of ['unified_logistics_hub.js','unified_logistics_hub.bundle.js']
   const end=source.indexOf('\n    }\n}',start);
   let html='';
   const sandbox={data:{header:{status:'Closed'},quick_actions:{can_close:true,stage_gate_items:['PASS','FAIL','UNVERIFIED','NOT_APPLICABLE'].map(status=>({code:'GATE_'+status,status,label:'Hóa đơn & đối soát chi phí',reason:'<unsafe>',evidence:{'<key>':['<value>',{effective:true}]} }))}},
-   frappe:{utils:{escape_html:s=>String(s).replace(/</g,'&lt;').replace(/>/g,'&gt;')}},$:(selector)=>({html:value=>{html=value;}})};
+   frappe:{utils:{escape_html:s=>String(s).replace(/</g,'&lt;').replace(/>/g,'&gt;')}},$:(selector)=>({html:value=>{html=value;}}),$q:(selector)=>{const el={html:value=>{html=value;return el;},off:()=>el,on:()=>el};return el;}};
   vm.runInNewContext(source.slice(start,end),sandbox);
   for(const color of ['#166534','#991b1b','#854d0e','#4b5563'])assert.ok(html.includes('color:'+color));
   assert.ok(html.includes('Hóa đơn & đối soát chi phí'));assert.match(html,/<dt>&lt;key&gt;<\/dt>/);assert.match(html,/&lt;value&gt;/);assert.doesNotMatch(html,/<pre>/);assert.match(html,/Chi tiết kiểm tra/);assert.doesNotMatch(html,/<unsafe>/);
