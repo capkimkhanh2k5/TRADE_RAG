@@ -16,6 +16,7 @@ if str(AI_ROOT) not in sys.path:
 from fastapi.testclient import TestClient
 
 from ai_agent.case_agent.digest import build_digest_signature, generate_digest
+from ai_agent.document_agent.ocr_extractor import extract_entities
 from api.main import app
 
 
@@ -79,6 +80,114 @@ class TestCaseAndDocumentAgents(unittest.TestCase):
                 )
                 self.assertEqual(r_ocr.status_code, 200)
                 self.assertEqual(r_ocr.json()["data"]["packages"], 10)
+
+
+            with patch("api.main.extract_entities", return_value={"ok": False, "rejected": True, "data": {}, "error": "Tài liệu không phải chứng từ XNK", "meta": {}}):
+                r_ocr_rej = client.post(
+                    "/v1/document/ocr",
+                    headers={"X-AI-Agent-Token": "tok-3"},
+                    json={"contract_version": "v1", "text": "Curriculum Vitae Nguyen Van A", "doc_code": "DOC-BL"},
+                )
+                self.assertEqual(r_ocr_rej.status_code, 200)
+                self.assertFalse(r_ocr_rej.json()["ok"])
+                self.assertTrue(r_ocr_rej.json()["rejected"])
+
+    def test_ocr_guard_rejects_non_trade_mismatched_and_empty_documents(self):
+        # 1. Non-trade document rejected
+        res_non_trade = extract_entities(
+            "CURRICULUM VITAE - Nguyen Van A - Software Engineer",
+            doc_code="DOC-BL",
+            llm_fn=lambda *a, **kw: {
+                "ok": True,
+                "content": json.dumps({
+                    "is_trade_document": False,
+                    "rejection_reason": "Đây là CV xin việc, không phải chứng từ XNK.",
+                }),
+            },
+        )
+        self.assertFalse(res_non_trade["ok"])
+        self.assertTrue(res_non_trade["rejected"])
+        self.assertIn("CV xin việc", res_non_trade["error"])
+
+        # 2. Mismatched doc_type with detected_doc_type rejected
+        res_mismatch = extract_entities(
+            "COMMERCIAL INVOICE INV-2026-01 Total Amount USD 10,000",
+            doc_code="DOC-BL",
+            llm_fn=lambda *a, **kw: {
+                "ok": True,
+                "content": json.dumps({
+                    "is_trade_document": True,
+                    "matches_expected_doc_type": False,
+                    "detected_doc_type": "Commercial Invoice",
+                    "doc_number": "INV-2026-01",
+                    "total_amount": 10000,
+                }),
+            },
+        )
+        self.assertFalse(res_mismatch["ok"])
+        self.assertTrue(res_mismatch["rejected"])
+        self.assertIn("Commercial Invoice", res_mismatch["error"])
+
+        # 3. False-positive guard: matches_expected_doc_type=False WITHOUT detected_doc_type must NOT reject valid doc
+        res_fp = extract_entities(
+            "BILL OF LADING B/L No: BL-9988 Packages: 120 Gross Weight: 1000 kg",
+            doc_code="DOC-BL",
+            llm_fn=lambda *a, **kw: {
+                "ok": True,
+                "content": json.dumps({
+                    "is_trade_document": True,
+                    "matches_expected_doc_type": False,
+                    "detected_doc_type": "",
+                    "doc_number": "BL-9988",
+                    "packages": 120,
+                    "gross_weight_kg": 1000,
+                }),
+            },
+        )
+        self.assertTrue(res_fp["ok"])
+        self.assertEqual(res_fp["data"]["doc_number"], "BL-9988")
+
+        # 4. Deterministic zero-signal rejection
+        res_empty = extract_entities(
+            "Some vague document text with enough length to pass min chars",
+            doc_code="DOC-CI",
+            llm_fn=lambda *a, **kw: {
+                "ok": True,
+                "content": json.dumps({
+                    "is_trade_document": True,
+                    "matches_expected_doc_type": True,
+                    "detected_doc_type": "Commercial Invoice",
+                }),
+            },
+        )
+        self.assertFalse(res_empty["ok"])
+        self.assertTrue(res_empty["rejected"])
+        self.assertIn("Không tìm thấy số liệu", res_empty["error"])
+
+        # 5. Valid CI document passes with normalized fields
+        res_valid = extract_entities(
+            "COMMERCIAL INVOICE INV-2026-09 Total USD 25000 Containers MSKU1234567",
+            doc_code="DOC-CI",
+            llm_fn=lambda *a, **kw: {
+                "ok": True,
+                "content": json.dumps({
+                    "is_trade_document": True,
+                    "matches_expected_doc_type": True,
+                    "detected_doc_type": "Commercial Invoice",
+                    "doc_number": "INV-2026-09",
+                    "packages": 50,
+                    "gross_weight_kg": 2400.5,
+                    "total_amount": 25000,
+                    "currency": "usd",
+                    "containers": ["msku1234567"],
+                    "item_descriptions": ["Industrial Valves"],
+                }),
+            },
+        )
+        self.assertTrue(res_valid["ok"])
+        self.assertFalse(res_valid["rejected"])
+        self.assertEqual(res_valid["data"]["currency"], "USD")
+        self.assertEqual(res_valid["data"]["containers"], ["MSKU1234567"])
 
 
 if __name__ == "__main__":

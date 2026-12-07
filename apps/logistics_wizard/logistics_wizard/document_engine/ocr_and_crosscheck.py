@@ -61,9 +61,15 @@ def extract_document_entities(
 
     resp = extract_document_ocr(text, doc_code=doc_code)
     if not resp or not resp.get("ok"):
-        return {"ok": False, "error": (resp or {}).get("error") or "AI service không khả dụng", "data": {}}
+        return {
+            "ok": False,
+            "rejected": bool((resp or {}).get("rejected")),
+            "error": (resp or {}).get("error") or "AI service không khả dụng",
+            "data": {},
+        }
     return {
         "ok": True,
+        "rejected": False,
         "data": resp.get("data") or {},
         "model": (resp.get("meta") or {}).get("model", ""),
     }
@@ -214,6 +220,14 @@ def extract_trade_document_ocr(doc_name: str, raw_text: Optional[str] = None) ->
         doc.ocr_extracted_json = json.dumps(res["data"], ensure_ascii=False, indent=2)
     else:
         doc.ocr_status = "Failed"
+        doc.ocr_extracted_json = json.dumps(
+            {
+                "rejected": bool(res.get("rejected", True)),
+                "reason": res.get("error") or "Trích xuất OCR thất bại.",
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
     doc.save()
     return res
 
@@ -235,15 +249,19 @@ def cross_check_trade_case_documents(case_id: str) -> Dict[str, Any]:
     doc_rows = frappe.get_all(
         "Trade Document",
         filters={"trade_case": case_id},
-        fields=["name", "document_code", "ocr_extracted_json"],
+        fields=["name", "document_code", "ocr_status", "ocr_extracted_json"],
     )
     docs_by_code: Dict[str, Dict[str, Any]] = {}
     for row in doc_rows:
         code = str(row.get("document_code") or "").upper()
+        if row.get("ocr_status") != "Extracted":
+            continue
         raw_json = row.get("ocr_extracted_json")
         if code and raw_json:
             try:
-                docs_by_code[code] = json.loads(raw_json)
+                parsed = json.loads(raw_json)
+                if isinstance(parsed, dict) and not parsed.get("rejected"):
+                    docs_by_code[code] = parsed
             except Exception as exc:
                 logger.warning("[M3-CrossCheck] Invalid JSON on Trade Document %s: %s", row.get("name"), exc)
 
@@ -258,6 +276,16 @@ def cross_check_trade_case_documents(case_id: str) -> Dict[str, Any]:
                 {
                     "cross_check_status": result["status"],
                     "cross_check_summary": result["summary"],
+                },
+                update_modified=False,
+            )
+        else:
+            frappe.db.set_value(
+                "Trade Document",
+                row["name"],
+                {
+                    "cross_check_status": "N/A",
+                    "cross_check_summary": "Không áp dụng đối chiếu 3 bên (chỉ áp dụng cho CI / PL / B/L).",
                 },
                 update_modified=False,
             )

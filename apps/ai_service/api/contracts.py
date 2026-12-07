@@ -80,6 +80,7 @@ class DocumentOcrRequest(BaseModel):
 class DocumentOcrResponse(BaseModel):
     contract_version: Literal["v1"] = "v1"
     ok: bool
+    rejected: bool = False
     data: Dict[str, Any] = Field(default_factory=dict)
     error: str = ""
     meta: AgentMeta = Field(default_factory=AgentMeta)
