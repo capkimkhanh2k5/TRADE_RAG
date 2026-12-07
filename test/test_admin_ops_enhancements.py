@@ -130,7 +130,7 @@ class TestAdminOpsEnhancements(unittest.TestCase):
 
     def tearDown(self):
         for mod_name in list(sys.modules):
-            if "exception_engine" in mod_name or "trade_case" in mod_name or "stage_gate" in mod_name:
+            if "exception_engine" in mod_name or "trade_case" in mod_name or "trade_document" in mod_name or "stage_gate" in mod_name:
                 sys.modules.pop(mod_name, None)
         sys.modules.pop("frappe.model", None)
         sys.modules.pop("frappe.model.document", None)
@@ -304,6 +304,87 @@ class TestAdminOpsEnhancements(unittest.TestCase):
         finally:
             sg_mod.evaluate = orig_evaluate
             sg_mod.enforce_transition = orig_enforce_transition
+
+    def test_06_trade_document_async_auto_ocr_enqueue(self):
+        import importlib
+        frappe_mod, _, _, _ = _install_frappe_stub(user="staff@example.com", roles=["Logistics User"])
+        frappe_mod.flags = types.SimpleNamespace(in_auto_ocr=False, skip_auto_ocr=False, in_test=False, in_import=False)
+        enqueued = []
+        frappe_mod.enqueue = lambda method, **kw: enqueued.append((method, kw))
+
+        model_mod = types.ModuleType("frappe.model")
+        doc_mod = types.ModuleType("frappe.model.document")
+
+        class StubDoc:
+            def __init__(self, data=None, **kwargs):
+                if isinstance(data, dict):
+                    self.__dict__.update(data)
+                self.__dict__.update(kwargs)
+                self.flags = types.SimpleNamespace()
+                self._before = None
+
+            def get(self, key, default=None):
+                return getattr(self, key, default)
+
+            def set(self, key, value):
+                setattr(self, key, value)
+
+            def append(self, field, val):
+                arr = getattr(self, field, None)
+                if arr is None:
+                    arr = []
+                    setattr(self, field, arr)
+                arr.append(val)
+                return val
+
+            def get_doc_before_save(self):
+                return self._before
+
+        doc_mod.Document = StubDoc
+        model_mod.document = doc_mod
+        sys.modules["frappe.model"] = model_mod
+        sys.modules["frappe.model.document"] = doc_mod
+
+        import logistics_wizard.doctype.trade_document.trade_document as td_mod
+        td_mod = importlib.reload(td_mod)
+
+        # 1. Uploading a new file enqueues background OCR job once and resets ocr_status=Pending
+        doc = td_mod.TradeDocument({
+            "doctype": "Trade Document",
+            "name": "TDOC-001",
+            "document_code": "DOC-CO",
+            "trade_case": "IMP-2026-0001",
+            "file_url": "/private/files/co_v1.pdf",
+            "ocr_status": "Extracted",
+        })
+        doc._before = StubDoc({"file_url": ""})
+        doc.validate()
+        self.assertEqual(doc.cross_check_status, "N/A")
+        self.assertEqual(doc.ocr_status, "Pending")
+        doc.on_update()
+        self.assertEqual(len(enqueued), 1)
+        self.assertEqual(enqueued[0][0], "logistics_wizard.doctype.trade_document.trade_document.run_auto_ocr_job")
+        self.assertTrue(enqueued[0][1]["enqueue_after_commit"])
+        self.assertEqual(enqueued[0][1]["doc_name"], "TDOC-001")
+
+        # 2. Saving again with unchanged file_url and Extracted status does NOT re-enqueue
+        enqueued.clear()
+        doc._before = StubDoc({"file_url": "/private/files/co_v1.pdf"})
+        doc.ocr_status = "Extracted"
+        doc.validate()
+        doc.on_update()
+        self.assertEqual(len(enqueued), 0)
+
+        # 3. skip_auto_ocr / in_test flag suppresses enqueue
+        frappe_mod.flags.skip_auto_ocr = True
+        doc._file_url_changed = True
+        doc.on_update()
+        self.assertEqual(len(enqueued), 0)
+
+        frappe_mod.flags.skip_auto_ocr = False
+        frappe_mod.flags.in_test = True
+        doc.on_update()
+        self.assertEqual(len(enqueued), 0)
 
 
 if __name__ == "__main__":

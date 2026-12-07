@@ -261,6 +261,7 @@ def apply_to_frappe_db(fixtures_dir: Path) -> None:
 
     frappe.init(site="logistics.local", sites_path="/home/frappe/frappe-bench/sites")
     frappe.connect()
+    frappe.flags.skip_auto_ocr = True
     try:
         attached = 0
         for case_id, doc_code, doc_no, pdf_path in generated:
@@ -322,6 +323,7 @@ def apply_to_frappe_db(fixtures_dir: Path) -> None:
         print(f"[OK] M2 ST-2026-00003: {g03.get('free_time_guardian', {}).get('status')}")
         print(f"[OK] Exception scan: {scan_res}")
     finally:
+        frappe.flags.skip_auto_ocr = False
         frappe.destroy()
 
 

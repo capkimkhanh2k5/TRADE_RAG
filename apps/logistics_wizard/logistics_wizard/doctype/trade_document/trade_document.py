@@ -2,7 +2,7 @@
 # For license information, please see license.txt
 
 from datetime import date, datetime
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
 try:
     import frappe
@@ -111,6 +111,8 @@ class TradeDocument(Document):
             prev_file = str(getattr(self.get_doc_before_save(), "file_url", "") or "").strip()
         curr_file = str(getattr(self, "file_url", "") or "").strip()
         self._file_url_changed = bool(curr_file and curr_file != prev_file)
+        if self._file_url_changed:
+            self.ocr_status = "Pending"
         self._sync_file_version_history()
 
         # 2b. Non-3-way docs (outside CI/PL/BL) should show N/A instead of misleading Pending
@@ -196,27 +198,26 @@ class TradeDocument(Document):
             return
         if not frappe or not getattr(getattr(frappe, "local", None), "site", None):
             return
-        if getattr(frappe.flags, "in_auto_ocr", False):
+        flags = getattr(frappe, "flags", None)
+        if any(getattr(flags, flag, False) for flag in ("in_auto_ocr", "skip_auto_ocr", "in_test", "in_import")):
             return
         should_ocr = bool(getattr(self, "_file_url_changed", False)) or getattr(self, "ocr_status", None) in (None, "", "Pending")
         if not should_ocr:
             return
-        frappe.flags.in_auto_ocr = True
-        try:
-            from logistics_wizard.document_engine.ocr_and_crosscheck import (
-                extract_trade_document_ocr,
-                cross_check_trade_case_documents,
-            )
-            extract_trade_document_ocr(self.name)
-            doc_code = str(getattr(self, "document_code", "") or "").strip().upper()
-            case_id = getattr(self, "trade_case", None)
-            if doc_code in ("DOC-CI", "DOC-PL", "DOC-BL") and case_id:
-                cross_check_trade_case_documents(case_id)
-        except Exception:
-            if hasattr(frappe, "log_error"):
-                frappe.log_error(title="Auto OCR / Cross-check failed", message=frappe.get_traceback())
-        finally:
-            frappe.flags.in_auto_ocr = False
+        if callable(getattr(frappe, "enqueue", None)):
+            notify_user = getattr(getattr(frappe, "session", None), "user", None)
+            try:
+                frappe.enqueue(
+                    "logistics_wizard.doctype.trade_document.trade_document.run_auto_ocr_job",
+                    queue="short",
+                    timeout=120,
+                    enqueue_after_commit=True,
+                    doc_name=self.name,
+                    notify_user=notify_user,
+                )
+            except Exception:
+                if hasattr(frappe, "log_error"):
+                    frappe.log_error(title="Enqueue Auto OCR failed", message=frappe.get_traceback())
 
     def after_insert(self):
         self._trigger_auto_ocr_and_crosscheck()
@@ -228,3 +229,50 @@ class TradeDocument(Document):
 
     def on_trash(self):
         self._trigger_case_rollup()
+
+
+def run_auto_ocr_job(doc_name: str, notify_user: Optional[str] = None) -> Dict[str, Any]:
+    """Background worker job for Trade Document auto-OCR and 3-way cross-check."""
+    if not frappe or not doc_name:
+        return {"ok": False, "error": "Missing doc_name"}
+    frappe.flags.in_auto_ocr = True
+    res: Dict[str, Any] = {"ok": False, "error": "Auto OCR failed"}
+    try:
+        from logistics_wizard.document_engine.ocr_and_crosscheck import (
+            extract_trade_document_ocr,
+            cross_check_trade_case_documents,
+        )
+
+        res = extract_trade_document_ocr(doc_name) or {}
+        if res.get("ok"):
+            row = frappe.db.get_value(
+                "Trade Document",
+                doc_name,
+                ["document_code", "trade_case"],
+                as_dict=True,
+            ) or {}
+            doc_code = str(row.get("document_code") or "").strip().upper()
+            case_id = row.get("trade_case")
+            if doc_code in ("DOC-CI", "DOC-PL", "DOC-BL") and case_id:
+                cross_check_trade_case_documents(case_id)
+    except Exception:
+        if hasattr(frappe, "log_error"):
+            frappe.log_error(title="Auto OCR / Cross-check failed", message=frappe.get_traceback())
+    finally:
+        frappe.flags.in_auto_ocr = False
+
+    if callable(getattr(frappe, "publish_realtime", None)):
+        try:
+            frappe.publish_realtime(
+                "trade_document_ocr_updated",
+                {
+                    "doc_name": doc_name,
+                    "ok": bool(res.get("ok")),
+                    "rejected": bool(res.get("rejected")),
+                    "error": str(res.get("error") or ""),
+                },
+                user=notify_user,
+            )
+        except Exception:
+            pass
+    return res
