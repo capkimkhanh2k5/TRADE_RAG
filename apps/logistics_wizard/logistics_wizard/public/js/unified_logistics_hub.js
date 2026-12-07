@@ -283,7 +283,7 @@ function show_logistics_hub_page(wrapper, defaultTab) {
     }
     if (focusShipment && wrapper.switch_to_tab) {
         wrapper.switch_to_tab('tracking', focusShipment);
-    } else if (focusCase && wrapper.switch_to_tab) {
+    } else if (focusCase && wrapper.switch_to_tab && targetTab !== 'tracking') {
         wrapper.switch_to_tab(targetTab, focusCase);
     } else if (wrapper.switch_to_tab) {
         wrapper.switch_to_tab(targetTab);

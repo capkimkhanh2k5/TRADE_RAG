@@ -40,6 +40,10 @@ frappe.ui.form.on("Trade Document", {
                 frm.dashboard.set_headline(__("Đối chiếu chéo 3 bên: Chưa kiểm tra (Pending)"), "blue");
             }
 
+            if (frm._lwOcrPollTimer) {
+                clearInterval(frm._lwOcrPollTimer);
+                frm._lwOcrPollTimer = null;
+            }
             if (frm.doc.ocr_status === "Failed") {
                 let reason = __("Bóc tách OCR thất bại. Vui lòng kiểm tra file đính kèm và bấm Trích xuất OCR (AI) để thử lại.");
                 if (frm.doc.ocr_extracted_json) {
@@ -53,6 +57,24 @@ frappe.ui.form.on("Trade Document", {
                 frm.set_intro(__("OCR từ chối / lỗi: {0}", [frappe.utils.escape_html(reason)]), "red");
             } else if (frm.doc.file_url && (!frm.doc.ocr_status || frm.doc.ocr_status === "Pending")) {
                 frm.set_intro(__("Đang bóc tách OCR tự động ở nền... Hệ thống sẽ tự cập nhật khi hoàn tất."), "blue");
+                const targetName = frm.doc.name;
+                let attempts = 0;
+                frm._lwOcrPollTimer = setInterval(() => {
+                    attempts += 1;
+                    if (attempts > 12 || !window.cur_frm || window.cur_frm.doc.name !== targetName) {
+                        clearInterval(frm._lwOcrPollTimer);
+                        frm._lwOcrPollTimer = null;
+                        return;
+                    }
+                    frappe.db.get_value("Trade Document", targetName, "ocr_status").then((r) => {
+                        const nextStatus = r && r.message && r.message.ocr_status;
+                        if (nextStatus && nextStatus !== "Pending") {
+                            clearInterval(frm._lwOcrPollTimer);
+                            frm._lwOcrPollTimer = null;
+                            if (!frm.is_dirty()) frm.reload_doc();
+                        }
+                    }).catch(() => {});
+                }, 3500);
             }
 
             if (frm.doc.file_url) {
