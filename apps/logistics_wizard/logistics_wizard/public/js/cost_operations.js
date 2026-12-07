@@ -272,12 +272,22 @@
         $('#tcd-lcv-card').toggle(c.trade_type==='Import');
         $('a[href="/app/landed-cost-voucher"]').off('click.m4').on('click.m4',e=>{e.preventDefault();frappe.set_route(c.lcv_id?'Form':'List','Landed Cost Voucher',c.lcv_id);});
 
+        const aiSparkleSvg = (root.LogisticsBusinessAI && root.LogisticsBusinessAI.AI_SPARKLE_SVG) || '<svg class="lw-ai-sparkle-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2Z"/></svg>';
         if(c.trade_type==='Import'){
             if(root.LogisticsBusinessAI){
                 const allocHeader = allocWrap.find('h4').first().parent().parent();
                 if(allocHeader.length){
-                    const parseBtn = `<button class="btn btn-xs btn-default m4-btn-ai-parse-invoice" data-case="${esc(c.case_id||'')}" data-sheet="${esc(c.cost_sheet_name||'')}" data-currency="${esc(curr)}"><i class="fa fa-file-text-o"></i> AI bóc tách hóa đơn chi phí</button>`;
-                    allocHeader.append('<div class="m46-cost-ai" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;padding-top:6px;border-top:1px dashed #e2e8f0"><span class="text-muted" style="font-size:11.5px">AI đối chiếu dữ liệu nguồn, đề xuất phân bổ hoặc bóc tách Debit Note.</span><div style="display:flex;gap:6px;flex-wrap:wrap;">'+parseBtn+root.LogisticsBusinessAI.button('cost',c.case_id,c.cost_sheet_name||'','AI phân tích & đề xuất phân bổ')+'</div></div>');
+                    const parseBtn = `<button type="button" class="btn btn-xs btn-default btn-lw-ai m4-btn-ai-parse-invoice" data-case="${esc(c.case_id||'')}" data-sheet="${esc(c.cost_sheet_name||'')}" data-currency="${esc(curr)}" title="AI bóc tách hóa đơn / Debit Note chi phí theo chuẩn VAS 02">${aiSparkleSvg}<span>AI hóa đơn</span></button>`;
+                    const allocAiBtn = root.LogisticsBusinessAI.button('cost',c.case_id,c.cost_sheet_name||'','AI phân bổ',{title:'AI phân tích chi phí & đề xuất phương án phân bổ LCV'});
+                    const aiCluster = `<div class="m46-cost-ai" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;flex-shrink:0;margin-left:auto;">${parseBtn}${allocAiBtn}</div>`;
+                    const titleRow = allocHeader.children().first();
+                    if (titleRow.length) {
+                        const topBar = root.jQuery('<div class="m46-cost-ai m46-cost-ai-top" style="width:100%;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:nowrap;"></div>');
+                        titleRow.before(topBar);
+                        topBar.append(titleRow).append(aiCluster);
+                    } else {
+                        allocHeader.append(aiCluster);
+                    }
                 }
             }
             $('#tcd-export-profitability-box').hide().empty();
@@ -288,9 +298,9 @@
                 (p.evidence_complete?'<table class="table tc-table">'+rows.map(([label,value],i)=>'<tr'+(i===3?' class="m4-profit-total"':'')+'><td>'+esc(label)+'</td><td class="text-right">'+esc(money(value,curr,c.summary?.precision??2))+'</td></tr>').join('')+'</table>':
                 '<p class="text-warning">'+esc(p.evidence_message||'Chưa đủ chứng từ thực tế để xác minh lợi nhuận.')+'</p>')).show();
             const openSheetBtn = c.cost_sheet_name ? `<button class="btn btn-xs btn-default" id="m4-btn-open-export-sheet">Mở ${esc(c.cost_sheet_name)}</button>` : '';
-            const parseBtn = `<button class="btn btn-xs btn-default m4-btn-ai-parse-invoice" data-case="${esc(c.case_id||'')}" data-sheet="${esc(c.cost_sheet_name||'')}" data-currency="${esc(curr)}"><i class="fa fa-file-text-o"></i> AI bóc tách hóa đơn chi phí</button>`;
-            const aiBtn = root.LogisticsBusinessAI ? root.LogisticsBusinessAI.button('cost',c.case_id,c.cost_sheet_name||'','AI phân tích chi phí xuất khẩu') : '';
-            allocWrap.after(`<div id="m4-export-summary-bar" class="m4-export-bar"><div><strong>Lô xuất khẩu:</strong> Không áp dụng phân bổ giá vốn nhập kho LCV. Xem hiệu quả biên lợi nhuận ở cột bên phải.</div><div class="m46-actions-right">${openSheetBtn}${parseBtn}${aiBtn}</div></div>`);
+            const parseBtn = `<button type="button" class="btn btn-xs btn-default btn-lw-ai m4-btn-ai-parse-invoice" data-case="${esc(c.case_id||'')}" data-sheet="${esc(c.cost_sheet_name||'')}" data-currency="${esc(curr)}" title="AI bóc tách hóa đơn / Debit Note chi phí">${aiSparkleSvg}<span>AI hóa đơn</span></button>`;
+            const aiBtn = root.LogisticsBusinessAI ? root.LogisticsBusinessAI.button('cost',c.case_id,c.cost_sheet_name||'','AI chi phí',{title:'AI phân tích chi phí & biên lợi nhuận xuất khẩu'}) : '';
+            allocWrap.after(`<div id="m4-export-summary-bar" class="m4-export-bar"><div><strong>Lô xuất khẩu:</strong> Không áp dụng phân bổ giá vốn nhập kho LCV. Xem hiệu quả biên lợi nhuận ở cột bên phải.</div><div class="m46-actions-right" style="flex-wrap:nowrap;">${openSheetBtn}${parseBtn}${aiBtn}</div></div>`);
             $('#m4-btn-open-export-sheet').off('click.m4').on('click.m4',()=>{if(c.cost_sheet_name)frappe.set_route('Form','Trade Cost Sheet',c.cost_sheet_name);});
         }
     }

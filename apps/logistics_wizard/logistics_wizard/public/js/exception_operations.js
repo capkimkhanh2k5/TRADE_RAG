@@ -11,7 +11,20 @@
     const readDoc=(doctype,name)=>new Promise((resolve,reject)=>frappe.call({method:'frappe.client.get',args:{doctype,name},type:'GET',
         callback:r=>r && r.message && !r.exc ? resolve(r.message) : reject(new Error('Chưa đọc được thông tin hiện tại. Hãy làm mới.')),
         error:()=>reject(new Error('Không đọc được chứng từ hiện tại. Kiểm tra quyền hoặc kết nối rồi thử lại.'))}));
-    const button=(name,id,label)=>`<button class="btn btn-xs btn-default" data-m6="${name}" data-id="${esc(id)}">${esc(label)}</button>`;
+    const BTN_META = {
+        exception: {cls: 'm6-doc-chip', icon: '<i class="fa fa-external-link m6-chip-icon"></i> ', tip: 'Mở biểu mẫu Shipment Exception'},
+        action: {cls: 'm6-doc-chip', icon: '<i class="fa fa-external-link m6-chip-icon"></i> ', tip: 'Mở biểu mẫu Trade Action Item'},
+        assign: {cls: 'm6-btn-assign', icon: '<i class="fa fa-user-plus"></i> ', tip: 'Phân công người phụ trách sự cố'},
+        escalate: {cls: 'm6-btn-escalate', icon: '<i class="fa fa-level-up"></i> ', tip: 'Chuyển cấp xử lý sự cố'},
+        resolve: {cls: 'm6-btn-resolve', icon: '<i class="fa fa-check-circle"></i> ', tip: 'Xác nhận kết quả & đóng sự cố'},
+        'new-action': {cls: 'm6-btn-new-action', icon: '<i class="fa fa-plus"></i> ', tip: 'Giao công việc xử lý khác'}
+    };
+    const button=(name,id,label)=>{
+        const meta = BTN_META[name] || {cls: '', icon: '', tip: ''};
+        const clsAttr = meta.cls ? (' ' + meta.cls) : '';
+        const titleAttr = meta.tip ? ` title="${esc(meta.tip)}"` : '';
+        return `<button type="button" class="btn btn-xs btn-default${clsAttr}" data-m6="${name}" data-id="${esc(id)}"${titleAttr}>${meta.icon}${esc(label)}</button>`;
+    };
     const SEVERITY_LABEL={CRITICAL:'Nghiêm trọng',HIGH:'Cao',WARNING:'Cảnh báo',INFO:'Thông tin',Critical:'Nghiêm trọng',High:'Cao',Warning:'Cảnh báo',Info:'Thông tin'};
     const STATUS_LABEL={Open:'Đang mở',Investigating:'Đang điều tra',Acknowledged:'Đã tiếp nhận','Pending Vendor':'Chờ đối tác',Escalated:'Đã chuyển cấp',Resolved:'Đã xử lý',Closed:'Đã đóng','In Progress':'Đang thực hiện',Completed:'Hoàn thành',Cancelled:'Đã hủy'};
     const HEALTH_LABEL={Healthy:'Ổn định',Attention:'Cần chú ý',Critical:'Nghiêm trọng'};
@@ -73,7 +86,9 @@
             const lifecycleBtns = canMutate
                 ? button('assign',e.id,'Phân công sự cố')+button('escalate',e.id,'Chuyển cấp xử lý')+button('resolve',e.id,'Xác nhận xử lý')+button('new-action',e.id,'Giao công việc khác')
                 : '';
-            const aiBtn = root.LogisticsBusinessAI ? root.LogisticsBusinessAI.button('exception',summary.case_id,e.id,readOnly?'AI phân tích sự cố':'AI soạn công việc & xử lý',{closed:readOnly}) : '';
+            const aiBtn = root.LogisticsBusinessAI
+                ? root.LogisticsBusinessAI.button('exception',summary.case_id,e.id,readOnly?'AI phân tích':'AI xử lý',{closed:readOnly,title:readOnly?'AI phân tích sự cố (chỉ đọc)':'AI soạn công việc & đề xuất xử lý sự cố'})
+                : '';
             return `<div class="m6-incident-card ${e.severity==='CRITICAL'?'critical':''}" data-exc-id="${esc(e.id)}">
                 <div class="m6-incident-top">
                     <div class="m6-incident-badges">
@@ -128,9 +143,13 @@
                 const steps=c.currentData?.next_steps||[];
                 const addCostBtn = !isClosed ? '<button class="btn btn-xs btn-default" id="btn-add-cost"><i class="fa fa-plus"></i> Thêm chi phí</button>' : '';
                 $('#tc-cost-body .m46-business-controls').remove();
-                $('#tc-cost-body').prepend(root.LogisticsBusinessAI.controls('cost',caseId,'',steps,{closed:isClosed,extraHtml:addCostBtn}));
+                $('#tc-cost-body').prepend(root.LogisticsBusinessAI.controls('cost',caseId,'',steps,{closed:isClosed,extraHtml:addCostBtn,hideAi:true}));
                 const createExcBtn = !isClosed ? '<button class="btn btn-xs btn-default" id="btn-create-exception"><i class="fa fa-exclamation-triangle"></i> Khai báo sự cố</button>' : '';
-                $('#tc-exceptions-body').prepend(root.LogisticsBusinessAI.controls('exception',caseId,'',steps,{closed:isClosed,extraHtml:createExcBtn,hideAi:summary.items.length>0,aiLabel:'AI rà soát sự cố'}));
+                $('#tc-exceptions-body').prepend(root.LogisticsBusinessAI.controls('exception',caseId,'',steps,{closed:isClosed,extraHtml:createExcBtn,hideAi:true}));
+                if(root.LogisticsBusinessAI.mountHeaderButton){
+                    root.LogisticsBusinessAI.mountHeaderButton($('#tc-cost-card .tc-card-header'), root.LogisticsBusinessAI.button('cost',caseId,'','AI',{closed:isClosed,title:'AI phân tích chi phí & đề xuất phân bổ LCV'}));
+                    root.LogisticsBusinessAI.mountHeaderButton($('#tc-exceptions-card .tc-card-header'), root.LogisticsBusinessAI.button('exception',caseId,'','AI',{closed:isClosed,title:'AI rà soát sự cố & công việc của hồ sơ'}));
+                }
             }
             const focusExc = c.wrapper && c.wrapper.pendingFocusException;
             const focusAct = c.wrapper && c.wrapper.pendingFocusAction;
@@ -259,12 +278,17 @@
                 if(!$hdr.length)return;
                 $hdr.find('.tc-quick-assign-btn').remove();
                 if(isClosed)return;
+                const $right = (root.LogisticsBusinessAI && root.LogisticsBusinessAI.ensureHeaderRight)
+                    ? root.LogisticsBusinessAI.ensureHeaderRight($hdr)
+                    : $hdr;
                 const existing=actions.find(a=>a.department===cfg.dept && !['Completed','Cancelled'].includes(a.status));
-                if(existing){
-                    $hdr.append(`<button type="button" class="btn btn-xs btn-default tc-quick-assign-btn" data-dept="${esc(cfg.dept)}" data-action-id="${esc(existing.id)}" title="Xem / sửa việc đã giao">${esc('Đã giao: '+mapOwner(existing.owner))} &#10003;</button>`);
-                }else if(cfg.needs()){
-                    $hdr.append(`<button type="button" class="btn btn-xs btn-primary tc-quick-assign-btn" data-dept="${esc(cfg.dept)}" data-default-title="${esc(cfg.title)}" title="Giao việc nhanh cho bộ phận ${esc(mapDept(cfg.dept))}">Giao việc nhanh</button>`);
-                }
+                const quickBtnHtml = existing
+                    ? `<button type="button" class="btn btn-xs btn-default tc-quick-assign-btn" data-dept="${esc(cfg.dept)}" data-action-id="${esc(existing.id)}" title="Xem / sửa việc đã giao">${esc('Đã giao: '+mapOwner(existing.owner))} &#10003;</button>`
+                    : (cfg.needs() ? `<button type="button" class="btn btn-xs btn-primary tc-quick-assign-btn" data-dept="${esc(cfg.dept)}" data-default-title="${esc(cfg.title)}" title="Giao việc nhanh cho bộ phận ${esc(mapDept(cfg.dept))}">Giao việc nhanh</button>` : '');
+                if(!quickBtnHtml)return;
+                const $aiAnchor = $right.find('[data-business-ai], #tc-btn-ai-doc-checklist, #tc-btn-ai-customs-draft').first();
+                if($aiAnchor.length) root.jQuery(quickBtnHtml).insertBefore($aiAnchor);
+                else $right.append(quickBtnHtml);
             });
             $('#tab-pane-trade-case').off('click.m6Quick').on('click.m6Quick','.tc-quick-assign-btn',async function(e){
                 e.preventDefault();e.stopPropagation();

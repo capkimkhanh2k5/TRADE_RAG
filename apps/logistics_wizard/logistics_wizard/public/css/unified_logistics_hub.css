@@ -337,17 +337,17 @@
 /* 6. Split Bottom Section (65% / 35%) */
 .hub-split-section {
     display: flex;
-    gap: 18px;
+    gap: 16px;
 }
 
 .hub-table-panel {
-    flex: 0 0 65%;
+    flex: 0 0 68%;
     min-width: 0;
     margin-bottom: 0;
 }
 
 .hub-exceptions-panel {
-    flex: 0 0 calc(35% - 18px);
+    flex: 0 0 calc(32% - 16px);
     min-width: 0;
     margin-bottom: 0;
 }
@@ -407,6 +407,7 @@
 .hub-table-wrapper {
     max-height: 480px;
     overflow-y: auto;
+    overflow-x: auto;
 }
 
 .hub-data-table {
@@ -420,11 +421,12 @@
     color: #475569;
     font-weight: 600;
     border-bottom: 1px solid #e2e8f0 !important;
-    padding: 9px 12px;
+    padding: 8px 9px;
+    white-space: nowrap;
 }
 
 .hub-data-table td {
-    padding: 10px 12px;
+    padding: 9px 9px;
     vertical-align: middle;
     border-bottom: 1px solid #f1f5f9;
 }
@@ -465,6 +467,7 @@
     border-radius: 4px;
     font-weight: 700;
     font-size: 11px;
+    white-space: nowrap;
 }
 
 .delay-tag-ontime {
@@ -476,6 +479,7 @@
     border-radius: 4px;
     font-weight: 500;
     font-size: 11px;
+    white-space: nowrap;
 }
 
 /* 7. Exception Cards */
@@ -976,24 +980,53 @@
 
 .tc-select-wrapper {
     flex: 1 1 260px;
-    max-width: 440px;
-    min-width: 200px;
+    max-width: 460px;
+    min-width: 220px;
 }
 
+.logistics-page-container select.form-control,
+.exec-time-select,
 .tc-case-select-dropdown {
-    height: 36px;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    height: 34px;
+    line-height: 1.35;
+    padding: 5px 30px 5px 10px;
     font-size: 13px;
     font-weight: 600;
     color: #0f172a;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
-    background-color: #f8fafc;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+    background-color: #ffffff;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.logistics-page-container select.form-control::picker-icon,
+.exec-time-select::picker-icon,
+.tc-case-select-dropdown::picker-icon,
+.logistics-page-container select::picker-icon {
+    display: none !important;
+    content: none !important;
 }
 
-.tc-case-select-dropdown:focus {
+.tc-case-select-dropdown {
+    width: 100%;
+    height: 36px;
+    background-color: #f8fafc;
+}
+
+.tc-case-select-dropdown:focus,
+.exec-time-select:focus {
+    outline: none;
     border-color: #0284c7;
     box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
     background-color: #ffffff;
@@ -1001,13 +1034,18 @@
 
 .tc-tab-control-actions {
     display: flex;
+    align-items: center;
     gap: 8px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
 }
 
 .tc-tab-control-actions .btn {
     font-weight: 600;
     font-size: 12.5px;
     border-radius: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 /* 4. Trade Case Cards */
@@ -1024,18 +1062,38 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
     margin-bottom: 14px;
     padding-bottom: 10px;
     border-bottom: 1px solid #f1f5f9;
 }
 
 .tc-card-title {
-    font-size: 14.5px;
+    font-size: 13.5px;
     font-weight: 700;
     color: #0f172a;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tc-card-header-right {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-left: auto;
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
+.tc-card-header-right .tc-badge-soft {
+    font-size: 11px;
+    padding: 2px 7px;
 }
 
 /* Header Identification */
@@ -1472,6 +1530,7 @@
     border: 1px solid #cbd5e1 !important;
     background: #ffffff !important;
     color: #475569 !important;
+    white-space: nowrap;
     transition: all 0.18s ease !important;
 }
 
@@ -1489,14 +1548,20 @@
 }
 
 .tcd-type-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    height: 30px;
     border: none;
     background: transparent;
-    padding: 5px 12px;
+    padding: 4px 12px;
     font-size: 12px;
     font-weight: 600;
     color: #64748b;
     border-radius: 5px;
     cursor: pointer;
+    white-space: nowrap;
     transition: all 0.15s ease;
 }
 
@@ -2230,13 +2295,18 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
 .exec-header-actions {
     display: flex;
     align-items: center;
-    gap: 12px;
+    flex-wrap: nowrap;
+    gap: 10px;
+    flex-shrink: 0;
 }
 
 .exec-filter-group {
     display: flex;
     align-items: center;
+    flex-wrap: nowrap;
     gap: 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .exec-filter-label {
@@ -2252,9 +2322,12 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
 }
 
 .exec-time-select {
+    width: auto;
+    min-width: 162px;
+    flex-shrink: 0;
     height: 34px;
-    padding: 0 28px 0 10px;
-    line-height: 32px;
+    padding: 5px 30px 5px 10px;
+    line-height: 1.35;
     font-size: 13px;
     border-radius: 6px;
     border: 1px solid #cbd5e1;
@@ -2693,12 +2766,15 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
 }
 
 .modality-title {
-    width: 160px;
+    min-width: 145px;
+    width: auto;
     color: #334155;
     font-weight: 500;
     display: flex;
     align-items: center;
     gap: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .modality-bar-wrap {
@@ -2716,11 +2792,15 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
 }
 
 .modality-pct {
-    width: 75px;
+    width: auto;
+    min-width: 112px;
     text-align: right;
     font-weight: 600;
     color: #0f172a;
     font-size: 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
 }
 
 /* 6. Cost Breakdown Bars */
@@ -3342,7 +3422,7 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
 #tab-pane-trade-cost .hub-table-panel .hub-data-table { width: 100%; min-width: 0; font-size: 12px; }
 #tab-pane-trade-cost .hub-data-table th,
 #tab-pane-trade-cost .hub-data-table td { padding: 8px 8px; vertical-align: middle; }
-#tab-pane-trade-cost .hub-data-table th { white-space: normal; line-height: 1.3; font-size: 11px; color: #475569; }
+#tab-pane-trade-cost .hub-data-table th { white-space: nowrap; line-height: 1.3; font-size: 11px; color: #475569; }
 #tab-pane-trade-cost .exception-card-header { gap: 8px; flex-wrap: wrap; }
 #tab-pane-trade-cost .exception-title { min-width: 0; overflow-wrap: anywhere; }
 #tab-pane-trade-cost #tcd-lcv-card > div:first-child { flex-wrap: wrap; gap: 8px; }
@@ -3368,32 +3448,94 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
     margin-bottom: 12px;
     border-bottom: 1px solid #e2e8f0;
 }
+.logistics-page-container .btn.btn-default {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #1e293b;
+    font-weight: 600;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), inset 0 -1px 0 rgba(15, 23, 42, 0.05);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.1s ease;
+}
+.logistics-page-container .btn.btn-default:hover:not(:disabled) {
+    background-color: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
+    box-shadow: 0 2px 4px rgba(15, 23, 42, 0.1), inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+}
+.logistics-page-container .btn.btn-default:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.1);
+}
+.logistics-page-container .m6-doc-chip,
+.logistics-page-container .m6-doc-chip.btn-default {
+    background: #f0f9ff;
+    border: 1px solid #7dd3fc;
+    color: #0369a1;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(2, 132, 199, 0.12);
+}
+.logistics-page-container .m6-btn-assign,
+.logistics-page-container .m6-btn-assign.btn-default { background: #ffffff; border-color: #93c5fd; color: #1d4ed8; }
+.logistics-page-container .m6-btn-escalate,
+.logistics-page-container .m6-btn-escalate.btn-default { background: #fffbeb; border-color: #f59e0b; color: #b45309; }
+.logistics-page-container .m6-btn-resolve,
+.logistics-page-container .m6-btn-resolve.btn-default { background: #ecfdf5; border-color: #10b981; color: #047857; }
 .m46-actions-left, .m46-actions-right {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 5px;
+    gap: 6px;
 }
 .m46-toolbar .btn {
-    padding: 3px 8px;
+    padding: 4px 10px;
     font-size: 11.5px;
     white-space: nowrap;
 }
-.btn-m46-ai {
-    background: #f0f9ff !important;
-    border: 1px solid #bae6fd !important;
+.logistics-page-container .btn-lw-ai,
+.logistics-page-container .btn-m46-ai {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    min-height: 26px;
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%) !important;
+    border: 1.5px solid #38bdf8 !important;
     color: #0369a1 !important;
-    font-weight: 600 !important;
+    font-size: 11.5px;
+    font-weight: 700 !important;
     white-space: nowrap !important;
     flex-shrink: 0;
-    transition: background 0.15s ease, border-color 0.15s ease;
+    box-shadow: 0 1px 3px rgba(2, 132, 199, 0.16) !important;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
 }
 #tab-pane-trade-cost .delay-tag-ontime,
-#tab-pane-trade-cost .delay-tag-positive { white-space: nowrap; }
-.btn-m46-ai:hover:not(:disabled) {
-    background: #e0f2fe !important;
-    border-color: #7dd3fc !important;
-    color: #075985 !important;
+#tab-pane-trade-cost .delay-tag-positive,
+.hub-data-table th,
+.tc-table th,
+.tc-badge-soft,
+.tc-badge-erp,
+.m6-status-tag,
+.tc-action-pill,
+.badge-status,
+.exec-badge { white-space: nowrap; }
+.logistics-page-container .btn-lw-ai:hover:not(:disabled),
+.logistics-page-container .btn-m46-ai:hover:not(:disabled) {
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+    border-color: #0284c7 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.28) !important;
+    transform: translateY(-1px);
 }
 
 .m4-flow-strip {
@@ -3515,10 +3657,13 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
 .m6-incident-top {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
+    align-items: flex-start;
+    flex-wrap: nowrap;
     gap: 8px;
     margin-bottom: 6px;
+}
+@media (max-width: 520px) {
+    .m6-incident-top { flex-wrap: wrap; }
 }
 .m6-incident-badges { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .m6-status-tag {

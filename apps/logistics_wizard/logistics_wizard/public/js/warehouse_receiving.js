@@ -401,7 +401,13 @@
                 target.render('<p class="text-muted" style="margin:4px 0;">Không áp dụng cho hồ sơ xuất khẩu (chỉ áp dụng cho lô nhập khẩu).</p>', 'Không áp dụng');
                 return;
             }
-            const toolbar = root.LogisticsBusinessAI ? root.LogisticsBusinessAI.controls('warehouse', caseId, s.receipt_name || '', target.steps || [], {closed: Boolean(target.closed)}) : '';
+            const toolbar = root.LogisticsBusinessAI ? root.LogisticsBusinessAI.controls('warehouse', caseId, s.receipt_name || '', target.steps || [], {closed: Boolean(target.closed), hideAi: true}) : '';
+            if (root.LogisticsBusinessAI && root.LogisticsBusinessAI.mountHeaderButton) {
+                root.LogisticsBusinessAI.mountHeaderButton(
+                    root.jQuery('#tc-warehouse-card .tc-card-header'),
+                    root.LogisticsBusinessAI.button('warehouse', caseId, s.receipt_name || '', 'AI', {closed: Boolean(target.closed), title: 'AI hỗ trợ tiếp nhận & xử lý chênh lệch kho'})
+                );
+            }
             const badgeText = s.discrepancy_alert
                 ? (s.discrepancy_resolved ? 'Chênh lệch — Đã duyệt phương án' : 'Có chênh lệch — Chờ xử lý')
                 : (RECEIVING_LABELS[s.receiving_status] || s.receiving_status || 'Chưa kiểm đếm');

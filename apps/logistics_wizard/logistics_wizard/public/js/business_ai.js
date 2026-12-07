@@ -2,6 +2,7 @@
 (function(root, frappe) {
     'use strict';
     const esc = v => frappe.utils.escape_html(String(v == null ? '' : v));
+    const AI_SPARKLE_SVG = '<svg class="lw-ai-sparkle-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2Z"/><path d="M19.5 2L20.4 4.6L23 5.5L20.4 6.4L19.5 9L18.6 6.4L16 5.5L18.6 4.6L19.5 2Z" opacity="0.85"/></svg>';
     const labels = {
         cost: 'AI phân tích chi phí',
         warehouse: 'AI hỗ trợ tiếp nhận',
@@ -23,8 +24,30 @@
     }
 
     function button(task, caseId, document = '', customLabel, opts = {}) {
-        const text = customLabel || labels[task];
-        return `<button class="btn btn-xs btn-default btn-m46-ai" data-business-ai="${esc(task)}" data-case="${esc(caseId)}" data-document="${esc(document)}" data-closed="${opts.closed ? '1' : ''}"><i class="fa fa-magic"></i> ${esc(text)}</button>`;
+        const fullTitle = opts.title || (customLabel && customLabel !== 'AI' ? customLabel : labels[task]) || 'AI';
+        const text = opts.compact ? 'AI' : (customLabel || labels[task]);
+        const extraCls = opts.extraClass ? (' ' + opts.extraClass) : '';
+        return `<button type="button" class="btn btn-xs btn-default btn-lw-ai btn-m46-ai${extraCls}" data-business-ai="${esc(task)}" data-case="${esc(caseId)}" data-document="${esc(document)}" data-closed="${opts.closed ? '1' : ''}" title="${esc(fullTitle)}" aria-label="${esc(fullTitle)}">${AI_SPARKLE_SVG}<span>${esc(text)}</span></button>`;
+    }
+
+    function ensureHeaderRight($hdr) {
+        if (!$hdr || !$hdr.length || typeof $hdr.find !== 'function') return null;
+        let $right = $hdr.find('> .tc-card-header-right');
+        if (!$right.length) {
+            $right = root.jQuery('<div class="tc-card-header-right"></div>');
+            const $siblings = $hdr.children().not('.tc-card-title');
+            $hdr.append($right);
+            if ($siblings.length) $right.append($siblings);
+        }
+        return $right;
+    }
+
+    function mountHeaderButton($hdr, buttonHtml, removeSelector = '') {
+        const $right = ensureHeaderRight($hdr);
+        if (!$right) return;
+        if (removeSelector) $right.find(removeSelector).remove();
+        $right.find('[data-business-ai]').remove();
+        if (buttonHtml) $right.append(buttonHtml);
     }
 
     function controls(task, caseId, document, steps = [], opts = {}) {
@@ -230,5 +253,5 @@
         }
     });
 
-    root.LogisticsBusinessAI = {open, button, controls, execute, structureAnswer};
+    root.LogisticsBusinessAI = {open, button, controls, execute, structureAnswer, ensureHeaderRight, mountHeaderButton, AI_SPARKLE_SVG};
 })(window, frappe);
