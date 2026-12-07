@@ -4,7 +4,45 @@ from __future__ import annotations
 
 import html
 import re
-from typing import List, Optional
+from typing import List, Optional, Tuple
+
+_TECH_LEAKAGE_PATTERNS: Tuple[Tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\(\s*`?docstatus`?\s*[:=]\s*2\s*\)", re.IGNORECASE), "(đã hủy)"),
+    (re.compile(r"`?docstatus`?\s*[:=]\s*2\b", re.IGNORECASE), "trạng thái đã hủy"),
+    (re.compile(r"\(\s*`?docstatus`?\s*[:=]\s*1\s*\)", re.IGNORECASE), "(đã duyệt)"),
+    (re.compile(r"`?docstatus`?\s*[:=]\s*1\b", re.IGNORECASE), "trạng thái đã duyệt"),
+    (re.compile(r"\(\s*`?docstatus`?\s*[:=]\s*0\s*\)", re.IGNORECASE), "(bản nháp)"),
+    (re.compile(r"`?docstatus`?\s*[:=]\s*0\b", re.IGNORECASE), "trạng thái bản nháp"),
+    (re.compile(r"\(\s*`?container_seal_intact`?\s*[:=]\s*true\s*\)", re.IGNORECASE), ""),
+    (re.compile(r"`?container_seal_intact`?\s*[:=]\s*true\b", re.IGNORECASE), "container còn nguyên seal"),
+    (re.compile(r"\(\s*`?container_seal_intact`?\s*[:=]\s*false\s*\)", re.IGNORECASE), "(seal bất thường)"),
+    (re.compile(r"`?container_seal_intact`?\s*[:=]\s*false\b", re.IGNORECASE), "seal container bất thường"),
+    (re.compile(r"\(\s*`?space_reserved`?\s*[:=]\s*false\s*\)", re.IGNORECASE), ""),
+    (re.compile(r"`?space_reserved`?\s*[:=]\s*false\b", re.IGNORECASE), "chưa đặt chỗ mặt bằng"),
+    (re.compile(r"\(\s*`?space_reserved`?\s*[:=]\s*true\s*\)", re.IGNORECASE), ""),
+    (re.compile(r"`?space_reserved`?\s*[:=]\s*true\b", re.IGNORECASE), "đã đặt chỗ mặt bằng"),
+    (re.compile(r"\(\s*`?last_synced_at`?\s*\)", re.IGNORECASE), ""),
+    (re.compile(r"`?last_synced_at`?\b", re.IGNORECASE), "thời điểm đồng bộ gần nhất"),
+    (re.compile(r"`?available_allocation_rules`?\b", re.IGNORECASE), "danh sách quy tắc phân bổ hợp lệ"),
+    (re.compile(r"\(\s*`?stock_receipt_effective`?\s*[:=]\s*false\s*\)", re.IGNORECASE), "(chưa có hiệu lực nhập kho)"),
+    (re.compile(r"`?stock_receipt_effective`?\s*[:=]\s*false\b", re.IGNORECASE), "chưa có hiệu lực nhập kho"),
+    (re.compile(r"`?stock_receipt_effective`?\s*[:=]\s*true\b", re.IGNORECASE), "đã có hiệu lực nhập kho"),
+    (re.compile(r"`?lcv_capitalized`?\s*[:=]\s*false\b", re.IGNORECASE), "chưa vốn hóa LCV"),
+    (re.compile(r"`?lcv_capitalized`?\s*[:=]\s*true\b", re.IGNORECASE), "đã vốn hóa LCV"),
+    (re.compile(r"`?discrepancy_resolved`?\s*[:=]\s*false\b", re.IGNORECASE), "chưa chốt xử lý chênh lệch"),
+    (re.compile(r"`?discrepancy_resolved`?\s*[:=]\s*true\b", re.IGNORECASE), "đã chốt xử lý chênh lệch"),
+)
+
+
+def strip_technical_leakage(text: str) -> str:
+    """Replace stray internal ERP/JSON boolean tokens if a lighter fallback model echoes them."""
+    cleaned = text or ""
+    for pat, repl in _TECH_LEAKAGE_PATTERNS:
+        cleaned = pat.sub(repl, cleaned)
+    cleaned = re.sub(r"\(\s*\)", "", cleaned)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r"[ \t]+([.,;:])", r"\1", cleaned)
+    return cleaned.strip()
 
 
 def _inline(text: str) -> str:
@@ -35,7 +73,7 @@ def _split_table_cells(line: str) -> List[str]:
 
 def markdown_to_safe_html(text: str) -> str:
     """Convert Markdown into escaped HTML with real <h3>/<h4>, <ol>, <ul>, and <table>."""
-    raw = (text or "").strip()
+    raw = strip_technical_leakage((text or "").strip())
     if not raw:
         return ""
 

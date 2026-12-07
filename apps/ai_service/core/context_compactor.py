@@ -96,9 +96,12 @@ def compact_erp_facts(facts: Dict[str, Any], task: str = "") -> Dict[str, Any]:
     if task == "cost" and isinstance(compacted.get("warehouse"), dict):
         compacted["warehouse"].pop("attached_evidence_files", None)
     if isinstance(compacted.get("warehouse"), dict):
-        files = compacted["warehouse"].get("attached_evidence_files")
+        wh = compacted["warehouse"]
+        if "container_seal_intact" in wh:
+            wh["seal_status"] = "Còn nguyên seal" if wh.pop("container_seal_intact") else "Seal bất thường / đã mở"
+        files = wh.get("attached_evidence_files")
         if isinstance(files, list) and len(files) > 10:
-            compacted["warehouse"]["attached_evidence_files"] = files[:10]
+            wh["attached_evidence_files"] = files[:10]
     if isinstance(compacted.get("costing"), dict):
         compacted["costing"] = _compact_costing(compacted["costing"])
     if isinstance(compacted.get("exceptions"), dict):

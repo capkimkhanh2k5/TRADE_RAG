@@ -179,6 +179,13 @@
             $('#tcd-allocation-status').text('Chưa chọn phương pháp phân bổ.');return;
         }
         $('.tcd-alloc-btn[data-rule="'+controller.currentRule+'"]').addClass('active');
+        if(c.allocation_error && !(c.items_to_allocate && c.items_to_allocate.length)){
+            const errMsg=errorMessage({responseJSON:{exception:c.allocation_error}});
+            $('#tcd-allocation-tbody').html('<tr><td colspan="7" class="text-warning">'+esc(errMsg)+'</td></tr>');
+            $('#tcd-allocation-status').text('Chưa đủ chứng từ phân bổ LCV: '+errMsg);
+            $('#tcd-btn-apply-lcv').prop('disabled',true);
+            return;
+        }
         if(controller.currentRule==='custom' && !controller._m4Factors){
             $('#tcd-allocation-status').text('Cần nhập hệ số phân bổ trước khi tạo LCV nháp.');
             const keys=(c.items_to_allocate||[]).map(r=>r.row_id).join('\n');

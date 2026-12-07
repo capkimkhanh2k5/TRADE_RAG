@@ -241,6 +241,12 @@ function show_logistics_hub_page(wrapper, defaultTab) {
 
     const query = frappe.utils.get_query_params ? frappe.utils.get_query_params() : {};
     if (!focusCase && query.case_id) focusCase = query.case_id;
+    if (!focusCase && typeof window !== 'undefined' && window.location && window.location.search) {
+        try {
+            const urlCase = new URLSearchParams(window.location.search).get('case_id');
+            if (urlCase) focusCase = urlCase;
+        } catch (_) {}
+    }
     if (!focusCase && !focusShipment) {
         try {
             focusCase = wrapper.unifiedHub.currentCaseId || (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('lw_active_case_id')) || null;
