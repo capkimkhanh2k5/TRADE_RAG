@@ -3645,3 +3645,80 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
 }
 .m46-ai-choice-info { font-size: 12px; color: #475569; flex: 1; min-width: 0; }
 .m46-ai-nav-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+
+/* Top Command Sub-Navigation Bar */
+.lw-top-command-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 14px;
+    margin: 0 0 14px 0;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.lw-top-nav-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.lw-top-command-nav .logistics-nav-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 32px;
+    padding: 5px 12px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.lw-top-command-nav .logistics-nav-tab::before {
+    display: none;
+}
+.lw-top-command-nav .logistics-nav-tab:hover {
+    background: #eff6ff;
+    color: #0369a1;
+    border-color: #bae6fd;
+}
+.lw-top-command-nav .logistics-nav-tab.active {
+    background: #0284c7;
+    color: #ffffff;
+    border-color: #0284c7;
+}
+.lw-top-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.lw-quick-doctype-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+}
+.lw-quick-doctype-link:hover {
+    color: #0f172a;
+    background: #f1f5f9;
+    text-decoration: none;
+}

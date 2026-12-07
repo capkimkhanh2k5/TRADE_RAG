@@ -186,6 +186,13 @@
             $('#tcd-btn-apply-lcv').prop('disabled',true);
             return;
         }
+        if(!Array.isArray(c.items_to_allocate) || c.items_to_allocate.length===0){
+            const emptyMsg='Chưa có Purchase Receipt đã Submit hoặc Purchase Invoice cập nhật kho để phân bổ LCV.';
+            $('#tcd-allocation-tbody').html('<tr><td colspan="7" class="text-muted">'+esc(emptyMsg)+'</td></tr>');
+            $('#tcd-allocation-status').text(emptyMsg);
+            $('#tcd-btn-apply-lcv').prop('disabled',true);
+            return;
+        }
         if(controller.currentRule==='custom' && !controller._m4Factors){
             $('#tcd-allocation-status').text('Cần nhập hệ số phân bổ trước khi tạo LCV nháp.');
             const keys=(c.items_to_allocate||[]).map(r=>r.row_id).join('\n');

@@ -2,6 +2,8 @@
 from contextlib import contextmanager
 
 import frappe
+from html import escape as html_escape
+from urllib.parse import urlencode
 from frappe.utils import cint, getdate, get_datetime, now_datetime
 from .rule_evaluator import evaluate_8_exception_rules, compute_trade_case_health
 
@@ -13,6 +15,49 @@ WAREHOUSE_ACTION_TITLES = tuple(label+': Xử lý chênh lệch nhập kho' for 
 
 def live():
     return isinstance(getattr(frappe.local,'site',None),str)
+
+
+def is_manager():
+    user = getattr(getattr(frappe, 'session', None), 'user', None)
+    if user == 'Administrator':
+        return True
+    roles = frappe.get_roles(user) if hasattr(frappe, 'get_roles') and user else []
+    return any(r in ('System Manager', 'Logistics Manager') for r in (roles or []))
+
+
+def build_hub_deep_link(case_id, tab='overview', exception_name=None, action_name=None):
+    params = {'case_id': case_id, 'tab': tab or 'overview'}
+    if exception_name:
+        params['exception'] = exception_name
+    if action_name:
+        params['action'] = action_name
+    return f'/desk/trade-case-overview?{urlencode(params)}'
+
+
+def notify_assigned_user(user, subject, case_id, exception_name=None, action_name=None):
+    if not live() or not user or user in ('Guest', frappe.session.user):
+        return None
+    deep_link = build_hub_deep_link(case_id, tab='overview', exception_name=exception_name, action_name=action_name)
+    try:
+        payload = {
+            'doctype': 'Notification Log',
+            'for_user': user,
+            'from_user': frappe.session.user,
+            'type': 'Alert',
+            'document_type': 'Trade Case',
+            'document_name': case_id,
+            'subject': subject,
+            'email_content': f'<p>{html_escape(str(subject))}</p><p><a href="{deep_link}">Mở trực tiếp trên Trade Case Overview &rarr;</a></p>',
+        }
+        if hasattr(frappe, 'get_meta') and frappe.get_meta('Notification Log').has_field('link'):
+            payload['link'] = deep_link
+        n = frappe.get_doc(payload)
+        n.insert(ignore_permissions=True)
+        return deep_link
+    except Exception:
+        if hasattr(frappe, 'log_error'):
+            frappe.log_error(title='M6 Assignment Notification failed', message=frappe.get_traceback() if hasattr(frappe, 'get_traceback') else '')
+        return None
 
 
 def access(doc, action='read'):
@@ -292,7 +337,13 @@ def assign_exception(exception_name,assigned_to,department=None,due_date=None,st
     doc.audit_log=_append_audit(doc.audit_log,f'Assigned to {assigned_to}: {notes or ""}')
     doc.save()
     if notes:doc.add_comment('Comment',text=notes)
-    return dict(success=True,name=doc.name,status=doc.status,assigned_to=doc.assigned_to)
+    deep_link = notify_assigned_user(
+        assigned_to,
+        f'[{doc.trade_case}] Bạn được phân công xử lý sự cố: {doc.title or doc.name}',
+        doc.trade_case,
+        exception_name=doc.name,
+    )
+    return dict(success=True,name=doc.name,status=doc.status,assigned_to=doc.assigned_to,deep_link=deep_link)
 
 
 def escalate_exception(exception_name,escalated_to=None,reason=None):
@@ -363,7 +414,14 @@ def create_action_item(case_id,action_title,department='Logistics',owner_user=No
         owner_name=frappe.db.get_value('User',owner_user,'full_name') if owner_user else None,
         due_date=getdate(due_date) if due_date else None,priority=priority,status='Open',notes=notes))
     doc.insert()
-    return dict(success=True,name=doc.name,case_id=case_id,action_title=doc.action_title,status=doc.status)
+    deep_link = notify_assigned_user(
+        owner_user,
+        f'[{case_id}] Bạn được giao việc: {action_title}',
+        case_id,
+        exception_name=shipment_exception,
+        action_name=doc.name,
+    )
+    return dict(success=True,name=doc.name,case_id=case_id,action_title=doc.action_title,status=doc.status,deep_link=deep_link)
 
 
 def update_action_item(action_name,status=None,owner_user=None,due_date=None,notes=None):
@@ -385,6 +443,138 @@ def update_action_item(action_name,status=None,owner_user=None,due_date=None,not
 
 def complete_action_item(action_name,notes=None,user=None):
     return update_action_item(action_name,status='Completed',notes=notes)
+
+
+def reopen_action_item(action_name, reason, due_date=None):
+    """Manager-only audited reopen for Completed/Cancelled Trade Action Items."""
+    if not is_manager():
+        frappe.throw('Chỉ System Manager hoặc Logistics Manager mới có quyền mở lại Action Item đã đóng.', frappe.PermissionError)
+    clean_reason = str(reason or '').strip()
+    if not clean_reason:
+        frappe.throw('Lý do mở lại Action Item là bắt buộc để lưu audit.')
+    initial = access(frappe.get_doc('Trade Action Item', action_name))
+    case(initial.trade_case, lock=True)
+    doc = access(frappe.get_doc('Trade Action Item', action_name, for_update=True), 'write')
+    if doc.status not in ('Completed', 'Cancelled'):
+        frappe.throw('Chỉ mở lại được Action Item đang ở trạng thái Completed hoặc Cancelled.')
+    prev_status = doc.status
+    doc.status = 'Open'
+    doc.completed_by = None
+    doc.completed_at = None
+    if due_date is not None:
+        doc.due_date = getdate(due_date) if due_date else None
+    audit_line = f'[REOPENED ({prev_status} -> Open) by {frappe.session.user} at {str(now_datetime())[:19]}]: {clean_reason}'
+    doc.notes = f'{doc.notes}\n{audit_line}'.strip() if doc.notes else audit_line
+    doc.flags.allow_manager_reopen = True
+    doc.save()
+    doc.add_comment('Comment', text=audit_line)
+    return dict(success=True, name=doc.name, status=doc.status, audit_note=audit_line)
+
+
+def get_admin_workload_sla(department=None):
+    """Aggregate open/overdue Trade Action Items and active/critical Shipment Exceptions by assignee & department."""
+    if frappe.session.user == 'Guest':
+        frappe.throw('Authentication required', frappe.PermissionError)
+    if not is_manager():
+        frappe.throw('Chỉ System Manager hoặc Logistics Manager mới có quyền xem Workload & SLA toàn hệ thống.', frappe.PermissionError)
+    today = getdate(str(now_datetime())[:10])
+    act_filters = {'status': ['in', ['Open', 'In Progress']]}
+    exc_filters = {'status': ['in', list(ACTIVE)]}
+    if department:
+        act_filters['department'] = department
+        exc_filters['department'] = department
+
+    actions = frappe.get_all(
+        'Trade Action Item',
+        filters=act_filters,
+        fields=['name', 'trade_case', 'shipment_exception', 'action_title', 'department', 'owner_user', 'owner_name', 'due_date', 'priority', 'status'],
+        order_by='due_date asc',
+    ) or []
+    exceptions = frappe.get_all(
+        'Shipment Exception',
+        filters=exc_filters,
+        fields=['name', 'trade_case', 'exception_type', 'title', 'department', 'assigned_to', 'severity', 'status', 'due_date', 'escalation_level'],
+        order_by='due_date asc',
+    ) or []
+
+    by_user = {}
+    def _bucket(user_key, display_name, dept):
+        k = user_key or 'Unassigned'
+        if k not in by_user:
+            by_user[k] = {
+                'user': k,
+                'display_name': display_name or k,
+                'departments': set(),
+                'open_actions': 0,
+                'overdue_actions': 0,
+                'open_exceptions': 0,
+                'critical_exceptions': 0,
+                'overdue_exceptions': 0,
+            }
+        if dept:
+            by_user[k]['departments'].add(dept)
+        return by_user[k]
+
+    overdue_items = []
+    for a in actions:
+        b = _bucket(a.get('owner_user'), a.get('owner_name') or a.get('owner_user') or 'Chưa phân công', a.get('department'))
+        b['open_actions'] += 1
+        is_overdue = bool(a.get('due_date') and getdate(a.get('due_date')) < today)
+        if is_overdue:
+            b['overdue_actions'] += 1
+            overdue_items.append({
+                'kind': 'Action',
+                'id': a.get('name'),
+                'case_id': a.get('trade_case'),
+                'exception_id': a.get('shipment_exception'),
+                'title': a.get('action_title'),
+                'owner': b['display_name'],
+                'department': a.get('department') or 'Logistics',
+                'due_date': str(a.get('due_date')),
+                'severity': a.get('priority') or 'Medium',
+                'deep_link': build_hub_deep_link(a.get('trade_case'), tab='overview', exception_name=a.get('shipment_exception'), action_name=a.get('name')),
+            })
+
+    for e in exceptions:
+        b = _bucket(e.get('assigned_to'), e.get('assigned_to') or 'Chưa phân công', e.get('department'))
+        b['open_exceptions'] += 1
+        if str(e.get('severity') or '').lower() == 'critical':
+            b['critical_exceptions'] += 1
+        is_overdue = bool(e.get('due_date') and getdate(e.get('due_date')) < today)
+        if is_overdue:
+            b['overdue_exceptions'] += 1
+            overdue_items.append({
+                'kind': 'Exception',
+                'id': e.get('name'),
+                'case_id': e.get('trade_case'),
+                'exception_id': e.get('name'),
+                'title': e.get('title') or e.get('exception_type'),
+                'owner': b['display_name'],
+                'department': e.get('department') or 'Logistics',
+                'due_date': str(e.get('due_date')),
+                'severity': e.get('severity') or 'Warning',
+                'deep_link': build_hub_deep_link(e.get('trade_case'), tab='overview', exception_name=e.get('name')),
+            })
+
+    workload = []
+    for row in by_user.values():
+        row['departments'] = sorted(row['departments'])
+        row['total_overdue'] = row['overdue_actions'] + row['overdue_exceptions']
+        workload.append(row)
+    workload.sort(key=lambda r: (-r['total_overdue'], -(r['open_actions'] + r['open_exceptions']), r['user']))
+
+    return {
+        'success': True,
+        'summary': {
+            'total_open_actions': len(actions),
+            'total_overdue_actions': sum(r['overdue_actions'] for r in workload),
+            'total_open_exceptions': len(exceptions),
+            'total_overdue_exceptions': sum(r['overdue_exceptions'] for r in workload),
+            'total_critical_exceptions': sum(r['critical_exceptions'] for r in workload),
+        },
+        'workload': workload,
+        'overdue_items': overdue_items[:30],
+    }
 
 
 def get_case_action_items(case_id,include_completed=False):
@@ -518,9 +708,12 @@ def validate_action(doc):
     # Legacy unassigned records may retain notes; a new/formal assignment cannot omit its owner or deadline.
     if not old or (doc.status!='Cancelled' and any(old.get(f)!=doc.get(f) for f in ('owner_user','due_date','status'))):
         require_assignment(doc.owner_user,doc.due_date)
+    if doc.due_date and doc.status not in ('Completed','Cancelled') and (not old or (old.due_date and getdate(old.due_date)!=getdate(doc.due_date)) or not old.due_date):
+        if getdate(doc.due_date) < getdate(str(now_datetime())[:10]):
+            frappe.throw('Hạn xử lý (Due Date) không được nhỏ hơn ngày hôm nay.')
     if old and (old.trade_case!=doc.trade_case or old.shipment_exception!=doc.shipment_exception):
         frappe.throw('Không đổi liên kết Case/Exception sau khi tạo Action Item.')
-    if old and old.status in ('Completed','Cancelled') and doc.status!=old.status:
+    if old and old.status in ('Completed','Cancelled') and doc.status!=old.status and not getattr(getattr(doc,'flags',None),'allow_manager_reopen',False):
         frappe.throw('Chưa có policy reopen Action Item đã kết thúc.')
     if doc.status=='Completed':
         if not str(doc.notes or '').strip():frappe.throw('Ghi kết quả xử lý trước khi Completed.')

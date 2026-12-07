@@ -313,12 +313,15 @@ def _warehouse_status(cid, rec):
     }
 
 
+_UNSET = object()
+
+
 @_frappe_whitelist(write=True)
 def schedule_warehouse_receiving(
     case_id: str,
     warehouse: str,
     expected_arrival: Optional[str] = None,
-    expected_qty: Optional[float] = None,
+    expected_qty: Any = _UNSET,
     space_reserved: Optional[int] = None,
     receiving_team: Optional[str] = None,
     shipment_tracking: Optional[str] = None,
@@ -335,8 +338,9 @@ def schedule_warehouse_receiving(
     if not cid:
         return {"success": False, "error": "Trade Case ID là bắt buộc."}
 
+    has_expected_qty = expected_qty is not _UNSET
     try:
-        if expected_qty is not None:
+        if has_expected_qty:
             expected_qty = validate_warehouse_quantity(expected_qty, "expected_qty")
     except Exception as exc:
         return {"success": False, "error": str(exc)}
@@ -363,8 +367,8 @@ def schedule_warehouse_receiving(
         doc.warehouse = warehouse
         if expected_arrival is not None:
             doc.expected_arrival = expected_arrival
-        if expected_qty is not None or not existing_name:
-            doc.expected_qty = expected_qty if expected_qty is not None else 0
+        if has_expected_qty or not existing_name:
+            doc.expected_qty = expected_qty if has_expected_qty else 0
         if space_reserved is not None or not existing_name:
             doc.space_reserved = int(space_reserved or 0) if space_reserved is not None else 1
         if receiving_team is not None:
@@ -389,8 +393,8 @@ def schedule_warehouse_receiving(
         raw["warehouse"] = warehouse
         if expected_arrival is not None:
             raw["expected_arrival"] = expected_arrival
-        if expected_qty is not None or not existing:
-            raw["expected_qty"] = expected_qty if expected_qty is not None else 0
+        if has_expected_qty or not existing:
+            raw["expected_qty"] = expected_qty if has_expected_qty else 0
         if space_reserved is not None or not existing:
             raw["space_reserved"] = int(space_reserved or 0) if space_reserved is not None else 1
         if receiving_team is not None:

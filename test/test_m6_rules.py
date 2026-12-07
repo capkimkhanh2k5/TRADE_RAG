@@ -48,4 +48,52 @@ class M6Rules(unittest.TestCase):
         sig['shipment']['ata']='2026-11-25'
         self.assertIn('RULE_06_DEMURRAGE_RISK',[h['rule_code'] for h in rules.evaluate_8_exception_rules('CASE',sig,'2026-12-03')])
 
+    def test_action_radar_routes_directly_to_issue_resolution(self):
+        from logistics_wizard import api
+
+        def fake_lookup(doctype, case_id):
+            if doctype == 'Customs Declaration' and case_id == 'IMP-1':
+                return ['CDEC-001']
+            if doctype == 'Trade Warehouse Receipt' and case_id == 'IMP-2':
+                return ['WHR-001', 'WHR-002']
+            return []
+
+        cost_res = api._resolve_action_alert_target(
+            {'name': 'EXC-1', 'trade_case': 'IMP-1', 'exception_type': 'Cost Variance'},
+            doc_lookup=fake_lookup,
+        )
+        self.assertEqual(cost_res['target_route'], ['trade-cost-dashboard'])
+        self.assertEqual(cost_res['target_options'], {'case_id': 'IMP-1', 'tab': 'cost'})
+
+        customs_res = api._resolve_action_alert_target(
+            {'name': 'EXC-2', 'trade_case': 'IMP-1', 'exception_type': 'Customs Hold'},
+            doc_lookup=fake_lookup,
+        )
+        self.assertEqual(customs_res['target_route'], ['Form', 'Customs Declaration', 'CDEC-001'])
+
+        wh_multi = api._resolve_action_alert_target(
+            {'name': 'EXC-3', 'trade_case': 'IMP-2', 'exception_type': 'Warehouse Discrepancy'},
+            doc_lookup=fake_lookup,
+        )
+        self.assertEqual(wh_multi['target_route'], ['List', 'Trade Warehouse Receipt', {'trade_case': 'IMP-2'}])
+
+        doc_res = api._resolve_action_alert_target(
+            {'name': 'EXC-4', 'trade_case': 'IMP-1', 'exception_type': 'Missing Document'},
+            doc_lookup=fake_lookup,
+        )
+        self.assertEqual(doc_res['target_route'], ['List', 'Trade Document', {'trade_case': 'IMP-1'}])
+
+        trk_res = api._resolve_action_alert_target(
+            {'name': 'EXC-5', 'trade_case': 'IMP-1', 'shipment_tracking': 'SHP-1', 'exception_type': 'Demurrage/Detention Risk'},
+            doc_lookup=fake_lookup,
+        )
+        self.assertEqual(trk_res['target_route'], ['shipment-tracking-hub'])
+        self.assertEqual(trk_res['target_options'], {'shipment': 'SHP-1', 'tab': 'tracking'})
+
+        exc_res = api._resolve_action_alert_target(
+            {'name': 'EXC-6', 'trade_case': '', 'exception_type': 'Unknown Type'},
+            doc_lookup=fake_lookup,
+        )
+        self.assertEqual(exc_res['target_route'], ['Form', 'Shipment Exception', 'EXC-6'])
+
 if __name__=='__main__':unittest.main()

@@ -6,7 +6,8 @@
         callback:r=>r && r.message && !r.exc?resolve(r.message):reject(new Error('Không xác minh được phản hồi M6.')),
         error:()=>reject(new Error('Yêu cầu M6 bị từ chối hoặc mất kết nối. Làm mới để xác minh trước khi thử lại.'))}));
     const userQuery=()=>({filters:{enabled:1,name:['!=','Guest']}});
-    const select=(c,s)=>c.$el?c.$el(s):root.jQuery(s);
+    const select=(c,s)=>c && c.wrapper?root.jQuery(c.wrapper).find(s):(c && c.$el?c.$el(s):root.jQuery(s));
+    const isManager=()=>frappe.session && (frappe.session.user==='Administrator' || (Array.isArray(frappe.user_roles) && (frappe.user_roles.includes('System Manager') || frappe.user_roles.includes('Logistics Manager'))));
     const readDoc=(doctype,name)=>new Promise((resolve,reject)=>frappe.call({method:'frappe.client.get',args:{doctype,name},type:'GET',
         callback:r=>r && r.message && !r.exc ? resolve(r.message) : reject(new Error('Chưa đọc được thông tin hiện tại. Hãy làm mới.')),
         error:()=>reject(new Error('Không đọc được chứng từ hiện tại. Kiểm tra quyền hoặc kết nối rồi thử lại.'))}));
@@ -73,7 +74,7 @@
                 ? button('assign',e.id,'Phân công sự cố')+button('escalate',e.id,'Chuyển cấp xử lý')+button('resolve',e.id,'Xác nhận xử lý')+button('new-action',e.id,'Giao công việc khác')
                 : '';
             const aiBtn = root.LogisticsBusinessAI ? root.LogisticsBusinessAI.button('exception',summary.case_id,e.id,readOnly?'AI phân tích sự cố':'AI soạn công việc & xử lý',{closed:readOnly}) : '';
-            return `<div class="m6-incident-card ${e.severity==='CRITICAL'?'critical':''}">
+            return `<div class="m6-incident-card ${e.severity==='CRITICAL'?'critical':''}" data-exc-id="${esc(e.id)}">
                 <div class="m6-incident-top">
                     <div class="m6-incident-badges">
                         <span class="badge ${['CRITICAL','HIGH'].includes(e.severity)?'badge-danger':'badge-warning'}">${esc(mapSeverity(e.severity))}</span>
@@ -100,12 +101,12 @@
         }).join('') || '<div class="text-muted">Không có sự cố đang hoạt động. Kiểm tra tình trạng hồ sơ và bằng chứng trước khi kết luận an toàn.</div>');
     }
     function renderActions(actions, compact = false, readOnly = false){
-        return actions.map(a=>`<div class="tc-action-item" style="${compact?'padding:6px 8px;margin-bottom:5px;':''}">
+        return actions.map(a=>`<div class="tc-action-item" data-action-id="${esc(a.id)}" style="${compact?'padding:6px 8px;margin-bottom:5px;':''}">
             <div class="tc-action-top">
                 <div>${button('action',a.id,a.action)}</div>
                 <span class="tc-action-pill ${actionPillClass(a.status)}">${esc(mapStatus(a.status))}</span>
             </div>
-            <div class="tc-action-dept">${esc(mapDept(a.department))} · Thực hiện: ${esc(mapOwner(a.owner))} · Hạn: ${esc(a.date||'Chưa đặt hạn')}${a.shipment_exception?' · '+esc(a.shipment_exception):''} ${(!readOnly && a.can_write)?button('update-action',a.id,'Cập nhật'):''}</div>
+            <div class="tc-action-dept">${esc(mapDept(a.department))} · Thực hiện: ${esc(mapOwner(a.owner))} · Hạn: ${esc(a.date||'Chưa đặt hạn')}${a.shipment_exception?' · '+esc(a.shipment_exception):''} ${(!readOnly && a.can_write && !['Completed','Cancelled'].includes(a.status))?button('update-action',a.id,'Cập nhật'):''} ${(!readOnly && ['Completed','Cancelled'].includes(a.status) && isManager())?button('reopen-action',a.id,'Mở lại (Manager)'):''}</div>
             ${a.notes?`<div class="text-muted" style="font-size:11.5px;margin-top:3px"><strong>${a.status==='Completed'?'Kết quả thực hiện:':'Mô tả / hướng dẫn:'}</strong> ${esc(a.notes)}</div>`:''}
         </div>`).join('') || '<div class="text-muted">Chưa có công việc nào.</div>';
     }
@@ -117,8 +118,12 @@
             const [summary,actions]=await Promise.all([request('get_case_exceptions_summary',{case_id:caseId}),request('get_case_action_items',{case_id:caseId,include_completed:1})]);
             if(!current())return;
             $('#tc-exceptions-body').html(renderExceptions(summary,actions,isClosed));
-            const addActionToolbar = !isClosed ? '<div class="m46-toolbar"><div class="m46-actions-left"><span class="text-muted" style="font-size:11.5px">Theo dõi đầu việc M6 theo từng sự cố</span></div><div class="m46-actions-right"><button class="btn btn-xs btn-default" id="btn-add-action"><i class="fa fa-plus"></i> Giao công việc</button></div></div>' : '';
-            $('#tc-actions-body').html(addActionToolbar + renderActions(actions, false, isClosed));
+            const visibleActions = c._hideCompletedActions ? actions.filter(a=>!['Completed','Cancelled'].includes(a.status)) : actions;
+            const workloadBtn = isManager() ? '<button type="button" class="btn btn-xs btn-default" id="btn-admin-workload-sla">Workload &amp; SLA nhân sự</button>' : '';
+            const toggleCompletedBtn = `<button type="button" class="btn btn-xs btn-default" id="btn-toggle-completed-actions">${c._hideCompletedActions ? 'Xem việc đã đóng / Reopen' : 'Ẩn việc đã đóng'}</button>`;
+            const addBtn = !isClosed ? '<button class="btn btn-xs btn-default" id="btn-add-action"><i class="fa fa-plus"></i> Giao công việc</button>' : '';
+            const addActionToolbar = `<div class="m46-toolbar"><div class="m46-actions-left"><span class="text-muted" style="font-size:11.5px">Theo dõi đầu việc M6 theo từng sự cố</span></div><div class="m46-actions-right" style="display:flex;gap:6px;flex-wrap:wrap;">${workloadBtn}${toggleCompletedBtn}${addBtn}</div></div>`;
+            $('#tc-actions-body').html(addActionToolbar + renderActions(visibleActions, false, isClosed));
             if(root.LogisticsBusinessAI){
                 const steps=c.currentData?.next_steps||[];
                 const addCostBtn = !isClosed ? '<button class="btn btn-xs btn-default" id="btn-add-cost"><i class="fa fa-plus"></i> Thêm chi phí</button>' : '';
@@ -126,6 +131,16 @@
                 $('#tc-cost-body').prepend(root.LogisticsBusinessAI.controls('cost',caseId,'',steps,{closed:isClosed,extraHtml:addCostBtn}));
                 const createExcBtn = !isClosed ? '<button class="btn btn-xs btn-default" id="btn-create-exception"><i class="fa fa-exclamation-triangle"></i> Khai báo sự cố</button>' : '';
                 $('#tc-exceptions-body').prepend(root.LogisticsBusinessAI.controls('exception',caseId,'',steps,{closed:isClosed,extraHtml:createExcBtn,hideAi:summary.items.length>0,aiLabel:'AI rà soát sự cố'}));
+            }
+            const focusExc = c.wrapper && c.wrapper.pendingFocusException;
+            const focusAct = c.wrapper && c.wrapper.pendingFocusAction;
+            if(focusExc || focusAct){
+                const $target = focusAct ? $(`[data-action-id="${focusAct}"]`) : $(`[data-exc-id="${focusExc}"]`);
+                if($target.length){
+                    $target.css({outline:'2px solid #2563eb',background:'#eff6ff',borderRadius:'6px'});
+                    if($target[0] && $target[0].scrollIntoView) $target[0].scrollIntoView({behavior:'smooth',block:'center'});
+                }
+                if(c.wrapper){ c.wrapper.pendingFocusException=null; c.wrapper.pendingFocusAction=null; }
             }
             if(!c._m46Realtime && frappe.realtime){
                 c._m46Realtime=event=>{if(event.case_id===c.currentCaseId){
@@ -150,7 +165,7 @@
                     if(!changed)return;
                     for(const key of Object.keys(v))if(String(v[key]||'')===String(original[key]||'') && !(method==='assign_exception' && ['assigned_to','status'].includes(key)))delete v[key];
                 }
-                if(method==='update_action_item')for(const key of ['owner_user','due_date','notes'])if(v[key]==='')delete v[key];
+                if(method==='update_action_item'){delete v.action_title_ro;for(const key of ['owner_user','due_date','notes'])if(v[key]==='')delete v[key];}
                 write(method,{...args,...v});
             },title,'Lưu');
             const openNewAction=(exceptionId,responsibility)=>newAction(caseId,exceptionId,
@@ -189,6 +204,95 @@
                     {fieldname:'owner_user',fieldtype:'Link',options:'User',label:'Người thực hiện công việc',default:doc.owner_user},
                     {fieldname:'due_date',fieldtype:'Date',label:'Hạn xử lý',default:doc.due_date},
                     {fieldname:'notes',fieldtype:'Small Text',label:'Kết quả xử lý / ghi chú (bắt buộc khi Hoàn thành)',default:doc.notes}],'update_action_item',{action_name:id},'Cập nhật công việc',doc);
+                if(action==='reopen-action')prompt([
+                    {fieldname:'reason',fieldtype:'Small Text',label:'Lý do mở lại (Audit Log)',reqd:1},
+                    {fieldname:'due_date',fieldtype:'Date',label:'Hạn xử lý mới (tùy chọn)'}
+                ],'reopen_action_item',{action_name:id},'Mở lại Action Item (Manager Audit)');
+            });
+            $('#btn-toggle-completed-actions').off('click.m6').on('click.m6',()=>{
+                if(!current())return;
+                c._hideCompletedActions=!c._hideCompletedActions;
+                load(c,caseId,ticket);
+            });
+            $('#btn-admin-workload-sla').off('click.m6').on('click.m6',async()=>{
+                if(!current())return;
+                try{
+                    const res=await request('get_admin_workload_sla',{});
+                    const s=res.summary||{};
+                    const wRows=(res.workload||[]).map(r=>`<tr>
+                        <td><strong>${esc(r.display_name)}</strong><br><small class="text-muted">${esc((r.departments||[]).map(mapDept).join(', ')||'Điều vận')}</small></td>
+                        <td class="text-right">${r.open_actions}</td>
+                        <td class="text-right" style="color:${r.overdue_actions?'#b91c1c':'inherit'};font-weight:${r.overdue_actions?'700':'400'}">${r.overdue_actions}</td>
+                        <td class="text-right">${r.open_exceptions} (${r.critical_exceptions} Nghiêm trọng)</td>
+                        <td class="text-right" style="color:${r.overdue_exceptions?'#b91c1c':'inherit'};font-weight:${r.overdue_exceptions?'700':'400'}">${r.overdue_exceptions}</td>
+                    </tr>`).join('') || '<tr><td colspan="5" class="text-muted">Không có việc hoặc sự cố tồn đọng.</td></tr>';
+                    const oRows=(res.overdue_items||[]).slice(0,12).map(o=>`<li><span class="badge badge-danger">${esc(o.kind)}</span> <strong>${esc(o.case_id)}</strong> — ${esc(o.title)} (${esc(mapOwner(o.owner))} · Hạn ${esc(o.due_date)}) <a href="${esc(o.deep_link)}">Mở &rarr;</a></li>`).join('');
+                    frappe.msgprint({
+                        title:__('Bảng tổng hợp Workload & SLA nhân sự'),
+                        wide:true,
+                        message:`<div style="font-size:12px;">
+                            <p>Đang mở: <strong>${s.total_open_actions||0}</strong> Action Items (<span style="color:#b91c1c">${s.total_overdue_actions||0} quá hạn</span>) · <strong>${s.total_open_exceptions||0}</strong> Exceptions (<span style="color:#b91c1c">${s.total_overdue_exceptions||0} quá hạn</span>, ${s.total_critical_exceptions||0} Nghiêm trọng)</p>
+                            <table class="table table-bordered table-condensed"><thead><tr><th>Nhân sự / Phòng ban</th><th class="text-right">Việc mở</th><th class="text-right">Việc quá hạn</th><th class="text-right">Sự cố mở</th><th class="text-right">Sự cố quá hạn</th></tr></thead><tbody>${wRows}</tbody></table>
+                            ${oRows?`<h6>Danh sách quá hạn cần xử lý ngay:</h6><ul style="padding-left:18px;">${oRows}</ul>`:''}
+                        </div>`
+                    });
+                }catch(err){frappe.msgprint(esc(err.message));}
+            });
+            const d=c.currentData||{};
+            const isExportCase=String((d.header||{}).trade_type||'').toLowerCase()==='export';
+            const docPct=Number((d.document_readiness||{}).percentage ?? (d.document_readiness||{}).readiness_pct ?? 0);
+            const custSt=String((d.customs_readiness||{}).status||'').toUpperCase();
+            const whSt=String((d.warehouse_readiness||{}).receiving_status||'').toUpperCase();
+            const costSt=String((d.cost_summary||{}).cost_finalization_status||'').toUpperCase();
+            const QUICK_CARDS=[
+                {card:'#tc-documents-card',dept:'Logistics',title:'Bổ sung & duyệt chứng từ thiếu cho '+caseId,
+                    needs:()=>docPct<100},
+                {card:'#tc-customs-card',dept:'Customs',title:'Xử lý thông quan tờ khai hải quan cho '+caseId,
+                    needs:()=>!['CLEARED','COMPLETED','APPROVED'].includes(custSt)},
+                {card:'#tc-warehouse-card',dept:'Warehouse',title:'Hoàn tất nhập kho & Submit Purchase Receipt cho '+caseId,
+                    needs:()=>!isExportCase && whSt!=='COMPLETED'},
+                {card:'#tc-cost-card',dept:'Accounting',title:'Đối soát hóa đơn & chốt Landed Cost (LCV) cho '+caseId,
+                    needs:()=>!['FINALIZED','ALLOCATED'].includes(costSt)}
+            ];
+            QUICK_CARDS.forEach(cfg=>{
+                const $hdr=$(cfg.card+' .tc-card-header');
+                if(!$hdr.length)return;
+                $hdr.find('.tc-quick-assign-btn').remove();
+                if(isClosed)return;
+                const existing=actions.find(a=>a.department===cfg.dept && !['Completed','Cancelled'].includes(a.status));
+                if(existing){
+                    $hdr.append(`<button type="button" class="btn btn-xs btn-default tc-quick-assign-btn" data-dept="${esc(cfg.dept)}" data-action-id="${esc(existing.id)}" title="Xem / sửa việc đã giao">${esc('Đã giao: '+mapOwner(existing.owner))} &#10003;</button>`);
+                }else if(cfg.needs()){
+                    $hdr.append(`<button type="button" class="btn btn-xs btn-primary tc-quick-assign-btn" data-dept="${esc(cfg.dept)}" data-default-title="${esc(cfg.title)}" title="Giao việc nhanh cho bộ phận ${esc(mapDept(cfg.dept))}">Giao việc nhanh</button>`);
+                }
+            });
+            $('#tab-pane-trade-case').off('click.m6Quick').on('click.m6Quick','.tc-quick-assign-btn',async function(e){
+                e.preventDefault();e.stopPropagation();
+                if(!current())return;
+                const $btn=root.jQuery(this),dept=$btn.attr('data-dept'),actionId=$btn.attr('data-action-id'),defTitle=$btn.attr('data-default-title')||'';
+                if(actionId){
+                    let doc;
+                    try{doc=await readDoc('Trade Action Item',actionId);}
+                    catch(err){if(current())frappe.msgprint(esc(err.message));return;}
+                    if(!current())return;
+                    prompt([
+                        {fieldname:'action_title_ro',fieldtype:'Data',label:'Nội dung xử lý',default:doc.action_title,read_only:1},
+                        {fieldname:'status',fieldtype:'Select',options:[{label:'Đang mở',value:'Open'},{label:'Đang thực hiện',value:'In Progress'},{label:'Hoàn thành',value:'Completed'},{label:'Đã hủy',value:'Cancelled'}],label:'Trạng thái',reqd:1,default:doc.status},
+                        {fieldname:'owner_user',fieldtype:'Link',options:'User',label:'Người thực hiện công việc',default:doc.owner_user},
+                        {fieldname:'due_date',fieldtype:'Date',label:'Hạn xử lý',default:doc.due_date},
+                        {fieldname:'notes',fieldtype:'Small Text',label:'Ghi chú / kết quả xử lý',default:doc.notes}
+                    ],'update_action_item',{action_name:actionId},'Chi tiết việc đã giao ('+mapDept(dept)+')',doc);
+                }else{
+                    const matchingExc=(summary.items||[]).find(ex=>ex.department===dept);
+                    prompt([
+                        {fieldname:'action_title',fieldtype:'Data',label:'Nội dung xử lý',reqd:1,default:defTitle},
+                        {fieldname:'owner_user',fieldtype:'Link',options:'User',label:'Người thực hiện công việc (User đang hoạt động)',reqd:1},
+                        {fieldname:'shipment_exception',fieldtype:'Link',options:'Shipment Exception',label:'Sự cố liên quan (nếu có)',default:matchingExc?matchingExc.id:undefined,get_query:()=>({filters:{trade_case:caseId}})},
+                        {fieldname:'due_date',fieldtype:'Date',label:'Hạn xử lý',reqd:1,default:frappe.datetime.add_days(frappe.datetime.get_today(),2)},
+                        {fieldname:'priority',fieldtype:'Select',options:'Low\nMedium\nHigh\nUrgent',default:'High',label:'Ưu tiên'},
+                        {fieldname:'notes',fieldtype:'Small Text',label:'Ghi chú'}
+                    ],'create_action_item',{case_id:caseId,department:dept},'Giao việc nhanh: '+mapDept(dept));
+                }
             });
             $('#btn-add-action').off('click.m6').on('click.m6',()=>{if(current())openNewAction();});
             $('#btn-create-exception').off('click.m6').on('click.m6',()=>{if(current())prompt([

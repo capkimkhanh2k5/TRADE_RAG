@@ -178,7 +178,8 @@ class TradeCase(Document):
             if closing and not already_closed:
                 if old and any(old.get(f) != self.get(f) for f in ('trade_type','company','purchase_order','sales_order','shipment_tracking')):
                     frappe.throw('Lưu thay đổi liên kết Case trước khi yêu cầu đóng để xác minh evidence mới.')
-                enforce(self)
+                if not bool(getattr(getattr(self, 'flags', None), 'stage_gate_override', False)):
+                    enforce(self)
 
 
     def populate_default_stage_gate_checklist(self):
@@ -201,30 +202,34 @@ class TradeCase(Document):
         return result['can_close'], result['items']
 
     def close_case(self, validation_results=None):
-        can_close_flag, checks = self.can_close(validation_results)
-        if not can_close_flag:
-            failed_reasons = [c["reason"] for c in checks if not c["passed"]]
-            msg = _("Không thể đóng hồ sơ {0}: {1}").format(
-                getattr(self, "name", "N/A"), "; ".join(failed_reasons)
-            )
-            if frappe:
-                frappe.throw(msg)
-            else:
-                raise ValueError(msg)
+        overridden = bool(getattr(getattr(self, 'flags', None), 'stage_gate_override', False))
+        checks = []
+        if not overridden:
+            can_close_flag, checks = self.can_close(validation_results)
+            if not can_close_flag:
+                failed_reasons = [c["reason"] for c in checks if not c["passed"]]
+                msg = _("Không thể đóng hồ sơ {0}: {1}").format(
+                    getattr(self, "name", "N/A"), "; ".join(failed_reasons)
+                )
+                if frappe:
+                    frappe.throw(msg)
+                else:
+                    raise ValueError(msg)
 
         self.status = "Closed"
         self.current_stage = "Closed"
         self.actual_completion_date = datetime.now().strftime("%Y-%m-%d")
         self.closed_date = self.actual_completion_date
-        self.stage_gate_status = "Passed"
+        self.stage_gate_status = "Waived" if overridden else "Passed"
         self.stage_gate_verified_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         self.stage_gate_verified_by = getattr(getattr(frappe, 'session', None), 'user', None) if frappe else None
-        for item in (getattr(self, 'stage_gate_checklist', None) or []):
-            check = next((c for c in checks if c['code'] == item.get('gate_code')), None)
-            if check:
-                item.set('status', 'Waived' if check['status'] == 'NOT_APPLICABLE' else 'Passed')
-                item.set('is_mandatory', int(check['applicable']))
-                item.set('failure_reason', check['status'] + ': ' + check['reason'])
-                item.set('verified_at', self.stage_gate_verified_at)
+        if not overridden:
+            for item in (getattr(self, 'stage_gate_checklist', None) or []):
+                check = next((c for c in checks if c['code'] == item.get('gate_code')), None)
+                if check:
+                    item.set('status', 'Waived' if check['status'] == 'NOT_APPLICABLE' else 'Passed')
+                    item.set('is_mandatory', int(check['applicable']))
+                    item.set('failure_reason', check['status'] + ': ' + check['reason'])
+                    item.set('verified_at', self.stage_gate_verified_at)
         return True
