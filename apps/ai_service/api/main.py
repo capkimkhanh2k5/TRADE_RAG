@@ -157,12 +157,13 @@ def document_ocr(req: DocumentOcrRequest) -> Dict[str, Any]:
     dependencies=[Depends(verify_internal_token)],
 )
 def chat_synthesize(req: ChatSynthesizeRequest) -> Dict[str, Any]:
-    """Synthesize Copilot response for DIRECT_CHAT, ERP_DATA, or HYBRID_ERP_RAG."""
+    """Synthesize Copilot response for DIRECT_CHAT, ERP_DATA, MULTI_AGENT, or HYBRID_ERP_RAG."""
     return synthesize_chat(
         branch=req.branch,
         query=req.query,
         erp_facts=req.erp_facts,
         deep_rag_result=req.deep_rag_result,
+        specialist_reports=req.specialist_reports,
         sliding_window=req.sliding_window,
     )
 

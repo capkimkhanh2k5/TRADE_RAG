@@ -88,10 +88,11 @@ class DocumentOcrResponse(BaseModel):
 
 class ChatSynthesizeRequest(BaseModel):
     contract_version: Literal["v1"] = "v1"
-    branch: Literal["DIRECT_CHAT", "ERP_DATA", "HYBRID_ERP_RAG"]
+    branch: Literal["DIRECT_CHAT", "ERP_DATA", "HYBRID_ERP_RAG", "MULTI_AGENT"]
     query: str = Field(..., min_length=1)
     erp_facts: Optional[Dict[str, Any]] = None
     deep_rag_result: Optional[Dict[str, Any]] = None
+    specialist_reports: Optional[List[Dict[str, Any]]] = None
     sliding_window: List[Dict[str, str]] = Field(default_factory=list)
 
 

@@ -22,6 +22,7 @@ from ai_agent.orchestrator.prompts import (
     ERP_DATA_SYSTEM_PROMPT,
     HS_RERANK_SYSTEM_PROMPT,
     HYBRID_ERP_RAG_SYSTEM_PROMPT,
+    MULTI_AGENT_SYSTEM_PROMPT,
     ROUTER_GATE_SYSTEM_PROMPT,
 )
 from ai_agent.orchestrator.router_gate import evaluate_router_gate
@@ -66,11 +67,29 @@ class TestOrchestratorAndHs(unittest.TestCase):
             query="Mã HS và chi phí?",
             erp_facts={"case_id": "IMP-2026-0001"},
             deep_rag_result={"recommended_hs_code": "85171300"},
+            specialist_reports=[{"agent": "tracking_agent", "label_vi": "Vận tải & DEM/DET", "summary": "Trễ 2 ngày"}],
             llm_fn=fake_llm,
         )
         self.assertTrue(res_hyb["ok"])
         self.assertEqual(captured["task"], "chat_hybrid")
         self.assertIn("<deep_rag_result>", captured["messages"][-1]["content"])
+        self.assertIn("<specialist_reports>", captured["messages"][-1]["content"])
+
+        self.assertIn("TUYỆT ĐỐI KHÔNG in tên biến", MULTI_AGENT_SYSTEM_PROMPT)
+        self.assertIn("<specialist_reports>", MULTI_AGENT_SYSTEM_PROMPT)
+        res_multi = synthesize_chat(
+            branch="MULTI_AGENT",
+            query="Phân tích DEM/DET và LCV?",
+            specialist_reports=[
+                {"agent": "tracking_agent", "label_vi": "Vận tải & DEM/DET", "analysis_text": "Cảnh báo lưu bãi"},
+                {"agent": "costing_agent", "label_vi": "Chi phí & LCV", "analysis_text": "Phân bổ theo giá trị"},
+            ],
+            llm_fn=fake_llm,
+        )
+        self.assertTrue(res_multi["ok"])
+        self.assertEqual(captured["task"], "chat_multi_agent")
+        self.assertIn("<specialist_reports>", captured["messages"][-1]["content"])
+        self.assertIn("tracking_agent", captured["messages"][-1]["content"])
 
     def test_router_gate_hs_rerank_and_hs_compare(self):
         gate = evaluate_router_gate(
@@ -123,6 +142,18 @@ class TestOrchestratorAndHs(unittest.TestCase):
                 r1 = client.post("/v1/chat/synthesize", headers={"X-AI-Agent-Token": "tok-4"}, json={"contract_version": "v1", "branch": "DIRECT_CHAT", "query": "Xin chào"})
                 self.assertEqual(r1.status_code, 200)
                 self.assertTrue(r1.json()["ok"])
+                r1b = client.post(
+                    "/v1/chat/synthesize",
+                    headers={"X-AI-Agent-Token": "tok-4"},
+                    json={
+                        "contract_version": "v1",
+                        "branch": "MULTI_AGENT",
+                        "query": "Kiểm tra DEM/DET và LCV",
+                        "specialist_reports": [{"agent": "tracking_agent", "summary": "OK"}],
+                    },
+                )
+                self.assertEqual(r1b.status_code, 200)
+                self.assertTrue(r1b.json()["ok"])
             with patch("api.main.evaluate_router_gate", return_value={"ok": True, "result": {"route": "ERP_DATA"}, "error": "", "meta": {}}):
                 r2 = client.post("/v1/router/gate", headers={"X-AI-Agent-Token": "tok-4"}, json={"contract_version": "v1", "message": "Chi phí?"})
                 self.assertEqual(r2.status_code, 200)

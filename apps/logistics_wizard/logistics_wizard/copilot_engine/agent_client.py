@@ -190,17 +190,21 @@ def synthesize_chat(
     query: str,
     erp_facts: Optional[Dict[str, Any]] = None,
     deep_rag_result: Optional[Dict[str, Any]] = None,
+    specialist_reports: Optional[List[Dict[str, Any]]] = None,
     sliding_window: Optional[List[Dict[str, str]]] = None,
 ) -> Dict[str, Any]:
+    payload: Dict[str, Any] = {
+        "branch": branch,
+        "query": query,
+        "erp_facts": erp_facts,
+        "deep_rag_result": deep_rag_result,
+        "sliding_window": sliding_window or [],
+    }
+    if specialist_reports is not None:
+        payload["specialist_reports"] = specialist_reports
     res = _post_v1(
         "/v1/chat/synthesize",
-        {
-            "branch": branch,
-            "query": query,
-            "erp_facts": erp_facts,
-            "deep_rag_result": deep_rag_result,
-            "sliding_window": sliding_window or [],
-        },
+        payload,
         timeout_s=35.0,
     )
     if res.get("content_html"):
