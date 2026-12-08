@@ -138,16 +138,26 @@
 
 ---
 
-### CHẶNG 8 (3 phút): Trợ lý AI Copilot Đa Agent (`ai-router-service` + 8 Agents + DeepRAG)
+### CHẶNG 8 (4 phút): Trợ lý AI Copilot Đa Agent (`ai-router-service` + 8 Agents + DeepRAG)
 * **URL mở:** `http://localhost:2828/app/logistics-ai-copilot`
-* **Thao tác — Demo 3 kịch bản nối tiếp chứng minh 3 nhánh định tuyến của `Quyet-1.0-Small`:**
-  1. **Lượt 1 — `HYBRID_ERP_RAG` (Tổng hợp ERPNext + Pháp lý Hải quan):**
-     > `Tóm tắt tình trạng chi phí và vận đơn của hồ sơ IMP-2026-0004, đồng thời xác định mã HS 8 chữ số cho xe điện VinFast VF 9 trong hồ sơ này.`
-     * *Nhấn mạnh:* Thinking Steps hiện realtime qua Socket.IO (`Quyet-1.0-Small` → `HYBRID_ERP_RAG`), lấy số liệu thật MariaDB kết hợp DeepRAG chốt `8703.80.98` + trích dẫn PDF `[S1]..[Sn]`.
-  2. **Lượt 2 — `ERP_DATA / analytics_agent` (Thống kê đa hồ sơ Zero-Trust ORM):**
+* **Thao tác — Demo 4 kịch bản chứng minh điều phối song song đa chuyên gia & 3 nhánh định tuyến của `Quyet-1.0-Small`:**
+  1. **Lượt 1 — `ERP_DATA` Multi-Agent Fan-out (3 chuyên gia chạy song song → `Orchestrator` tổng hợp):**
+     > `Phân tích rủi ro DEM/DET, đề xuất phương án phân bổ chi phí LCV và rà soát chứng từ còn thiếu cho hồ sơ IMP-2026-0001`
+     * *Quan sát & Nhấn mạnh:*
+       * Thanh meta hiển thị các thẻ chuyên gia đã sử dụng: **`Vận tải`** **`Chứng từ`** **`Chi phí`**.
+       * Mở **Quá trình suy luận & định tuyến**: hiển thị rõ bước `Multi-Agent Fan-out (3 chuyên gia: tracking_agent, document_agent, costing_agent)` chạy song song theo mô hình 3 pha an toàn luồng với Frappe (*Prepare đọc DB & RBAC trên luồng chính → Parallel HTTP qua `ThreadPoolExecutor` sang `:8003` → Hậu kiểm RBAC & Orchestrator tổng hợp `MULTI_AGENT`*).
+       * Câu trả lời tổng hợp đủ 3 mảng nghiệp vụ, giữ nguyên các thao tác nhanh gợi ý từ các chuyên gia (soạn việc, mở vận đơn, chọn thêm chứng từ vào Checklist) cùng **3 nguồn căn cứ**.
+  2. **Lượt 2 — `HYBRID_ERP_RAG` Fan-out (Tổng hợp ERPNext + Chuyên gia chạy song song DeepRAG):**
+     * *Kịch bản A (Phối hợp DeepRAG + Chuyên gia Vận tải trên `IMP-2026-0001`):*
+       > `Phân tích rủi ro DEM/DET và kiểm tra căn cứ pháp lý phân loại mã HS cho mặt hàng của hồ sơ IMP-2026-0001`
+       * *Nhấn mạnh:* Thanh meta hiển thị các chuyên gia **`DeepRAG`** **`Vận tải`**, `tracking_agent` chạy song song miễn phí thời gian trong lúc DeepRAG xử lý truy xuất 5 kênh + Apache AGE, giữ nguyên nút thao tác nhanh của `tracking_agent` bên cạnh trích dẫn PDF `[S1]..[Sn]`.
+     * *Kịch bản B (Tổng hợp hồ sơ xe điện `IMP-2026-0004`):*
+       > `Tóm tắt tình trạng chi phí và vận đơn của hồ sơ IMP-2026-0004, đồng thời xác định mã HS 8 chữ số cho xe điện VinFast VF 9 trong hồ sơ này.`
+       * *Nhấn mạnh:* Thinking Steps hiện realtime qua Socket.IO (`Quyet-1.0-Small` → `HYBRID_ERP_RAG`), lấy số liệu thật MariaDB kết hợp DeepRAG chốt `8703.80.98` + trích dẫn PDF `[S1]..[Sn]`.
+  3. **Lượt 3 — `ERP_DATA / analytics_agent` (Thống kê đa hồ sơ Zero-Trust ORM):**
      > `Thống kê tổng số hồ sơ Trade Case theo từng điều kiện Incoterms và so sánh chi phí thực tế với dự toán của các lô đang bị vượt ngân sách.`
      * *Nhấn mạnh:* Chạy truy vấn ORM whitelist (`Zero-Trust`, **không cho phép LLM sinh Raw SQL**), tổng hợp đủ cả `CIF`, `FOB`, `EXW`, `DDP` và làm nổi bật ca vượt `+140.6%` (`TC-2026-00010`).
-  3. **Lượt 3 — `DEEP_RAG` Multi-turn & Chống Ảo giác (bấm `/new` trước):**
+  4. **Lượt 4 — `DEEP_RAG` Multi-turn & Chống Ảo giác (bấm `+ Cuộc hội thoại mới` trước):**
      * *Câu 1 (cố tình thiếu dữ kiện CBU/CKD):*
        > `Tôi cần nhập khẩu xe ô tô con VinFast VF 9, loại SUV 7 chỗ chở người, sử dụng hoàn toàn động cơ điện, dẫn động AWD, công suất 300 kW, pin lithium-ion 123 kWh. Mã HS 8 chữ số chính xác là bao nhiêu?`
      * *Quan sát:* Trả về `MISSING_PRODUCT_INFO` — **từ chối đoán bừa mã HS**, chỉ hỏi đúng điều kiện phân nhánh trong PDF (nhập nguyên chiếc CBU hay linh kiện rời CKD).

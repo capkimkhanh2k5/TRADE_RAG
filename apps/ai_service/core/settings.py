@@ -37,6 +37,7 @@ TASK_PROFILES: Dict[str, TaskProfile] = {
     "doc_ocr": TaskProfile("balanced", 0.1, 1000, 15.0, 25.0),
     "chat_direct": TaskProfile("fast", 0.3, 600, 12.0, 20.0),
     "chat_erp": TaskProfile("balanced", 0.1, 1000, 20.0, 34.0),
+    "chat_multi_agent": TaskProfile("balanced", 0.1, 1800, 22.0, 34.0),
     "chat_hybrid": TaskProfile("deep", 0.1, None, 22.0, 35.0),
     "router_gate": TaskProfile("fast", 0.0, 250, 8.0, 12.0),
     "hs_rerank": TaskProfile("fast", 0.1, 700, 10.0, 15.0),

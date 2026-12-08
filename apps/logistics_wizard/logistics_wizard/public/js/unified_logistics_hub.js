@@ -3866,6 +3866,27 @@ class EmbeddedLogisticsAICopilot {
             DEEP_RAG: { bg: '#fef3c7', color: '#b45309', label: 'DeepRAG + Apache AGE' },
             HYBRID_ERP_RAG: { bg: '#dbeafe', color: '#1d4ed8', label: 'Hybrid ERP + DeepRAG' },
         };
+        const agentLabelsVi = {
+            tracking_agent: 'Vận tải',
+            costing_agent: 'Chi phí',
+            warehouse_agent: 'Kho',
+            exception_agent: 'Sự cố',
+            document_agent: 'Chứng từ',
+            customs_drafter: 'VNACCS',
+            case_agent: 'Hồ sơ',
+            analytics_agent: 'Phân tích NLQ',
+            deep_rag: 'DeepRAG',
+        };
+        const rawAgents = Array.isArray(data.agents_used) && data.agents_used.length
+            ? data.agents_used
+            : (data.agent_used && data.agent_used !== 'orchestrator' ? [data.agent_used] : []);
+        const agentNames = rawAgents.map(a => agentLabelsVi[a] || a);
+        const agentPillHtml = agentNames.length
+            ? agentNames.map(name =>
+                `<span class="lw-agent-pill" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:2px 8px;border-radius:999px;font-weight:600;font-size:11px;">${frappe.utils.escape_html(name)}</span>`
+            ).join('')
+            : '';
+
         let metaBarHtml = '';
         if (data.route) {
             const st = routeStyles[data.route] || { bg: '#f1f5f9', color: '#334155', label: data.route };
@@ -3878,6 +3899,7 @@ class EmbeddedLogisticsAICopilot {
                     <span style="background:${st.bg};color:${st.color};padding:2px 8px;border-radius:999px;font-weight:600;">
                         ${frappe.utils.escape_html(st.label)}${frappe.utils.escape_html(confTxt)}
                     </span>
+                    ${agentPillHtml}
                     <span style="color:#64748b;">${frappe.utils.escape_html((turnTxt + cacheTxt + timeTxt).replace(/^ • /, ''))}</span>
                 </div>
             `;

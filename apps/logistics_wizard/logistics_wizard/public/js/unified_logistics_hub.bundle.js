@@ -5103,13 +5103,14 @@ class EmbeddedLogisticsAICopilot {
             const mId = $btn.attr('data-msg-id');
             const actId = $btn.attr('data-action-id');
             const ba = (self._msgPayloads && self._msgPayloads[mId] && self._msgPayloads[mId].business_analysis) || {};
-            if (!ba.analysis_id || !actId) return;
+            const analysisId = $btn.attr('data-analysis-id') || ba.analysis_id;
+            if (!analysisId || !actId) return;
             $btn.prop('disabled', true);
             try {
                 const res = await new Promise((resolve, reject) => {
                     frappe.call({
                         method: 'logistics_wizard.copilot_engine.business_tasks.prepare_action',
-                        args: { analysis_id: ba.analysis_id, action_id: actId },
+                        args: { analysis_id: analysisId, action_id: actId },
                         type: 'POST',
                         callback: r => (r && r.message && !r.exc) ? resolve(r.message) : reject(new Error('Không xác minh được điều kiện áp dụng.')),
                         error: err => reject(new Error((err && err.responseJSON && err.responseJSON.exception) || 'Đề xuất hết hạn hoặc dữ liệu đã thay đổi.'))
@@ -5406,6 +5407,27 @@ class EmbeddedLogisticsAICopilot {
         const icoDb = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>';
         const icoChev = '<svg class="lw-chev-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
 
+        const agentLabelsVi = {
+            tracking_agent: 'Vận tải',
+            costing_agent: 'Chi phí',
+            warehouse_agent: 'Kho',
+            exception_agent: 'Sự cố',
+            document_agent: 'Chứng từ',
+            customs_drafter: 'VNACCS',
+            case_agent: 'Hồ sơ',
+            analytics_agent: 'Phân tích NLQ',
+            deep_rag: 'DeepRAG',
+        };
+        const rawAgents = Array.isArray(data.agents_used) && data.agents_used.length
+            ? data.agents_used
+            : (data.agent_used && data.agent_used !== 'orchestrator' ? [data.agent_used] : []);
+        const agentNames = rawAgents.map(a => agentLabelsVi[a] || a);
+        const agentPillHtml = agentNames.length
+            ? agentNames.map(name =>
+                `<span class="lw-agent-pill" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:2px 8px;border-radius:999px;font-weight:600;font-size:11px;">${frappe.utils.escape_html(name)}</span>`
+            ).join('')
+            : '';
+
         let metaBarHtml = '';
         if (data.route) {
             const st = routeStyles[data.route] || { bg: '#f1f5f9', color: '#334155', label: data.route };
@@ -5431,6 +5453,7 @@ class EmbeddedLogisticsAICopilot {
                     <span class="lw-route-pill" style="background:${st.bg};color:${st.color};">
                         ${frappe.utils.escape_html(st.label)}${frappe.utils.escape_html(confTxt)}
                     </span>
+                    ${agentPillHtml}
                     <span class="lw-meta-details">${frappe.utils.escape_html(metaParts.join(' · '))}</span>
                 </div>
             `;
@@ -5528,26 +5551,42 @@ class EmbeddedLogisticsAICopilot {
         const actionsHtml = actionBtns.length ? `<div class="lw-chat-actions">${actionBtns.join('')}</div>` : '';
 
         let applyCardHtml = '';
-        const ba = data.business_analysis || {};
-        const baApplyList = Array.isArray(ba.actions) ? ba.actions.filter(a => a && !String(a.id || '').startsWith('nav:')) : [];
-        if (ba.analysis_id && baApplyList.length) {
-            const rows = baApplyList.map(a => `
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 10px;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;margin-top:6px;">
-                    <div style="font-size:12.5px;color:#0f172a;"><strong>${frappe.utils.escape_html(a.label || '')}</strong>${a.reason ? `<div style="font-size:11.5px;color:#475569;margin-top:2px;">${frappe.utils.escape_html(a.reason)}</div>` : ''}</div>
-                    <button type="button" class="btn btn-xs btn-primary btn-copilot-apply-ba" data-msg-id="${msgId}" data-action-id="${frappe.utils.escape_html(a.id)}" ${a.blocked ? 'disabled' : ''} style="white-space:nowrap;">Áp dụng đề xuất</button>
-                </div>
-            `).join('');
+        const baList = (Array.isArray(data.business_analyses) && data.business_analyses.length)
+            ? data.business_analyses
+            : (data.business_analysis && data.business_analysis.analysis_id ? [data.business_analysis] : []);
+        const baRows = [];
+        baList.forEach(baItem => {
+            if (!baItem || !baItem.analysis_id) return;
+            const list = Array.isArray(baItem.actions)
+                ? baItem.actions.filter(a => a && !String(a.id || '').startsWith('nav:'))
+                : [];
+            const domainBadge = (baList.length > 1 && baItem.label_vi)
+                ? `<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:4px;background:#e2e8f0;color:#334155;font-size:11px;font-weight:600;">${frappe.utils.escape_html(baItem.label_vi)}</span>`
+                : '';
+            list.forEach(a => {
+                baRows.push(`
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 10px;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;margin-top:6px;">
+                        <div style="font-size:12.5px;color:#0f172a;">${domainBadge}<strong>${frappe.utils.escape_html(a.label || '')}</strong>${a.reason ? `<div style="font-size:11.5px;color:#475569;margin-top:2px;">${frappe.utils.escape_html(a.reason)}</div>` : ''}</div>
+                        <button type="button" class="btn btn-xs btn-primary btn-copilot-apply-ba" data-msg-id="${msgId}" data-analysis-id="${frappe.utils.escape_html(baItem.analysis_id)}" data-action-id="${frappe.utils.escape_html(a.id)}" ${a.blocked ? 'disabled' : ''} style="white-space:nowrap;">Áp dụng đề xuất</button>
+                    </div>
+                `);
+            });
+        });
+        if (baRows.length) {
             applyCardHtml = `
                 <div class="lw-chat-apply-panel" style="margin-top:10px;padding:10px 12px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;">
                     <div style="font-size:12px;font-weight:700;color:#0f766e;"><i class="fa fa-check-circle-o"></i> Đề xuất xử lý có thể áp dụng (Xác minh máy chủ)</div>
-                    ${rows}
+                    ${baRows.join('')}
                 </div>
             `;
-        } else if (Array.isArray(data.suggested_actions) && data.suggested_actions.length) {
+        }
+
+        let quickActionsHtml = '';
+        if (Array.isArray(data.suggested_actions) && data.suggested_actions.length) {
             const btns = data.suggested_actions.map((sa, idx) =>
                 `<button type="button" class="btn btn-xs btn-default btn-copilot-suggested-action" data-msg-id="${msgId}" data-idx="${idx}" style="background:#ffffff;border-color:#94a3b8;color:#0f172a;"><i class="fa fa-magic"></i> ${frappe.utils.escape_html(sa.label || 'Áp dụng')}</button>`
             ).join('');
-            applyCardHtml = `
+            quickActionsHtml = `
                 <div class="lw-chat-apply-panel" style="margin-top:10px;padding:10px 12px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;">
                     <div style="font-size:12px;font-weight:700;color:#0f766e;margin-bottom:6px;"><i class="fa fa-hand-pointer-o"></i> Thao tác nhanh từ đề xuất AI (Chưa tự lưu DB)</div>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">${btns}</div>
@@ -5560,6 +5599,7 @@ class EmbeddedLogisticsAICopilot {
             ${thinkingHtml}
             <div class="lw-chat-text">${data.answer || ''}</div>
             ${applyCardHtml}
+            ${quickActionsHtml}
             ${sourcesHtml}
             ${actionsHtml}
         `;

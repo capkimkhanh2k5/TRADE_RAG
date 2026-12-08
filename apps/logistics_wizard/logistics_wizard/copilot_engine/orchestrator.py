@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import html
 import json
 import logging
@@ -19,8 +20,14 @@ from .agent_client import compare_hs_candidates, synthesize_chat
 from .analytics_executor import is_multi_case_analytics_query, run_nlq_query
 from .erp_tools import collect_erp_context, resolve_case_id_from_query
 from .specialist_dispatch import (
+    SPECIALIST_LABELS_VI,
+    dispatch_multi_specialists,
     dispatch_specialist_agent,
+    finalize_specialist_results,
+    prepare_specialist_jobs,
+    render_multi_specialist_fallback_html,
     select_specialist_agent,
+    select_specialist_agents,
     should_override_hybrid_for_specialist,
 )
 from .llm_client import markdown_to_safe_html
@@ -815,10 +822,11 @@ def handle_copilot_query(
             downgraded_note = " -> không có mã hồ sơ ERPNext cụ thể nên hạ cấp an toàn về DEEP_RAG"
 
     if route == "HYBRID_ERP_RAG" and resolved_case_id:
-        sp_candidate = select_specialist_agent(q, sub_tools, active_attachments)
-        if should_override_hybrid_for_specialist(q, sp_candidate):
+        sp_candidates = select_specialist_agents(q, sub_tools, active_attachments)
+        if should_override_hybrid_for_specialist(q, sp_candidates):
             route = "ERP_DATA"
-            downgraded_note = f" -> chuyên gia tác nghiệp nội bộ ({sp_candidate}) xử lý trực tiếp qua ERP_DATA"
+            sp_label = ", ".join(sp_candidates)
+            downgraded_note = f" -> chuyên gia tác nghiệp nội bộ ({sp_label}) xử lý trực tiếp qua ERP_DATA"
 
     att_note = f" | đính kèm={len(active_attachments)}" if active_attachments else ""
     thinking_steps.append(
@@ -845,8 +853,10 @@ def handle_copilot_query(
     last_facts["attachments"] = active_attachments
     llm_meta: Dict[str, Any] = {}
     agent_used = "orchestrator"
+    agents_used: List[str] = []
     nlq_payload: Optional[Dict[str, Any]] = None
     sp_business_analysis: Optional[Dict[str, Any]] = None
+    sp_business_analyses: List[Dict[str, Any]] = []
     sp_suggested_actions: List[Dict[str, Any]] = []
 
     # 4. Dispatch strictly across the 4 branches
@@ -917,8 +927,9 @@ def handle_copilot_query(
 
         if not nlq_handled:
             specialist_handled = False
-            specialist = select_specialist_agent(q, sub_tools, active_attachments) if resolved_case_id else None
-            if specialist:
+            specialists = select_specialist_agents(q, sub_tools, active_attachments) if resolved_case_id else []
+            if len(specialists) == 1:
+                specialist = specialists[0]
                 _emit_progress(
                     req_id,
                     f"Đang điều phối tới chuyên gia AI ({specialist}) cho hồ sơ {resolved_case_id}...",
@@ -935,16 +946,65 @@ def handle_copilot_query(
                 if sp_res.get("handled") and sp_res.get("answer_html"):
                     specialist_handled = True
                     agent_used = sp_res.get("agent_used") or specialist
+                    agents_used = list(sp_res.get("agents_used") or [agent_used])
                     meta = sp_res.get("meta") or {}
                     llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
                     answer_html = sp_res["answer_html"]
                     sp_business_analysis = sp_res.get("business_analysis")
+                    sp_business_analyses = list(
+                        sp_res.get("business_analyses") or ([sp_business_analysis] if sp_business_analysis else [])
+                    )
                     sp_suggested_actions = list(sp_res.get("suggested_actions") or [])
                     sources.extend(sp_res.get("sources") or [])
                     thinking_steps.append(f"2. {sp_res.get('thinking_note') or ('Specialist Dispatch: ' + specialist)}")
                 elif sp_res.get("reason"):
                     thinking_steps.append(
                         f"2. Specialist Dispatch ({specialist}) chuyển về tổng hợp ERPNext chung: {sp_res['reason']}"
+                    )
+            elif len(specialists) >= 2:
+                labels_str = ", ".join(SPECIALIST_LABELS_VI.get(s, s) for s in specialists)
+                _emit_progress(
+                    req_id,
+                    f"Đang điều phối song song {len(specialists)} chuyên gia ({labels_str}) cho hồ sơ {resolved_case_id}...",
+                    "specialist",
+                    resolved_case_id,
+                    user,
+                )
+                thinking_steps.append(
+                    f"2. Multi-Agent Fan-out ({len(specialists)} chuyên gia: {', '.join(specialists)}) cho hồ sơ {resolved_case_id}."
+                )
+                sp_res = dispatch_multi_specialists(
+                    specialists,
+                    case_id=resolved_case_id,
+                    query=q,
+                    attachments=active_attachments,
+                    sliding_window=sliding_window,
+                    on_before_synthesis=lambda succ: _emit_progress(
+                        req_id,
+                        f"Đang tổng hợp báo cáo liên phòng ban từ {len(succ)} chuyên gia...",
+                        "synthesis",
+                        resolved_case_id,
+                        user,
+                    ),
+                )
+                for note in sp_res.get("thinking_notes") or []:
+                    thinking_steps.append(f"   - {note}")
+                if sp_res.get("handled") and sp_res.get("answer_html"):
+                    specialist_handled = True
+                    agent_used = sp_res.get("agent_used") or "orchestrator"
+                    agents_used = list(sp_res.get("agents_used") or [])
+                    meta = sp_res.get("meta") or {}
+                    llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
+                    answer_html = sp_res["answer_html"]
+                    sp_business_analyses = list(sp_res.get("business_analyses") or [])
+                    sp_business_analysis = sp_res.get("business_analysis") or (
+                        sp_business_analyses[0] if sp_business_analyses else None
+                    )
+                    sp_suggested_actions = list(sp_res.get("suggested_actions") or [])
+                    sources.extend(sp_res.get("sources") or [])
+                elif sp_res.get("reason"):
+                    thinking_steps.append(
+                        f"   Chuyển về tổng hợp ERPNext chung: {sp_res['reason']}"
                     )
 
             if not specialist_handled:
@@ -1052,6 +1112,11 @@ def handle_copilot_query(
         need_costing = bool(sub_tools.get("need_costing"))
         need_tracking = bool(sub_tools.get("need_tracking"))
         need_docs = bool(sub_tools.get("need_docs_customs")) or True  # Always inspect docs/items for hybrid
+        hybrid_specialists = (
+            select_specialist_agents(q, sub_tools, active_attachments, max_agents=2)
+            if resolved_case_id
+            else []
+        )
 
         step_a = f"Bước A: Đang đọc hồ sơ {resolved_case_id} & danh sách mặt hàng từ MariaDB..."
         _emit_progress(req_id, step_a, "erp_data", resolved_case_id, user)
@@ -1066,6 +1131,18 @@ def handle_copilot_query(
         )
         sources.extend(erp_sources)
 
+        hybrid_jobs: List[Dict[str, Any]] = []
+        hybrid_skipped: List[Dict[str, str]] = []
+        if hybrid_specialists:
+            hybrid_jobs, hybrid_skipped = prepare_specialist_jobs(
+                hybrid_specialists,
+                case_id=resolved_case_id,
+                query=q,
+                attachments=active_attachments,
+            )
+            for sk in hybrid_skipped:
+                thinking_steps.append(f"   - {sk['agent']}: bỏ qua ({sk['reason']})")
+
         item_lines = [
             f"- {it.get('item_name') or it.get('item_code')}: {it.get('description', '')}"
             for it in (erp_facts.get("items") or [])[:5]
@@ -1076,16 +1153,78 @@ def handle_copilot_query(
             + ("Danh sách mặt hàng:\n" + "\n".join(item_lines) if item_lines else "")
         )
 
-        thinking_steps.append("3. Bước B: Gửi ngữ cảnh mặt hàng & câu hỏi vào DeepRAG (BGE-M3 + Cascade + Apache AGE)...")
-        rag_res = _call_deep_rag_stream(
-            query=active_question,
-            supplements=supplements,
-            erp_context=erp_summary_for_rag,
-            request_id=req_id,
-            case_id=resolved_case_id,
-            user=user,
-            thinking_steps=thinking_steps,
-        )
+        def _run_hybrid_http_job(job: Dict[str, Any]) -> Dict[str, Any]:
+            t0 = time.perf_counter()
+            try:
+                raw = job["run_http"]() or {}
+                return {
+                    **job,
+                    "raw_result": raw,
+                    "exec_ok": True,
+                    "error": "",
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1),
+                }
+            except Exception as exc:
+                return {
+                    **job,
+                    "raw_result": {},
+                    "exec_ok": False,
+                    "error": str(exc),
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1),
+                }
+
+        hybrid_fin: Optional[Dict[str, Any]] = None
+        if hybrid_jobs:
+            sp_lbl = ", ".join(SPECIALIST_LABELS_VI.get(j["agent"], j["agent"]) for j in hybrid_jobs)
+            thinking_steps.append(
+                f"3. Bước B: Chạy song song DeepRAG (BGE-M3 + Cascade + Apache AGE) & {len(hybrid_jobs)} chuyên gia ERP ({sp_lbl})..."
+            )
+            with concurrent.futures.ThreadPoolExecutor(max_workers=min(2, len(hybrid_jobs))) as pool:
+                future_jobs = [(job, pool.submit(_run_hybrid_http_job, job)) for job in hybrid_jobs]
+                rag_res = _call_deep_rag_stream(
+                    query=active_question,
+                    supplements=supplements,
+                    erp_context=erp_summary_for_rag,
+                    request_id=req_id,
+                    case_id=resolved_case_id,
+                    user=user,
+                    thinking_steps=thinking_steps,
+                )
+                executed_hybrid: List[Dict[str, Any]] = []
+                for job, fut in future_jobs:
+                    try:
+                        executed_hybrid.append(fut.result(timeout=38.0))
+                    except Exception as exc:
+                        executed_hybrid.append(
+                            {
+                                **job,
+                                "raw_result": {},
+                                "exec_ok": False,
+                                "error": f"Timeout/error ({exc})",
+                                "elapsed_ms": 38000.0,
+                            }
+                        )
+            hybrid_fin = finalize_specialist_results(executed_hybrid, case_id=resolved_case_id)
+            for note in hybrid_fin["timing_notes"]:
+                thinking_steps.append(f"   - {note}")
+            sources.extend(hybrid_fin["sources"])
+            sp_business_analyses = list(hybrid_fin["business_analyses"])
+            sp_business_analysis = sp_business_analyses[0] if sp_business_analyses else None
+            sp_suggested_actions = list(hybrid_fin["suggested_actions"])
+            if hybrid_fin["succeeded_agents"]:
+                agents_used = ["deep_rag", *hybrid_fin["succeeded_agents"]]
+        else:
+            thinking_steps.append("3. Bước B: Gửi ngữ cảnh mặt hàng & câu hỏi vào DeepRAG (BGE-M3 + Cascade + Apache AGE)...")
+            rag_res = _call_deep_rag_stream(
+                query=active_question,
+                supplements=supplements,
+                erp_context=erp_summary_for_rag,
+                request_id=req_id,
+                case_id=resolved_case_id,
+                user=user,
+                thinking_steps=thinking_steps,
+            )
+
         if not rag_res.get("success"):
             thinking_steps.append(f"   Fallback sang ai_hs_advisor nội bộ: {rag_res.get('error')}")
             rag_res = _fallback_hs_advisor(f"{active_question} {' '.join(item_lines)}")
@@ -1103,7 +1242,7 @@ def handle_copilot_query(
             resolved_case_id,
             user,
         )
-        thinking_steps.append("4. Bước C: Tổng hợp báo cáo liên miền (MariaDB + DeepRAG).")
+        thinking_steps.append("4. Bước C: Tổng hợp báo cáo liên miền (MariaDB + Chuyên gia + DeepRAG).")
 
         deep_rag_summary = {
             "status": rag_res.get("status"),
@@ -1112,11 +1251,13 @@ def handle_copilot_query(
             "hs_candidates": (rag_res.get("hs_candidates") or [])[:4],
             "missing_information": rag_res.get("missing_information") or [],
         }
+        hybrid_reports = (hybrid_fin or {}).get("specialist_reports") or None
         llm_res = synthesize_chat(
             branch="HYBRID_ERP_RAG",
             query=q,
             erp_facts=erp_facts,
             deep_rag_result=deep_rag_summary,
+            specialist_reports=hybrid_reports,
             sliding_window=sliding_window,
         )
         if llm_res.get("ok") and llm_res.get("content_html"):
@@ -1124,7 +1265,12 @@ def handle_copilot_query(
             llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
             answer_html = llm_res["content_html"]
         else:
-            answer_html = _render_erp_fallback_html(erp_facts) + "<hr/>" + _format_deep_rag_html(rag_res)
+            sp_fallback = (
+                "<hr/>" + render_multi_specialist_fallback_html(hybrid_fin["rendered_sections"])
+                if hybrid_fin and hybrid_fin.get("rendered_sections")
+                else ""
+            )
+            answer_html = _render_erp_fallback_html(erp_facts) + sp_fallback + "<hr/>" + _format_deep_rag_html(rag_res)
 
         last_facts.update(
             {
@@ -1181,6 +1327,7 @@ def handle_copilot_query(
         "turn_action": turn_action,
         "sub_tools": sub_tools,
         "agent_used": agent_used,
+        "agents_used": agents_used,
         "cache_hit": cache_hit,
         "elapsed_ms": elapsed_ms,
         "llm": llm_meta,
@@ -1193,5 +1340,6 @@ def handle_copilot_query(
         "sources": sources,
         "nlq_payload": nlq_payload,
         "business_analysis": sp_business_analysis,
+        "business_analyses": sp_business_analyses,
         "suggested_actions": sp_suggested_actions,
     }
