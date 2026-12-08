@@ -1,6 +1,3 @@
-Bản sao lưu: backup_20260920_latest
-Thời gian tạo: Sun Sep 20 14:36:36 +07 2026
-Site: logistics.local
-Database dump: database.sql.gz (856K)
-Tệp công khai: files.tar ( 12K)
-Tệp riêng tư: private-files.tar ( 12K)
+site=logistics.local
+updated_at=2026-12-08
+description=Clean Demo ERP Snapshot (P0+P1 ready: 17 Trade Cases, 77/77 real PDFs, 5 dept users, fixed HS + Yellow lane, Submitted PR/LCV/Export SI, dynamic dates)
