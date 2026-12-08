@@ -132,6 +132,12 @@ fi
 echo ">>> Ensuring E2E Demo Scenarios (Import/Export IMP-*/EXP-*) are seeded..."
 bench --site "$SITE_NAME" execute logistics_wizard.seed_demo_scenarios.seed_all_demo_scenarios || true
 
+echo ">>> Ensuring Demo Data Readiness (P0+P1: dept users, HS/Yellow lane, 77 PDFs, LCV/Export SI, dynamic dates)..."
+PREPARE_DEMO_SCRIPT="$BENCH_DIR/scripts/prepare_demo_data.py"
+if [ -f "$PREPARE_DEMO_SCRIPT" ]; then
+    (cd "$BENCH_DIR/sites" && $BENCH_DIR/env/bin/python3 "$PREPARE_DEMO_SCRIPT") || true
+fi
+
 echo ">>> Building JS/CSS assets for logistics_wizard..."
 bench build --app logistics_wizard
 

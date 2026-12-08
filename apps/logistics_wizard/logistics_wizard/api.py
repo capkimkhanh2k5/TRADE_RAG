@@ -3549,12 +3549,12 @@ def get_executive_dashboard_summary(time_range="30d"):
                     citems = frappe.get_all(
                         "Trade Cost Item",
                         filters={"parent": ["in", sheet_names], "status": ["!=", "Cancelled"]},
-                        fields=["cost_type", "estimated_cost", "actual_cost", "base_estimated_cost", "base_actual_cost"],
+                        fields=["cost_type", "estimated_cost", "actual_cost", "estimated_amount", "actual_amount"],
                     ) or []
                     for ci in citems:
                         ct = ci.get("cost_type") or "Other"
-                        est_v = float(ci.get("base_estimated_cost") or ci.get("estimated_cost") or 0)
-                        act_v = float(ci.get("base_actual_cost") or ci.get("actual_cost") or 0)
+                        est_v = float(ci.get("estimated_cost") or ci.get("estimated_amount") or 0)
+                        act_v = float(ci.get("actual_cost") or ci.get("actual_amount") or 0)
                         slot = cat_totals.setdefault(ct, {"budget": 0.0, "amount": 0.0})
                         slot["budget"] += est_v
                         slot["amount"] += act_v

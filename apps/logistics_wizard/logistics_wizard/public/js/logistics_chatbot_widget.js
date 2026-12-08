@@ -110,6 +110,18 @@
 
         $('body').append(widgetHtml);
         bindWidgetEvents();
+
+        function syncFabVisibility() {
+            const path = (window.location.pathname || '').toLowerCase();
+            const route = (typeof frappe !== 'undefined' && frappe.get_route_str) ? String(frappe.get_route_str() || '').toLowerCase() : '';
+            const onCopilot = path.includes('logistics-ai-copilot') || route.includes('logistics-ai-copilot');
+            $('#logistics-ai-fab-container').toggle(!onCopilot);
+            if (onCopilot) $('#logistics-ai-drawer').hide();
+        }
+        syncFabVisibility();
+        if (typeof frappe !== 'undefined' && frappe.router && frappe.router.on) {
+            frappe.router.on('change', syncFabVisibility);
+        }
     }
 
     function bindWidgetEvents() {

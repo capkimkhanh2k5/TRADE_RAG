@@ -314,20 +314,25 @@ class ExecutiveDashboardController {
         this.bind_events();
     }
 
+    _$find(selector) {
+        return this.wrapper ? $(this.wrapper).find(selector) : $(selector);
+    }
+
     bind_events() {
         const self = this;
-        $(document).off('click', '#exec-btn-refresh').on('click', '#exec-btn-refresh', function (e) {
+        const $scope = this.wrapper ? $(this.wrapper) : $(document);
+        $scope.off('click.execDash', '#exec-btn-refresh').on('click.execDash', '#exec-btn-refresh', function (e) {
             e.preventDefault();
             self.load_data();
         });
 
-        $(document).off('change', '#exec-time-range').on('change', '#exec-time-range', function () {
+        $scope.off('change.execDash', '#exec-time-range').on('change.execDash', '#exec-time-range', function () {
             self.currentTimeRange = $(this).val();
             self.load_data();
         });
 
         // Clicking on Action Alert buttons routes directly to the relevant resolution screen
-        $(document).off('click', '.exec-action-btn').on('click', '.exec-action-btn', function (e) {
+        $scope.off('click.execDash', '.exec-action-btn').on('click.execDash', '.exec-action-btn', function (e) {
             e.preventDefault();
             const $btn = $(this);
             const caseId = $btn.attr('data-case') || '';
@@ -353,7 +358,7 @@ class ExecutiveDashboardController {
             }
         });
 
-        $(document).off('click', '.exec-resolve-btn').on('click', '.exec-resolve-btn', function (e) {
+        $scope.off('click.execDash', '.exec-resolve-btn').on('click.execDash', '.exec-resolve-btn', function (e) {
             e.preventDefault();
             const excId = $(this).attr('data-exception') || '';
             if (excId && typeof frappe !== 'undefined' && frappe.set_route) {
@@ -362,7 +367,7 @@ class ExecutiveDashboardController {
         });
 
         // Clicking on a pipeline step opens filtered Trade Case list for that operational gate
-        $(document).off('click', '.pipeline-step').on('click', '.pipeline-step', function (e) {
+        $scope.off('click.execDash', '.pipeline-step').on('click.execDash', '.pipeline-step', function (e) {
             e.preventDefault();
             const stepKey = $(this).attr('data-step') || $(this).data('step');
             const STAGE_MAP = {
@@ -385,6 +390,10 @@ class ExecutiveDashboardController {
 
     load_data() {
         const self = this;
+        const $sel = this._$find('#exec-time-range');
+        if ($sel.length && $sel.val()) {
+            this.currentTimeRange = $sel.val();
+        }
         frappe.call({
             method: "logistics_wizard.api.get_executive_dashboard_summary",
             args: { time_range: self.currentTimeRange },
@@ -413,11 +422,11 @@ class ExecutiveDashboardController {
             const impPct = totalCases > 0 ? Math.round((impCases / totalCases) * 100) : 0;
             const expPct = totalCases > 0 ? (100 - impPct) : 0;
 
-            $('#exec-val-total-cases').text(totalCases);
-            $('#exec-bar-import').css('width', impPct + '%').attr('title', `Nhập khẩu: ${impCases}`);
-            $('#exec-bar-export').css('width', expPct + '%').attr('title', `Xuất khẩu: ${expCases}`);
+            this._$find('#exec-val-total-cases').text(totalCases);
+            this._$find('#exec-bar-import').css('width', impPct + '%').attr('title', `Nhập khẩu: ${impCases}`);
+            this._$find('#exec-bar-export').css('width', expPct + '%').attr('title', `Xuất khẩu: ${expCases}`);
 
-            const $kpiCards = $('#tab-pane-executive .exec-kpi-card');
+            const $kpiCards = this._$find('#tab-pane-executive .exec-kpi-card');
             if ($kpiCards.length >= 4) {
                 // Card 1: Total cases & Import/Export split
                 $kpiCards.eq(0).find('.exec-badge').text(`${Number(m.active_cases ?? totalCases)} đang xử lý`);
@@ -432,8 +441,8 @@ class ExecutiveDashboardController {
                 const mod = d.modality_split || {};
                 const seaCnt = Number((mod.sea && mod.sea.count) ?? 0);
                 const airCnt = Number((mod.air && mod.air.count) ?? 0);
-                $('#exec-val-in-transit').text(inTransit);
-                $('#exec-bar-transit').css('width', transitPct + '%');
+                this._$find('#exec-val-in-transit').text(inTransit);
+                this._$find('#exec-bar-transit').css('width', transitPct + '%');
                 $kpiCards.eq(1).find('.exec-badge').text(`${transitPct}% Luồng hàng`);
                 $kpiCards.eq(1).find('.exec-kpi-footer').html(
                     `<span><i class="fa fa-ship text-cyan"></i> ${seaCnt} Đường biển</span>` +
@@ -445,7 +454,7 @@ class ExecutiveDashboardController {
                 const delayedCnt = Number(m.delayed_shipments ?? 0);
                 const customsStuck = Number(m.customs_stuck ?? 0);
                 const alertPct = totalCases > 0 ? Math.min(100, Math.round((alertsCnt / Math.max(totalCases, 1)) * 100)) : 0;
-                $('#exec-val-alerts').text(alertsCnt);
+                this._$find('#exec-val-alerts').text(alertsCnt);
                 $kpiCards.eq(2).find('.exec-progress-bar').css('width', alertPct + '%');
                 $kpiCards.eq(2).find('.exec-badge').text(alertsCnt > 0 ? 'Cần chú ý' : 'Ổn định');
                 $kpiCards.eq(2).find('.exec-kpi-footer').html(
@@ -463,7 +472,7 @@ class ExecutiveDashboardController {
                 const pctSign = varPct > 0 ? '+' : '';
                 const spendBarPct = estSpend > 0 ? Math.min(100, Math.round((actualSpend / estSpend) * 100)) : 0;
 
-                $('#exec-val-spend').text('$' + actualSpend.toLocaleString('en-US'));
+                this._$find('#exec-val-spend').text('$' + actualSpend.toLocaleString('en-US'));
                 $kpiCards.eq(3).find('.exec-badge')
                     .attr('class', 'exec-badge ' + (isOver ? 'exec-badge-amber' : 'exec-badge-success'))
                     .text(isOver ? `${pctSign}${varPct}% Vượt dự toán` : `${pctSign}${varPct}% Tiết kiệm`);
@@ -475,11 +484,11 @@ class ExecutiveDashboardController {
                     `<span>Chênh lệch: <strong class="${isOver ? 'text-amber' : 'text-emerald'}">${diffSpend === 0 ? '$0' : (diffSign + '$' + Math.abs(diffSpend).toLocaleString('en-US'))}</strong></span>`
                 );
             } else {
-                $('#exec-sub-import').text(impCases);
-                $('#exec-sub-export').text(expCases);
-                $('#exec-val-in-transit').text(m.in_transit_shipments ?? 0);
-                $('#exec-val-alerts').text(m.active_exceptions ?? 0);
-                $('#exec-val-spend').text('$' + Number(m.total_spend ?? 0).toLocaleString('en-US'));
+                this._$find('#exec-sub-import').text(impCases);
+                this._$find('#exec-sub-export').text(expCases);
+                this._$find('#exec-val-in-transit').text(m.in_transit_shipments ?? 0);
+                this._$find('#exec-val-alerts').text(m.active_exceptions ?? 0);
+                this._$find('#exec-val-spend').text('$' + Number(m.total_spend ?? 0).toLocaleString('en-US'));
             }
         }
 
@@ -503,7 +512,7 @@ class ExecutiveDashboardController {
                     </div>
                 `;
             }).join('');
-            const $modBlock = $('#tab-pane-executive .exec-modality-block');
+            const $modBlock = this._$find('#tab-pane-executive .exec-modality-block');
             if ($modBlock.length) {
                 $modBlock.html('<span class="exec-subhead">Tỷ Trọng Phương Thức Vận Chuyển:</span>' + modRowsHtml);
             }
@@ -527,25 +536,25 @@ class ExecutiveDashboardController {
                     </div>
                 `;
             }).join('');
-            $('#exec-pipeline-container').html(html);
+            this._$find('#exec-pipeline-container').html(html);
         }
 
         // 3. Render Health Donut SVG
         if (d.health_donut) {
             const hd = d.health_donut;
-            $('#exec-health-score').text(hd.score_pct + '%');
+            this._$find('#exec-health-score').text(hd.score_pct + '%');
             const segs = hd.segments || [];
             let offset = 0;
             segs.forEach(s => {
                 if (s.key === 'on_time') {
-                    $('#donut-segment-ontime').attr('stroke-dasharray', `${s.pct}, 100`).attr('stroke-dashoffset', offset);
-                    $('#legend-ontime-val').text(`${s.count} đơn (${s.pct}%)`);
+                    this._$find('#donut-segment-ontime').attr('stroke-dasharray', `${s.pct}, 100`).attr('stroke-dashoffset', offset);
+                    this._$find('#legend-ontime-val').text(`${s.count} đơn (${s.pct}%)`);
                 } else if (s.key === 'at_risk') {
-                    $('#donut-segment-atrisk').attr('stroke-dasharray', `${s.pct}, 100`).attr('stroke-dashoffset', -offset);
-                    $('#legend-atrisk-val').text(`${s.count} đơn (${s.pct}%)`);
+                    this._$find('#donut-segment-atrisk').attr('stroke-dasharray', `${s.pct}, 100`).attr('stroke-dashoffset', -offset);
+                    this._$find('#legend-atrisk-val').text(`${s.count} đơn (${s.pct}%)`);
                 } else if (s.key === 'critical') {
-                    $('#donut-segment-critical').attr('stroke-dasharray', `${s.pct}, 100`).attr('stroke-dashoffset', -offset);
-                    $('#legend-critical-val').text(`${s.count} đơn (${s.pct}%)`);
+                    this._$find('#donut-segment-critical').attr('stroke-dasharray', `${s.pct}, 100`).attr('stroke-dashoffset', -offset);
+                    this._$find('#legend-critical-val').text(`${s.count} đơn (${s.pct}%)`);
                 }
                 offset += s.pct;
             });
@@ -554,7 +563,7 @@ class ExecutiveDashboardController {
         // 4. Render Cost Breakdown Bars & Header Variance Badge
         if (d.cost_breakdown) {
             const cb = d.cost_breakdown;
-            const $cbBadge = $('#exec-cost-breakdown-list').closest('.exec-card').find('.exec-card-header .exec-badge');
+            const $cbBadge = this._$find('#exec-cost-breakdown-list').closest('.exec-card').find('.exec-card-header .exec-badge');
             if ($cbBadge.length) {
                 const savAmt = Number(cb.savings_amount ?? ((cb.total_estimated || 0) - (cb.total_actual || 0)));
                 const isOver = savAmt < 0;
@@ -582,7 +591,7 @@ class ExecutiveDashboardController {
                     </div>
                 `;
             }).join('');
-            $('#exec-cost-breakdown-list').html(html);
+            this._$find('#exec-cost-breakdown-list').html(html);
         }
 
         // 5. Render Corridors
@@ -611,12 +620,12 @@ class ExecutiveDashboardController {
                     </div>
                 `;
             }).join('');
-            $('#exec-corridors-container').html(html);
+            this._$find('#exec-corridors-container').html(html);
         }
 
         // 6. Render Actionable Alerts
         const alertsList = Array.isArray(d.action_alerts) ? d.action_alerts : [];
-        $('#tab-pane-executive .exec-subhead-badge').text(`${alertsList.length} Vấn đề`);
+        this._$find('#tab-pane-executive .exec-subhead-badge').text(`${alertsList.length} Vấn đề`);
         if (alertsList.length > 0) {
             const html = alertsList.map(a => {
                 const isCrit = a.severity === 'critical';
@@ -657,9 +666,9 @@ class ExecutiveDashboardController {
                     </div>
                 `;
             }).join('');
-            $('#exec-alerts-container').html(html);
+            this._$find('#exec-alerts-container').html(html);
         } else {
-            $('#exec-alerts-container').html('<div class="text-muted" style="padding: 12px 0;">Không có sự cố nào cần can thiệp ngay.</div>');
+            this._$find('#exec-alerts-container').html('<div class="text-muted" style="padding: 12px 0;">Không có sự cố nào cần can thiệp ngay.</div>');
         }
     }
 }
@@ -4082,6 +4091,18 @@ if (typeof global !== 'undefined') {
 
         $('body').append(widgetHtml);
         bindWidgetEvents();
+
+        function syncFabVisibility() {
+            const path = (window.location.pathname || '').toLowerCase();
+            const route = (typeof frappe !== 'undefined' && frappe.get_route_str) ? String(frappe.get_route_str() || '').toLowerCase() : '';
+            const onCopilot = path.includes('logistics-ai-copilot') || route.includes('logistics-ai-copilot');
+            $('#logistics-ai-fab-container').toggle(!onCopilot);
+            if (onCopilot) $('#logistics-ai-drawer').hide();
+        }
+        syncFabVisibility();
+        if (typeof frappe !== 'undefined' && frappe.router && frappe.router.on) {
+            frappe.router.on('change', syncFabVisibility);
+        }
     }
 
     function bindWidgetEvents() {
