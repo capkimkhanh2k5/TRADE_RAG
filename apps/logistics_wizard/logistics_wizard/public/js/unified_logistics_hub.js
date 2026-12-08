@@ -3882,7 +3882,9 @@ class EmbeddedLogisticsAICopilot {
             : (data.agent_used && data.agent_used !== 'orchestrator' ? [data.agent_used] : []);
         const agentNames = rawAgents.map(a => agentLabelsVi[a] || a);
         const agentPillHtml = agentNames.length
-            ? `<span class="lw-agent-pill" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:2px 8px;border-radius:999px;font-weight:600;font-size:11px;">${agentNames.length >= 2 ? 'Phối hợp: ' : 'Chuyên gia: '}${frappe.utils.escape_html(agentNames.join(' · '))}</span>`
+            ? agentNames.map(name =>
+                `<span class="lw-agent-pill" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:2px 8px;border-radius:999px;font-weight:600;font-size:11px;">${frappe.utils.escape_html(name)}</span>`
+            ).join('')
             : '';
 
         let metaBarHtml = '';
