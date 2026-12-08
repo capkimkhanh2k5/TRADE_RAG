@@ -22,10 +22,10 @@ except ImportError:
     frappe = None
     _ = lambda msg: msg
 
-from logistics_wizard.trade_case_ai import (
-    _default_llm_fn,
-    _parse_json_object,
-    extract_text_from_contract_bytes,
+from logistics_wizard.copilot_engine.agent_client import (
+    extract_contract_bytes,
+    extract_document_ocr,
+    run_ocr_with_llm_fn,
 )
 
 logger = logging.getLogger("logistics_wizard.document_engine.ocr_and_crosscheck")
@@ -40,37 +40,6 @@ def _safe_float(val: Any) -> Optional[float]:
         return None
 
 
-def _safe_int(val: Any) -> Optional[int]:
-    f = _safe_float(val)
-    return int(round(f)) if f is not None else None
-
-
-def normalize_extracted_doc(raw: Dict[str, Any], doc_code: str = "") -> Dict[str, Any]:
-    containers = raw.get("containers") or []
-    if not isinstance(containers, list):
-        containers = [str(containers)]
-    seals = raw.get("seals") or []
-    if not isinstance(seals, list):
-        seals = [str(seals)]
-    items = raw.get("item_descriptions") or raw.get("items") or []
-    if not isinstance(items, list):
-        items = [str(items)]
-
-    return {
-        "doc_code": str(raw.get("doc_code") or doc_code or "").strip().upper(),
-        "doc_number": str(raw.get("doc_number") or "").strip(),
-        "packages": _safe_int(raw.get("packages")),
-        "gross_weight_kg": _safe_float(raw.get("gross_weight_kg")),
-        "net_weight_kg": _safe_float(raw.get("net_weight_kg")),
-        "volume_cbm": _safe_float(raw.get("volume_cbm")),
-        "total_amount": _safe_float(raw.get("total_amount")),
-        "currency": str(raw.get("currency") or "").strip().upper()[:10],
-        "containers": sorted({str(c).strip().upper() for c in containers if str(c).strip()}),
-        "seals": sorted({str(s).strip().upper() for s in seals if str(s).strip()}),
-        "item_descriptions": [str(i).strip() for i in items if str(i).strip()],
-    }
-
-
 def extract_document_entities(
     text_or_bytes: Any,
     *,
@@ -78,42 +47,32 @@ def extract_document_entities(
     filename: str = "",
     llm_fn: Optional[Callable[..., Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """Extract structured shipping/commercial entities from document text or bytes."""
+    """Extract structured shipping/commercial entities via ai-agent-service (deterministic cross-check stays local)."""
     if isinstance(text_or_bytes, (bytes, bytearray)):
-        text = extract_text_from_contract_bytes(bytes(text_or_bytes), filename=filename)
+        text = extract_contract_bytes(bytes(text_or_bytes), filename=filename)
     else:
         text = str(text_or_bytes or "").strip()
 
     if len(text) < 15:
         return {"ok": False, "error": "Nội dung chứng từ quá ngắn để bóc tách OCR.", "data": {}}
 
-    caller = llm_fn or _default_llm_fn
-    system_prompt = (
-        "Bạn là chuyên gia bóc tách chứng từ XNK (Commercial Invoice, Packing List, Bill of Lading). "
-        "Trả về DUY NHẤT một JSON object với các key: "
-        "doc_number, packages (số nguyên tổng số kiện), gross_weight_kg (số), net_weight_kg (số), "
-        "volume_cbm (số), total_amount (số), currency (vd USD), containers (mảng số cont), "
-        "seals (mảng số seal), item_descriptions (mảng tên hàng). Để null nếu không có."
-    )
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": f"Document Code: {doc_code}\n\n{text[:8000]}"},
-    ]
-    logger.info("[M3-OCR] Extracting entities for doc_code='%s' (chars=%d)", doc_code, len(text))
-    resp = caller(messages, json_mode=True, fast=True)
-    if not resp or not (resp.get("ok") or resp.get("success")):
-        err = (resp or {}).get("error") or "LLM không khả dụng"
-        logger.warning("[M3-OCR] LLM failed for %s: %s", doc_code, err)
-        return {"ok": False, "error": err, "data": {}}
+    if llm_fn is not None:
+        return run_ocr_with_llm_fn(text, doc_code, llm_fn)
 
-    try:
-        parsed = _parse_json_object(resp.get("content") or "")
-        normalized = normalize_extracted_doc(parsed, doc_code=doc_code)
-        logger.info("[M3-OCR] Extracted ok doc_code=%s pkg=%s gw=%s", doc_code, normalized["packages"], normalized["gross_weight_kg"])
-        return {"ok": True, "data": normalized, "model": resp.get("model", "")}
-    except Exception as exc:
-        logger.warning("[M3-OCR] Failed to parse JSON for %s: %s", doc_code, exc)
-        return {"ok": False, "error": f"JSON OCR không hợp lệ: {exc}", "data": {}}
+    resp = extract_document_ocr(text, doc_code=doc_code)
+    if not resp or not resp.get("ok"):
+        return {
+            "ok": False,
+            "rejected": bool((resp or {}).get("rejected")),
+            "error": (resp or {}).get("error") or "AI service không khả dụng",
+            "data": {},
+        }
+    return {
+        "ok": True,
+        "rejected": False,
+        "data": resp.get("data") or {},
+        "model": (resp.get("meta") or {}).get("model", ""),
+    }
 
 
 def _pct_diff(a: float, b: float) -> float:
@@ -261,6 +220,14 @@ def extract_trade_document_ocr(doc_name: str, raw_text: Optional[str] = None) ->
         doc.ocr_extracted_json = json.dumps(res["data"], ensure_ascii=False, indent=2)
     else:
         doc.ocr_status = "Failed"
+        doc.ocr_extracted_json = json.dumps(
+            {
+                "rejected": bool(res.get("rejected", True)),
+                "reason": res.get("error") or "Trích xuất OCR thất bại.",
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
     doc.save()
     return res
 
@@ -282,15 +249,19 @@ def cross_check_trade_case_documents(case_id: str) -> Dict[str, Any]:
     doc_rows = frappe.get_all(
         "Trade Document",
         filters={"trade_case": case_id},
-        fields=["name", "document_code", "ocr_extracted_json"],
+        fields=["name", "document_code", "ocr_status", "ocr_extracted_json"],
     )
     docs_by_code: Dict[str, Dict[str, Any]] = {}
     for row in doc_rows:
         code = str(row.get("document_code") or "").upper()
+        if row.get("ocr_status") != "Extracted":
+            continue
         raw_json = row.get("ocr_extracted_json")
         if code and raw_json:
             try:
-                docs_by_code[code] = json.loads(raw_json)
+                parsed = json.loads(raw_json)
+                if isinstance(parsed, dict) and not parsed.get("rejected"):
+                    docs_by_code[code] = parsed
             except Exception as exc:
                 logger.warning("[M3-CrossCheck] Invalid JSON on Trade Document %s: %s", row.get("name"), exc)
 
@@ -305,6 +276,16 @@ def cross_check_trade_case_documents(case_id: str) -> Dict[str, Any]:
                 {
                     "cross_check_status": result["status"],
                     "cross_check_summary": result["summary"],
+                },
+                update_modified=False,
+            )
+        else:
+            frappe.db.set_value(
+                "Trade Document",
+                row["name"],
+                {
+                    "cross_check_status": "N/A",
+                    "cross_check_summary": "Không áp dụng đối chiếu 3 bên (chỉ áp dụng cho CI / PL / B/L).",
                 },
                 update_modified=False,
             )

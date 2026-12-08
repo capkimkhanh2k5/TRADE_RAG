@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
-from .llm_client import chat_completion, parse_json_object
+from .agent_client import run_router_gate
 
 logger = logging.getLogger("logistics_wizard.copilot.router")
 
@@ -38,7 +38,9 @@ def _heuristic_fallback(
         for k in [
             "chi phí", "landed cost", "lcv", "chênh lệch", "dự toán", "thực tế", "lợi nhuận",
             "tàu", "hành trình", "vận đơn", "eta", "cảng", "chậm", "container", "chứng từ",
-            "hồ sơ", "tờ khai", "ngoại lệ", "po ", "so ", "imp-", "exp-", "tc-",
+            "dem", "det", "free-time", "lưu bãi", "kiểm đếm", "hàng thiếu", "hàng hỏng",
+            "sự cố", "checklist", "incoterm", "chuẩn hóa mô tả", "vnaccs", "tóm tắt nhanh",
+            "thống kê", "liệt kê", "hồ sơ", "tờ khai", "ngoại lệ", "po ", "so ", "imp-", "exp-", "tc-",
         ]
     ) or bool(_CASE_RE.search(message))
     is_rag = any(
@@ -74,8 +76,10 @@ def _heuristic_fallback(
         "route_probs": {route: 0.65},
         "sub_tools": {
             "need_costing": any(k in q for k in ["chi phí", "landed cost", "lcv", "chênh lệch", "giá vốn", "lợi nhuận", "phí"]),
-            "need_tracking": any(k in q for k in ["tàu", "hành trình", "vận đơn", "eta", "cảng", "container", "chậm", "tracking"]),
-            "need_docs_customs": any(k in q for k in ["chứng từ", "tờ khai", "ngoại lệ", "mặt hàng", "hàng hóa", "sản phẩm"]),
+            "need_tracking": any(k in q for k in ["tàu", "hành trình", "vận đơn", "eta", "cảng", "container", "chậm", "tracking", "dem", "det", "free-time", "lưu bãi"]),
+            "need_docs_customs": any(k in q for k in ["chứng từ", "tờ khai", "mặt hàng", "hàng hóa", "sản phẩm", "checklist", "incoterm", "vnaccs"]),
+            "need_warehouse": any(k in q for k in ["kiểm đếm", "phiếu kho", "nhập kho", "hàng thiếu", "hàng hỏng", "roroc", "cor", "tổn thất"]),
+            "need_exceptions": any(k in q for k in ["sự cố", "ngoại lệ", "điểm nghẽn", "cảnh báo", "giao việc"]),
         },
         "fallback_used": True,
         "elapsed_ms": 0.5,
@@ -89,67 +93,20 @@ def _llm_gate_fallback(
     recent_turns: List[Dict[str, str]],
     forced_action: Optional[str],
 ) -> Optional[Dict[str, Any]]:
-    """Confidence Gate fallback: ask fast LLM via CLIProxyAPI/Groq to disambiguate route."""
-    system_prompt = (
-        "Bạn là bộ định tuyến (Router) cho hệ thống Logistics ERPNext + Customs DeepRAG. "
-        "CHỈ trả về đúng 1 đối tượng JSON hợp lệ với các trường:\n"
-        '- "turn_action": "FOLLOW_UP" hoặc "NEW_QUESTION"\n'
-        '- "route": một trong ["DIRECT_CHAT", "ERP_DATA", "DEEP_RAG", "HYBRID_ERP_RAG"]\n'
-        '- "confidence": số thực từ 0.0 đến 1.0\n'
-        '- "need_costing": boolean (cần dữ liệu chi phí/LCV)\n'
-        '- "need_tracking": boolean (cần vận đơn/tàu/ETA/cảng)\n'
-        '- "need_docs_customs": boolean (cần chứng từ/tờ khai/mặt hàng/ngoại lệ)\n'
-        "Quy tắc:\n"
-        "- DIRECT_CHAT: chào hỏi, hỏi cách dùng, không cần DB hay luật.\n"
-        "- ERP_DATA: chỉ hỏi dữ liệu nội bộ hồ sơ (chi phí, tàu, ETA, chứng từ, ngoại lệ).\n"
-        "- DEEP_RAG: hỏi thuần mã HS, phân loại hàng, Thông tư/Nghị định/GIR/chú giải.\n"
-        "- HYBRID_ERP_RAG: vừa cần dữ liệu/mặt hàng của hồ sơ ERPNext vừa cần tra mã HS hoặc luật hải quan.\n"
-        "- KHÔNG chọn HYBRID_ERP_RAG hay ERP_DATA nếu case_id=null và câu hỏi không đề cập hồ sơ, vận đơn, chi phí hay chứng từ ERPNext cụ thể (câu hỏi phân loại mã HS hoặc so sánh hàng hóa thuần túy -> DEEP_RAG)."
+    """Confidence Gate fallback: delegate disambiguation to ai-agent-service (:8003)."""
+    resp = run_router_gate(
+        message=message,
+        case_id=case_id,
+        working_state=working_state,
+        recent_turns=recent_turns,
+        forced_action=forced_action,
     )
-    user_payload = {
-        "case_id": case_id,
-        "active_question": working_state.get("active_question", ""),
-        "pending_questions": working_state.get("pending_questions", []),
-        "recent_turns": recent_turns[-4:],
-        "user_message": message,
-    }
-    t0 = time.perf_counter()
-    res = chat_completion(
-        [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
-        ],
-        temperature=0.0,
-        max_tokens=220,
-        timeout=15,
-        json_mode=True,
-        fast=True,
-    )
-    elapsed_ms = round((time.perf_counter() - t0) * 1000, 1)
-    if not res.get("success"):
+    if not resp or not resp.get("ok") or not isinstance(resp.get("result"), dict):
         return None
-    parsed = parse_json_object(res.get("content", ""))
-    if not parsed or parsed.get("route") not in VALID_ROUTES:
+    result = dict(resp["result"])
+    if result.get("route") not in VALID_ROUTES:
         return None
-
-    turn_action = forced_action or (
-        parsed.get("turn_action") if parsed.get("turn_action") in {"FOLLOW_UP", "NEW_QUESTION"} else "NEW_QUESTION"
-    )
-    return {
-        "router_engine": f"llm_gate({res.get('provider')}/{res.get('model')})",
-        "turn_action": turn_action,
-        "turn_confidence": float(parsed.get("confidence") or 0.85),
-        "route": parsed["route"],
-        "route_confidence": float(parsed.get("confidence") or 0.85),
-        "route_probs": {parsed["route"]: float(parsed.get("confidence") or 0.85)},
-        "sub_tools": {
-            "need_costing": bool(parsed.get("need_costing")),
-            "need_tracking": bool(parsed.get("need_tracking")),
-            "need_docs_customs": bool(parsed.get("need_docs_customs")),
-        },
-        "fallback_used": True,
-        "elapsed_ms": elapsed_ms,
-    }
+    return result
 
 
 def route_query(
@@ -187,13 +144,19 @@ def route_query(
         q_lower = (message or "").lower()
         has_case_context = bool(case_id) or bool(_CASE_RE.search(message or ""))
         sub_tools_raw = quyet_result.get("sub_tools") or {}
-        any_erp_subtool = any(bool(sub_tools_raw.get(k)) for k in ("need_costing", "need_tracking", "need_docs_customs"))
+        any_erp_subtool = any(
+            bool(sub_tools_raw.get(k))
+            for k in ("need_costing", "need_tracking", "need_docs_customs", "need_warehouse", "need_exceptions")
+        )
         has_erp_keyword = any(
             k in q_lower
             for k in (
                 "chi phí", "landed cost", "lcv", "chênh lệch", "dự toán", "lợi nhuận",
                 "vận đơn", "eta", "hành trình", "container", "chứng từ", "hồ sơ",
-                "tờ khai", "ngoại lệ", "nhà cung cấp", "đơn hàng",
+                "tờ khai", "ngoại lệ", "sự cố", "nhà cung cấp", "đơn hàng",
+                "dem", "det", "free-time", "lưu bãi", "kiểm đếm", "hàng thiếu", "hàng hỏng",
+                "checklist", "incoterm", "chuẩn hóa mô tả", "vnaccs", "tóm tắt nhanh",
+                "thống kê", "liệt kê",
             )
         )
         ungrounded_hybrid = (

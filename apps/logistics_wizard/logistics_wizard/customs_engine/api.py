@@ -19,7 +19,7 @@ Implements:
 
 from datetime import date, datetime
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 try:
     import frappe
@@ -785,6 +785,205 @@ def scheduled_check_overdue_customs(as_of_date: Optional[str] = None) -> Dict[st
     }
 
 
+@_frappe_whitelist()
+def draft_customs_item_description_ai(
+    declaration_name: Optional[str] = None,
+    items: Optional[List[Dict[str, Any]]] = None,
+    trade_type: str = "Import",
+    case_id: Optional[str] = None,
+    *,
+    client_fn: Optional[Callable[[List[Dict[str, Any]], str], Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Draft standardized VN customs item descriptions for specialist review (read-only advisory)."""
+    target_items = list(items) if items is not None else []
+    eff_trade_type = trade_type or "Import"
+    resolved_decl = declaration_name
+
+    if not resolved_decl and not target_items and case_id:
+        if is_frappe_db_ready():
+            rows = frappe.get_list(
+                "Customs Declaration",
+                filters={"trade_case": case_id},
+                pluck="name",
+                order_by="modified desc",
+                limit=1,
+            )
+            if rows:
+                resolved_decl = str(rows[0])
+        else:
+            decls = in_memory_customs_store.list_by_case(case_id)
+            if decls:
+                resolved_decl = str(decls[-1].get("name") or "")
+
+    workflow_status = "Preparing"
+    docstatus_val = 0
+    if not target_items and resolved_decl:
+        if is_frappe_db_ready():
+            if hasattr(frappe, "has_permission") and not frappe.has_permission("Customs Declaration", "read", resolved_decl):
+                frappe.throw("Bạn không có quyền xem Tờ khai Hải quan này.", frappe.PermissionError)
+            doc = frappe.get_doc("Customs Declaration", resolved_decl)
+            eff_trade_type = str(getattr(doc, "trade_type", eff_trade_type) or eff_trade_type)
+            workflow_status = str(getattr(doc, "workflow_status", "Preparing") or "Preparing")
+            docstatus_val = int(getattr(doc, "docstatus", 0) or 0)
+            target_items = [
+                {
+                    "item_code": getattr(row, "item_code", ""),
+                    "item_name": getattr(row, "item_name", ""),
+                    "description": getattr(row, "description", ""),
+                    "suggested_hs_code": getattr(row, "approved_hs_code", "") or getattr(row, "suggested_hs_code", ""),
+                }
+                for row in (getattr(doc, "items", None) or [])
+            ]
+        else:
+            decl = in_memory_customs_store.get(resolved_decl) or {}
+            eff_trade_type = str(decl.get("trade_type") or eff_trade_type)
+            workflow_status = str(decl.get("workflow_status") or "Preparing")
+            docstatus_val = int(decl.get("docstatus", 0) or 0)
+            target_items = list(decl.get("items") or [])
+    elif resolved_decl:
+        if is_frappe_db_ready():
+            row_meta = frappe.db.get_value(
+                "Customs Declaration", resolved_decl, ["workflow_status", "docstatus"], as_dict=True
+            ) or {}
+            workflow_status = str(row_meta.get("workflow_status") or "Preparing")
+            docstatus_val = int(row_meta.get("docstatus", 0) or 0)
+        else:
+            decl = in_memory_customs_store.get(resolved_decl) or {}
+            workflow_status = str(decl.get("workflow_status") or "Preparing")
+            docstatus_val = int(decl.get("docstatus", 0) or 0)
+
+    if not target_items:
+        return {
+            "ok": False,
+            "declaration_name": resolved_decl or "",
+            "workflow_status": workflow_status,
+            "can_apply_draft": False,
+            "items": [],
+            "compliance_reminder": "",
+            "error": "Chưa có Tờ khai Hải quan hoặc mặt hàng nào để chuẩn hóa mô tả VNACCS.",
+        }
+
+    if client_fn is None:
+        from logistics_wizard.copilot_engine.agent_client import draft_customs_descriptions
+
+        client_fn = draft_customs_descriptions
+
+    result = client_fn(target_items, eff_trade_type)
+    if isinstance(result, dict):
+        if resolved_decl and not result.get("declaration_name"):
+            result["declaration_name"] = resolved_decl
+        result["workflow_status"] = workflow_status
+        result["can_apply_draft"] = bool(
+            resolved_decl and docstatus_val == 0 and workflow_status in ("Preparing", "Ready")
+        )
+        by_code = {
+            str(it.get("item_code") or "").strip(): str(it.get("description") or "")
+            for it in target_items
+            if it.get("item_code")
+        }
+        for idx, out_it in enumerate(result.get("items") or []):
+            if not isinstance(out_it, dict):
+                continue
+            code = str(out_it.get("item_code") or "").strip()
+            fallback_orig = str(target_items[idx].get("description") or "") if idx < len(target_items) else ""
+            out_it.setdefault("original_description", by_code.get(code, fallback_orig))
+    return result
+
+
+@_frappe_whitelist()
+def apply_customs_descriptions_draft(
+    declaration_name: str,
+    updates: Any,
+) -> Dict[str, Any]:
+    """Apply user-approved VNACCS descriptions onto a Draft Customs Declaration (Preparing/Ready only)."""
+    decl_name = str(declaration_name or "").strip()
+    if not decl_name:
+        return {"ok": False, "error": "Thiếu mã Tờ khai Hải quan."}
+
+    parsed = updates
+    if isinstance(updates, str):
+        try:
+            parsed = json.loads(updates)
+        except Exception:
+            return {"ok": False, "error": "Dữ liệu mô tả cập nhật không hợp lệ."}
+    if not isinstance(parsed, list) or not parsed:
+        return {"ok": False, "error": "Chưa chọn mặt hàng nào để áp dụng."}
+
+    clean_updates: List[Dict[str, Any]] = []
+    for u in parsed[:50]:
+        if not isinstance(u, dict):
+            continue
+        desc = str(u.get("description") or u.get("standardized_description_vi") or "").strip()[:200]
+        if not desc:
+            continue
+        clean_updates.append(
+            {
+                "item_code": str(u.get("item_code") or "").strip(),
+                "row_idx": u.get("row_idx"),
+                "description": desc,
+            }
+        )
+    if not clean_updates:
+        return {"ok": False, "error": "Không có mô tả VNACCS hợp lệ để cập nhật."}
+
+    if is_frappe_db_ready():
+        if hasattr(frappe, "session", None) and getattr(frappe.session, "user", "Guest") == "Guest":
+            frappe.throw("Vui lòng đăng nhập để cập nhật tờ khai nháp.", frappe.PermissionError)
+        if hasattr(frappe, "has_permission") and not frappe.has_permission("Customs Declaration", "write", decl_name):
+            frappe.throw("Bạn không có quyền chỉnh sửa Tờ khai Hải quan này.", frappe.PermissionError)
+        doc = frappe.get_doc("Customs Declaration", decl_name)
+        if int(getattr(doc, "docstatus", 0) or 0) != 0:
+            return {"ok": False, "error": "Tờ khai đã nộp/duyệt (docstatus != 0); không thể ghi đè mô tả."}
+        wf = str(getattr(doc, "workflow_status", "Preparing") or "Preparing")
+        if wf not in ("Preparing", "Ready"):
+            return {"ok": False, "error": f"Tờ khai đang ở trạng thái '{wf}', chỉ cho phép cập nhật khi ở Preparing hoặc Ready."}
+        rows = list(getattr(doc, "items", None) or [])
+        updated_count = 0
+        for u in clean_updates:
+            matched_row = None
+            if u["item_code"]:
+                matched_row = next((r for r in rows if str(getattr(r, "item_code", "") or "").strip() == u["item_code"]), None)
+            if matched_row is None and isinstance(u["row_idx"], int) and 0 <= u["row_idx"] < len(rows):
+                matched_row = rows[u["row_idx"]]
+            if matched_row is not None:
+                matched_row.description = u["description"]
+                updated_count += 1
+        if not updated_count:
+            return {"ok": False, "error": "Không tìm thấy dòng mặt hàng khớp trên Tờ khai."}
+        doc.save()
+        return {
+            "ok": True,
+            "declaration_name": doc.name,
+            "workflow_status": wf,
+            "updated_count": updated_count,
+        }
+
+    # In-memory store fallback
+    decl = in_memory_customs_store.get(decl_name)
+    if not decl:
+        return {"ok": False, "error": f"Không tìm thấy Tờ khai {decl_name}."}
+    if int(decl.get("docstatus", 0) or 0) != 0:
+        return {"ok": False, "error": "Tờ khai đã nộp/duyệt; không thể chỉnh sửa."}
+    wf = str(decl.get("workflow_status") or "Preparing")
+    if wf not in ("Preparing", "Ready"):
+        return {"ok": False, "error": f"Tờ khai đang ở trạng thái '{wf}', chỉ cho phép cập nhật khi ở Preparing hoặc Ready."}
+    rows = decl.get("items") or []
+    updated_count = 0
+    for u in clean_updates:
+        matched_row = None
+        if u["item_code"]:
+            matched_row = next((r for r in rows if str(r.get("item_code") or "").strip() == u["item_code"]), None)
+        if matched_row is None and isinstance(u["row_idx"], int) and 0 <= u["row_idx"] < len(rows):
+            matched_row = rows[u["row_idx"]]
+        if matched_row is not None:
+            matched_row["description"] = u["description"]
+            updated_count += 1
+    if not updated_count:
+        return {"ok": False, "error": "Không tìm thấy dòng mặt hàng khớp trên Tờ khai."}
+    in_memory_customs_store.save(decl)
+    return {"ok": True, "declaration_name": decl_name, "workflow_status": wf, "updated_count": updated_count}
+
+
 __all__ = [
     "InMemoryCustomsStore",
     "in_memory_customs_store",
@@ -798,4 +997,6 @@ __all__ = [
     "advance_customs_workflow",
     "sync_trade_case_customs_metrics",
     "scheduled_check_overdue_customs",
+    "draft_customs_item_description_ai",
+    "apply_customs_descriptions_draft",
 ]

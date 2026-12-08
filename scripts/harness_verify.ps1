@@ -1,14 +1,36 @@
 param(
     [switch]$Live,
-    [string]$TestPattern = "test_*.py"
+    [switch]$All,
+    [string]$TestPattern = ""
 )
 
 $ErrorActionPreference = "Continue"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
-Write-Host "[STEP 1/3] Python Unit Tests (pattern: $TestPattern)" -ForegroundColor Cyan
-$pyOut = & python -m unittest discover -s test -p $TestPattern -v 2>&1
+$ActiveTests = @(
+    "test/test_admin_ops_enhancements.py",
+    "test/test_m1_onboarding_and_digest.py",
+    "test/test_m2_predictive_and_guardian.py",
+    "test/test_m3_ocr_and_crosscheck.py",
+    "test/test_m6_rules.py",
+    "test/test_stage_gate_integration.py",
+    "test/test_responsibility_assignment.py",
+    "test/test_phase1_foundation_bugfixes.py",
+    "test/test_phase2_1_warehouse_validation.py",
+    "test/test_phase2_2_purchase_receipt_integration.py",
+    "test/test_phase2_3_warehouse_ui_security.py",
+    "test/test_phase2_4_m5_runtime_fixes.py"
+)
+
+if ($All -or $TestPattern) {
+    $pat = if ($TestPattern) { $TestPattern } else { "test_*.py" }
+    Write-Host "[STEP 1/3] Python Unit Tests (all/pattern: $pat)" -ForegroundColor Cyan
+    $pyOut = & python -m unittest discover -s test -p $pat -v 2>&1
+} else {
+    Write-Host "[STEP 1/3] Python Unit Tests (Active M1-M6 & Ops Suite: $($ActiveTests.Count) files)" -ForegroundColor Cyan
+    $pyOut = & python -m unittest @ActiveTests -v 2>&1
+}
 $pyExit = $LASTEXITCODE
 $pyOut | ForEach-Object { Write-Host $_ }
 if ($pyExit -ne 0) {
@@ -17,10 +39,11 @@ if ($pyExit -ne 0) {
 }
 Write-Host "[PASS] Python unit tests passed" -ForegroundColor Green
 
-Write-Host "[STEP 2/3] JS Syntax Check (doctype & page scripts)" -ForegroundColor Cyan
+Write-Host "[STEP 2/3] JS Syntax & Stage Gate UI Tests" -ForegroundColor Cyan
 $jsFiles = @(
     Get-ChildItem -Path "apps\logistics_wizard\logistics_wizard\doctype" -Filter "*.js" -Recurse -ErrorAction SilentlyContinue
     Get-ChildItem -Path "apps\logistics_wizard\logistics_wizard\page" -Filter "*.js" -Recurse -ErrorAction SilentlyContinue
+    Get-ChildItem -Path "apps\logistics_wizard\logistics_wizard\public\js" -Filter "*.js" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike "*.min.js" -and $_.Name -ne "smart_workflow_widget.js" }
 )
 foreach ($f in $jsFiles) {
     & node --check $f.FullName 2>&1 | Out-Null
@@ -30,7 +53,12 @@ foreach ($f in $jsFiles) {
     }
     Write-Host "  [OK] $($f.Name)"
 }
-Write-Host "[PASS] JS syntax check passed ($($jsFiles.Count) files)" -ForegroundColor Green
+& node test/test_stage_gate_ui.js
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[FAIL] Stage Gate UI JS tests failed" -ForegroundColor Red
+    exit 1
+}
+Write-Host "[PASS] JS syntax ($($jsFiles.Count) files) & Stage Gate UI tests passed" -ForegroundColor Green
 
 if ($Live) {
     Write-Host "[STEP 3/3] Live Docker & HTTP Health Check" -ForegroundColor Cyan

@@ -33,7 +33,7 @@
    "fieldname": "cost_type",
    "fieldtype": "Select",
    "in_list_view": 1,
-   "label": "Loại chi phí (Cost Type)",
+   "label": "Loại chi phí",
    "options": "Freight\nInsurance\nDuty\nTax\nPort\nHandling\nStorage\nDemurrage/Detention\nTrucking\nBroker Fee\nOther",
    "reqd": 1
   },
@@ -42,14 +42,14 @@
    "fieldname": "cost_description",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Diễn giải chi phí (Description)"
+   "label": "Diễn giải chi phí"
   },
   {
    "columns": 2,
    "fieldname": "service_provider",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "Đơn vị cung cấp (Service Provider)",
+   "label": "Đơn vị cung cấp",
    "options": "Supplier"
   },
   {
@@ -57,25 +57,25 @@
    "fieldname": "invoice_number",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Số hóa đơn (Invoice Number)"
+   "label": "Số hóa đơn"
   },
   {
    "fieldname": "invoice_date",
    "fieldtype": "Date",
-   "label": "Ngày hóa đơn (Invoice Date)"
+   "label": "Ngày hóa đơn"
   },
   {
    "default": "USD",
    "fieldname": "currency",
    "fieldtype": "Link",
-   "label": "Tiền tệ (Currency)",
+   "label": "Tiền tệ",
    "options": "Currency"
   },
   {
    "default": "1.0",
    "fieldname": "exchange_rate",
    "fieldtype": "Float",
-   "label": "Tỷ giá (Exchange Rate)",
+   "label": "Tỷ giá",
    "precision": "4"
   },
   {
@@ -84,7 +84,7 @@
    "fieldname": "estimated_cost",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Chi phí dự toán (Estimated Cost)",
+   "label": "Chi phí dự toán",
    "options": "currency"
   },
   {
@@ -93,14 +93,14 @@
    "fieldname": "actual_cost",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Chi phí thực tế (Actual Cost)",
+   "label": "Chi phí thực tế",
    "options": "currency"
   },
   {
    "default": "0.0",
    "fieldname": "base_estimated_cost",
    "fieldtype": "Currency",
-   "label": "Dự toán quy đổi (Base Estimated Cost)",
+   "label": "Dự toán quy đổi",
    "options": "currency",
    "read_only": 1
   },
@@ -108,7 +108,7 @@
    "default": "0.0",
    "fieldname": "base_actual_cost",
    "fieldtype": "Currency",
-   "label": "Thực tế quy đổi (Base Actual Cost)",
+   "label": "Thực tế quy đổi",
    "options": "currency",
    "read_only": 1
   },
@@ -116,21 +116,21 @@
    "default": "0.0",
    "fieldname": "estimated_amount",
    "fieldtype": "Currency",
-   "label": "Dự toán (Estimated Amount)",
+   "label": "Dự toán",
    "options": "currency"
   },
   {
    "default": "0.0",
    "fieldname": "actual_amount",
    "fieldtype": "Currency",
-   "label": "Thực tế (Actual Amount)",
+   "label": "Thực tế",
    "options": "currency"
   },
   {
    "default": "0.0",
    "fieldname": "estimated_amount_base",
    "fieldtype": "Currency",
-   "label": "Dự toán quy đổi (Base Amount)",
+   "label": "Dự toán quy đổi",
    "options": "currency",
    "read_only": 1
   },
@@ -138,7 +138,7 @@
    "default": "0.0",
    "fieldname": "actual_amount_base",
    "fieldtype": "Currency",
-   "label": "Thực tế quy đổi (Base Amount)",
+   "label": "Thực tế quy đổi",
    "options": "currency",
    "read_only": 1
   },
@@ -148,7 +148,7 @@
    "fieldname": "variance_amount",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Chênh lệch tiền (Variance Amount)",
+   "label": "Chênh lệch tiền",
    "options": "currency",
    "read_only": 1
   },
@@ -156,7 +156,7 @@
    "default": "0.0",
    "fieldname": "variance_pct",
    "fieldtype": "Float",
-   "label": "Tỷ lệ chênh lệch % (Variance %)",
+   "label": "Tỷ lệ chênh lệch (%)",
    "precision": "2",
    "read_only": 1
   },
@@ -166,26 +166,26 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "in_list_view": 1,
-   "label": "Trạng thái (Status)",
+   "label": "Trạng thái",
    "options": "Draft\nVerified\nAllocated\nCancelled",
    "reqd": 1
   },
   {
    "fieldname": "expense_account",
    "fieldtype": "Link",
-   "label": "Tài khoản chi phí (Expense Account)",
+   "label": "Tài khoản chi phí",
    "options": "Account"
   },
   {
    "default": "0",
    "fieldname": "is_critical",
    "fieldtype": "Check",
-   "label": "Chi phí trọng yếu (Is Critical)"
+   "label": "Chi phí trọng yếu"
   },
   {
    "fieldname": "remarks",
    "fieldtype": "Small Text",
-   "label": "Ghi chú (Remarks)"
+   "label": "Ghi chú"
   }
  ],
  "istable": 1,

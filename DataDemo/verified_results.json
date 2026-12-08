@@ -821,7 +821,7 @@
           }
         ],
         "snapshot": "18bb51f94f63a6e2d17561dd",
-        "model": "gemini-4-hydrogen-xhigh",
+        "model": "gemini-4-hydrogen-high",
         "provider": "cliproxyapi",
         "fallback_used": false,
         "cache_hit": false,
@@ -1457,7 +1457,7 @@
           }
         ],
         "snapshot": "18bb51f94f63a6e2d17561dd",
-        "model": "gemini-4-hydrogen-xhigh",
+        "model": "gemini-4-hydrogen-high",
         "provider": "cliproxyapi",
         "fallback_used": false,
         "cache_hit": false,
@@ -2378,7 +2378,7 @@
         "raw_sources_count": 4,
         "citations": [],
         "snapshot": "18bb51f94f63a6e2d17561dd",
-        "model": "gemini-4-hydrogen-xhigh",
+        "model": "gemini-4-hydrogen-high",
         "provider": "cliproxyapi",
         "fallback_used": false,
         "cache_hit": false,

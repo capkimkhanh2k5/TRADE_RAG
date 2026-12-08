@@ -947,9 +947,43 @@ def generate_fallback_checkpoints(origin_name, dhub_name, ahub_name, dest_name, 
 def on_shipment_tracking_validate(doc, method=None):
     """
     Hook called when Shipment Tracking is validated/saved in Frappe desk.
-    Automatically keeps transit_route child table synchronized with the selected status.
+    Automatically backfills missing link/order fields from Trade Case and keeps
+    transit_route child table synchronized with the selected status.
     """
     try:
+        case_id = getattr(doc, "trade_case", None)
+        if case_id and frappe.db.exists("Trade Case", case_id):
+            tc = frappe.db.get_value(
+                "Trade Case",
+                case_id,
+                ["trade_type", "purchase_order", "sales_order", "origin_port", "destination_port", "shipping_mode"],
+                as_dict=True,
+            ) or {}
+            if not getattr(doc, "flow_type", None) and tc.get("trade_type"):
+                doc.flow_type = tc.get("trade_type")
+            if not getattr(doc, "purchase_order", None) and tc.get("purchase_order"):
+                doc.purchase_order = tc.get("purchase_order")
+            if not getattr(doc, "sales_order", None) and tc.get("sales_order"):
+                doc.sales_order = tc.get("sales_order")
+            if not getattr(doc, "origin_port", None) and tc.get("origin_port"):
+                doc.origin_port = tc.get("origin_port")
+            if not getattr(doc, "destination_port", None) and tc.get("destination_port"):
+                doc.destination_port = tc.get("destination_port")
+            if not getattr(doc, "shipping_method", None) and tc.get("shipping_mode"):
+                sm = tc.get("shipping_mode")
+                doc.shipping_method = "Road" if sm == "Land" else sm
+
+        trk = str(getattr(doc, "tracking_number", None) or "").strip()
+        method_val = str(getattr(doc, "shipping_method", None) or "").strip()
+        if trk:
+            if method_val == "Air" and not getattr(doc, "air_waybill", None):
+                doc.air_waybill = trk
+            elif method_val == "Ocean" and not getattr(doc, "bill_of_lading", None):
+                doc.bill_of_lading = trk
+
+        if getattr(doc, "status", None) in ("Delivered", "Completed") and not getattr(doc, "ata", None):
+            doc.ata = getattr(doc, "eta", None) or frappe.utils.today()
+
         sync_transit_route_with_status(doc)
     except Exception as e:
         frappe.log_error(f"Error in on_shipment_tracking_validate: {e}", "Logistics Wizard")
@@ -2088,7 +2122,7 @@ def get_all_trade_cases():
 
 
 
-def _build_live_trade_case_overview(tc_doc, available_cases):
+def _build_live_trade_case_overview(tc_doc, available_cases, include_ai_digest=True):
     """
     Build a 100% live 14-section Trade Case Overview payload directly from MariaDB
     for any existing Trade Case (TC-2026-*, IMP-*, EXP-*) with zero mock fallback.
@@ -2173,6 +2207,7 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
 
     shipment_summary = {
         "shipment_id": primary_shp.get("name") or None,
+        "ata": str(primary_shp.get("ata")) if primary_shp.get("ata") else None,
         "carrier": primary_shp.get("carrier") or "Chưa phân bổ hãng vận tải",
         "vessel": primary_shp.get("vessel_name") or "N/A",
         "container_count": len(shipments),
@@ -2222,6 +2257,9 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
             "purchase_value": float(getattr(tc_doc, "order_amount", 0) or 0),
             "estimated_cost": 0.0, "actual_cost": 0.0, "variance_amount": 0.0, "variance_pct": 0.0,
             "actual_landed_cost": float(getattr(tc_doc, "order_amount", 0) or 0),
+            "stock_cost_effective": False,
+            "lcv_id": None,
+            "lcv_docstatus": None,
             "currency": getattr(tc_doc, "currency", None) or "USD",
             "breakdown": [], "invoices_received": 0, "invoices_total": 0,
             "costs_verified": 0, "costs_allocated": 0, "cost_finalization_status": "DRAFT",
@@ -2260,8 +2298,11 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
     cust_cls = "success" if customs_readiness.get("clearance_status") == "CLEARED" else (
         "danger" if customs_readiness.get("channel") == "Red" or customs_readiness.get("clearance_status") == "REJECTED" else "warning"
     )
-    wh_cls = "danger" if warehouse_readiness.get("discrepancy_alert") else (
-        "success" if warehouse_readiness.get("receiving_status") == "COMPLETED" else ("info" if warehouse_readiness.get("space_reserved") else "neutral")
+    wh_is_export = (trade_type == "Export")
+    wh_cls = "neutral" if wh_is_export else (
+        "danger" if warehouse_readiness.get("discrepancy_alert") and not warehouse_readiness.get("discrepancy_resolved") else (
+            "success" if warehouse_readiness.get("warehouse_ready") else ("info" if warehouse_readiness.get("space_reserved") else "neutral")
+        )
     )
     var_pct = float(cost_summary.get("variance_pct") or 0)
     cost_cls = "danger" if var_pct >= 15 else ("warning" if var_pct >= 5 else "success")
@@ -2274,7 +2315,7 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
         {"key": "shipment", "label": "Shipment", "value": "DELAYED" if delay_days > 0 else shp_status.upper(), "sub": f"Trễ +{delay_days} ngày" if delay_days > 0 else (primary_shp.get("name") or "Chưa có vận đơn"), "class": shp_cls},
         {"key": "documents", "label": "Documents", "value": f"{int(round(doc_pct))}% READY", "sub": f"{doc_readiness.get('ready_count', 0)}/{doc_readiness.get('total_count', 0)} Chứng từ", "class": doc_cls},
         {"key": "customs", "label": "Customs", "value": f"{customs_readiness.get('readiness_pct', 0)}% READY", "sub": customs_readiness.get("clearance_status", "NOT CLEARED"), "class": cust_cls},
-        {"key": "warehouse", "label": "Warehouse", "value": warehouse_readiness.get("receiving_status", "NOT READY"), "sub": "Chênh lệch KCS!" if warehouse_readiness.get("discrepancy_alert") else (warehouse_readiness.get("warehouse") or "Chưa lên lịch"), "class": wh_cls},
+        {"key": "warehouse", "label": "Warehouse", "value": "NOT APPLICABLE" if wh_is_export else ((warehouse_readiness.get("discrepancy_resolution") or {}).get("label") or warehouse_readiness.get("receiving_status", "NOT READY")), "sub": "Không áp dụng cho xuất khẩu" if wh_is_export else ("Chênh lệch KCS chưa xử lý!" if warehouse_readiness.get("discrepancy_alert") and not warehouse_readiness.get("discrepancy_resolved") else (warehouse_readiness.get("warehouse") or "Chưa lên lịch")), "class": wh_cls},
         {"key": "cost", "label": "Cost", "value": cost_summary.get("cost_finalization_status", "DRAFT"), "sub": f"{'+' if var_pct > 0 else ''}{var_pct:.1f}% Chênh lệch", "class": cost_cls},
         {"key": "exceptions", "label": "Exceptions", "value": f"{exc_total} OPEN", "sub": f"{exc_crit} Critical" if exc_crit > 0 else "Không có sự cố nghiêm trọng", "class": exc_cls},
     ]
@@ -2291,8 +2332,12 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
         related_docs.append({"doctype": "Shipment Tracking", "name": primary_shp["name"], "status": shp_status, "link": f"/app/shipment-tracking/{primary_shp['name']}"})
     if customs_readiness.get("declaration_name"):
         related_docs.append({"doctype": "Customs Declaration", "name": customs_readiness["declaration_name"], "status": customs_readiness.get("workflow_status", "Preparing"), "link": f"/app/customs-declaration/{customs_readiness['declaration_name']}"})
-    if warehouse_readiness.get("purchase_receipt"):
-        related_docs.append({"doctype": "Purchase Receipt", "name": warehouse_readiness["purchase_receipt"], "status": {0:"Draft",1:"Submitted",2:"Cancelled"}.get(frappe.db.get_value("Purchase Receipt",warehouse_readiness["purchase_receipt"],"docstatus"),"UNVERIFIED"), "link": f"/app/purchase-receipt/{warehouse_readiness['purchase_receipt']}"})
+    if trade_type == "Import":
+        from logistics_wizard.warehouse_engine.purchase_receipt import case_purchase_receipts
+        if "case_purchase_receipts" not in warehouse_readiness:
+            warehouse_readiness["case_purchase_receipts"] = case_purchase_receipts(cid, warehouse_readiness)
+        for pr in warehouse_readiness["case_purchase_receipts"]:
+            related_docs.append({"doctype": "Purchase Receipt", "name": pr["name"], "status": pr["label"], "link": f"/app/purchase-receipt/{pr['name']}"})
     if frappe.db.exists("DocType", "Trade Cost Sheet"):
         from logistics_wizard.costing_engine.operations import active_sheet
         try:
@@ -2338,8 +2383,38 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
     from logistics_wizard.stage_gate import evaluate
     gate_result = evaluate(tc_doc)
     close_reasons = gate_result['reasons']
+    if health_status == "Healthy" and not gate_result.get("can_close"):
+        health_eval["summary"] = (
+            (health_eval.get("summary") or "Các chỉ số rủi ro đang ổn định.")
+            + " Lưu ý: Healthy phản ánh rủi ro vận hành thấp, không đồng nghĩa hồ sơ đã đủ điều kiện Stage Gate để đóng."
+        )
     origin_label = getattr(tc_doc, "origin_port", None) or getattr(tc_doc, "origin_country", None) or "N/A"
     dest_label = getattr(tc_doc, "destination_port", None) or getattr(tc_doc, "destination_country", None) or "N/A"
+
+    case_status_val = getattr(tc_doc, "status", None) or "Active"
+    if current_stage == "Closed" or case_status_val in ("Closed", "Completed"):
+        prev_ms = {"title": "Hoàn tất hồ sơ XNK", "date": str(tc_doc.get("closed_date") or tc_doc.get("actual_completion_date") or tc_doc.get("modified") or "")[:10]}
+        next_ms = {"title": "Hồ sơ đã đóng", "eta": "Đã đạt điều kiện hoàn tất"}
+    elif shp_status in ("Completed", "Delivered", "Closed") or primary_shp.get("ata"):
+        prev_ms = {"title": f"Đã cập bến: {dest_label}", "date": str(primary_shp.get("ata") or shipment_summary.get("current_eta") or "")[:10]}
+        if trade_type == "Import" and not warehouse_readiness.get("inspection_completed") and not warehouse_readiness.get("warehouse_ready"):
+            next_ms = {"title": "Tiếp nhận & kiểm đếm kho", "eta": str(warehouse_readiness.get("expected_arrival") or "Đang chờ kiểm đếm")[:10]}
+        elif trade_type == "Import" and warehouse_readiness.get("discrepancy_alert") and not warehouse_readiness.get("discrepancy_resolved"):
+            next_ms = {"title": "Xử lý chênh lệch & sự cố kho", "eta": "Chờ xác nhận xử lý"}
+        elif not gate_result.get("can_close"):
+            applicable_total = max(1, int(gate_result.get("total_count", 8)) - int(gate_result.get("not_applicable_count", 0)))
+            next_ms = {"title": "Hoàn tất Stage Gate để đóng hồ sơ", "eta": f"{gate_result.get('passed_count', 0)}/{applicable_total} tiêu chí đạt"}
+        else:
+            next_ms = {"title": "Đủ điều kiện đóng hồ sơ", "eta": "Sẵn sàng đóng Case"}
+    else:
+        prev_ms = {
+            "title": f"Chặng hiện tại: {current_stage}",
+            "date": str(primary_shp.get("atd") or getattr(tc_doc, "modified", ""))[:10],
+        }
+        next_ms = {
+            "title": f"Đích đến: {dest_label}",
+            "eta": (f"{shipment_summary['current_eta']} (Trễ +{delay_days} ngày)" if delay_days > 0 else (shipment_summary["current_eta"] or "Đang cập nhật")),
+        }
 
     overview_payload = {
         "status": "success",
@@ -2371,14 +2446,8 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
             "current_stage": current_stage,
             "current_index": current_idx,
             "stages": stages,
-            "previous_milestone": {
-                "title": f"Chặng hiện tại: {current_stage}",
-                "date": str(primary_shp.get("atd") or getattr(tc_doc, "modified", ""))[:10],
-            },
-            "next_milestone": {
-                "title": f"Đích đến: {dest_label}",
-                "eta": (f"{shipment_summary['current_eta']} (Trễ +{delay_days} ngày)" if delay_days > 0 else (shipment_summary["current_eta"] or "Đang cập nhật")),
-            },
+            "previous_milestone": prev_ms,
+            "next_milestone": next_ms,
         },
         "overall_health": {
             "status": health_status,
@@ -2393,6 +2462,7 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
         "warehouse_readiness": warehouse_readiness,
         "open_exceptions": open_exceptions,
         "upcoming_actions": upcoming_actions,
+        "action_items": get_case_action_items(cid, include_completed=True) if get_case_action_items else [],
         "related_erp_documents": related_docs,
         "responsibility_matrix": raci,
         "activity_timeline": timeline,
@@ -2410,6 +2480,10 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
             ],
         },
     }
+    from logistics_wizard.case_actions import next_steps
+    overview_payload["next_steps"] = next_steps(overview_payload)
+    if not include_ai_digest:
+        return overview_payload
     try:
         from logistics_wizard.trade_case_ai import generate_executive_case_digest
         cache_obj = frappe.cache() if (frappe and callable(getattr(frappe, "cache", None))) else getattr(frappe, "cache", None)
@@ -2421,7 +2495,7 @@ def _build_live_trade_case_overview(tc_doc, available_cases):
 
 
 @frappe.whitelist(allow_guest=False)
-def get_trade_case_overview_data(case_id=None):
+def get_trade_case_overview_data(case_id=None, include_ai_digest=True):
     """
     Central Operating Dossier API: Aggregates on-the-fly status across Shipment, Documents,
     Customs, Costs, Warehouse, Exceptions, and Stage-Gate checks without data duplication.
@@ -2432,7 +2506,7 @@ def get_trade_case_overview_data(case_id=None):
         available = get_trade_case_list()
         selected = case_id or (available[0]['case_id'] if available else None)
         if not selected: frappe.throw('Không có Trade Case được phép đọc.', frappe.PermissionError)
-        return _build_live_trade_case_overview(case(selected), available)
+        return _build_live_trade_case_overview(case(selected), available, include_ai_digest=bool(frappe.utils.cint(include_ai_digest)))
     available_cases = get_trade_case_list()
     selected_case_id = case_id or (available_cases[0]["case_id"] if available_cases else "IMP-2026-001")
 
@@ -2446,7 +2520,7 @@ def get_trade_case_overview_data(case_id=None):
     ):
         try:
             tc_doc = frappe.get_doc("Trade Case", selected_case_id)
-            return _build_live_trade_case_overview(tc_doc, available_cases)
+            return _build_live_trade_case_overview(tc_doc, available_cases, include_ai_digest=bool(frappe.utils.cint(include_ai_digest)))
         except Exception as exc:
             logger.exception("Live Trade Case overview aggregation failed for %s", selected_case_id)
             frappe.throw(_("Không thể tổng hợp dữ liệu Trade Case {0}: {1}").format(selected_case_id, exc))
@@ -3170,24 +3244,138 @@ def get_trade_case_detail(case_id=None):
 
 
 @frappe.whitelist(allow_guest=False, methods=['POST'])
-def close_trade_case(case_id=None):
+def close_trade_case(case_id=None, override_reason=None):
     """
     Validates stage gates and attempts to close the specified Trade Case.
+    Managers (Administrator / System Manager / Logistics Manager) may override with an audited reason.
     """
     from logistics_wizard.stage_gate import live, evaluate
     if not case_id:
         return dict(success=False,can_close=False,message='Mã Case ID là bắt buộc.')
     if not live():
         return dict(success=False,can_close=False,message='Không có runtime DB thực để đóng Case.',reasons=['Không có runtime DB thực để đóng Case.'])
-    from logistics_wizard.exception_engine.operations import case
+    from logistics_wizard.exception_engine.operations import case, is_manager
     doc = case(case_id, lock=True)
     doc.check_permission('write')
     result = evaluate(doc, lock=True)
+    overridden = False
+    clean_override = str(override_reason or '').strip()
     if not result['can_close']:
-        frappe.throw('Không thể đóng Case: '+'; '.join(result['reasons']),frappe.ValidationError)
-    doc.close_case()
-    doc.save()
-    return dict(success=True,can_close=True,message=f'Hồ sơ {doc.name} đã đóng.',validation=result)
+        if not clean_override:
+            frappe.throw('Không thể đóng Case: '+'; '.join(result['reasons']),frappe.ValidationError)
+        if not is_manager():
+            frappe.throw('Chỉ System Manager hoặc Logistics Manager mới có quyền override Stage Gate.', frappe.PermissionError)
+        overridden = True
+    flags = getattr(doc, 'flags', None)
+    if flags is None:
+        from types import SimpleNamespace
+        doc.flags = SimpleNamespace()
+        flags = doc.flags
+    if overridden:
+        flags.stage_gate_override = True
+    try:
+        doc.close_case()
+        doc.save()
+    finally:
+        if overridden:
+            flags.stage_gate_override = False
+    if overridden:
+        doc.add_comment('Comment', text=f"[STAGE GATE OVERRIDE by {frappe.session.user}] Bỏ qua cảnh báo ({'; '.join(result['reasons'])}). Lý do: {clean_override}")
+    return dict(success=True,can_close=True,overridden=overridden,override_reason=clean_override if overridden else None,message=f'Hồ sơ {doc.name} đã đóng.' + (' (Manager Override)' if overridden else ''),validation=result)
+
+
+_ACTION_ALERT_TARGET_MAP = {
+    "Cost Variance": ("cost", "Mở Bảng Chi Phí", None),
+    "Cost Not Finalized": ("cost", "Mở Bảng Chi Phí", None),
+    "Customs Hold": ("customs", "Mở Tờ Khai Hải Quan", "Customs Declaration"),
+    "Customs Overdue": ("customs", "Mở Tờ Khai Hải Quan", "Customs Declaration"),
+    "Warehouse Discrepancy": ("warehouse", "Mở Phiếu Nhập Kho", "Trade Warehouse Receipt"),
+    "Warehouse Not Ready": ("warehouse", "Mở Phiếu Nhập Kho", "Trade Warehouse Receipt"),
+    "Missing Document": ("documents", "Mở Chứng Từ Thiếu", "Trade Document"),
+    "ETA Delay": ("tracking", "Theo Dõi Lô Hàng", None),
+    "Carrier Rolled Cargo": ("tracking", "Theo Dõi Lô Hàng", None),
+    "Route Deviation": ("tracking", "Theo Dõi Lô Hàng", None),
+    "Stale Tracking": ("tracking", "Theo Dõi Lô Hàng", None),
+    "Demurrage/Detention Risk": ("tracking", "Theo Dõi Lô Hàng", None),
+    "Network Failure": ("tracking", "Theo Dõi Lô Hàng", None),
+}
+
+
+def _resolve_action_alert_target(ex, doc_lookup=None):
+    """Map a Shipment Exception record to its direct operational resolution route."""
+    ex_id = ex.get("name") or ex.get("id") or ""
+    case_id = ex.get("trade_case") or ex.get("case_id") or ""
+    shp_id = ex.get("shipment_tracking") or ex.get("shipment_id") or ""
+    exc_type = (ex.get("exception_type") or "").strip()
+
+    target_tab, action_text, doctype = _ACTION_ALERT_TARGET_MAP.get(
+        exc_type, ("exception", "Xử Lý Sự Cố", None)
+    )
+
+    if target_tab == "cost" and case_id:
+        return {
+            "target_tab": "cost",
+            "target_route": ["trade-cost-dashboard"],
+            "target_options": {"case_id": case_id, "tab": "cost"},
+            "action_text": action_text,
+        }
+
+    if target_tab == "tracking" and shp_id:
+        return {
+            "target_tab": "tracking",
+            "target_route": ["shipment-tracking-hub"],
+            "target_options": {"shipment": shp_id, "tab": "tracking"},
+            "action_text": action_text,
+        }
+
+    if doctype and case_id:
+        matches = doc_lookup(doctype, case_id) if callable(doc_lookup) else []
+        if len(matches) == 1:
+            return {
+                "target_tab": target_tab,
+                "target_route": ["Form", doctype, matches[0]],
+                "target_options": {},
+                "action_text": action_text,
+            }
+        return {
+            "target_tab": target_tab,
+            "target_route": ["List", doctype, {"trade_case": case_id}],
+            "target_options": {},
+            "action_text": action_text,
+        }
+
+    if ex_id:
+        return {
+            "target_tab": "exception",
+            "target_route": ["Form", "Shipment Exception", ex_id],
+            "target_options": {},
+            "action_text": "Xử Lý Sự Cố",
+        }
+
+    return {
+        "target_tab": "overview",
+        "target_route": ["trade-case-overview"],
+        "target_options": {"case_id": case_id, "tab": "overview"} if case_id else {},
+        "action_text": "Mở Hồ Sơ Đơn",
+    }
+
+
+def _resolve_time_range_cutoff(time_range: str, now=None):
+    """Return SQL datetime cutoff string for executive dashboard time_range, or None for all."""
+    from datetime import datetime, timedelta
+    ref = now or datetime.now()
+    key = str(time_range or "30d").strip().lower()
+    if key == "all":
+        return None
+    if key in ("today", "1d", "24h"):
+        return ref.strftime("%Y-%m-%d 00:00:00")
+    if key == "7d":
+        return (ref - timedelta(days=7)).strftime("%Y-%m-%d 00:00:00")
+    if key == "90d":
+        return (ref - timedelta(days=90)).strftime("%Y-%m-%d 00:00:00")
+    if key == "ytd":
+        return f"{ref.year}-01-01 00:00:00"
+    return (ref - timedelta(days=30)).strftime("%Y-%m-%d 00:00:00")
 
 
 @frappe.whitelist(allow_guest=True)
@@ -3208,17 +3396,28 @@ def get_executive_dashboard_summary(time_range="30d"):
 
     if db_ready:
         try:
-            cases = frappe.get_all(
+            cutoff = _resolve_time_range_cutoff(time_range)
+            all_cases = frappe.get_all(
                 "Trade Case",
                 fields=[
                     "name", "case_title", "trade_type", "status", "current_stage",
                     "overall_health", "shipping_mode", "mode", "origin_port",
                     "destination_port", "order_amount", "document_readiness_pct",
                     "customs_cleared", "costs_finalized", "open_exceptions_count",
-                    "start_date", "actual_completion_date", "creation",
+                    "start_date", "actual_completion_date", "creation", "modified",
                 ],
                 order_by="modified desc",
             ) or []
+            if cutoff:
+                cases = [
+                    c for c in all_cases
+                    if c.get("status") not in ("Closed", "Cancelled", "Completed")
+                    or str(c.get("modified") or "") >= cutoff
+                ]
+            else:
+                cases = all_cases
+            case_ids = [c["name"] for c in cases]
+            case_scope = {"trade_case": ["in", case_ids]} if cutoff else {}
 
             total_cases = len(cases)
             active_cases = sum(1 for c in cases if c.get("status") not in ("Closed", "Cancelled", "Completed"))
@@ -3278,9 +3477,10 @@ def get_executive_dashboard_summary(time_range="30d"):
             in_transit_count = 0
             delayed_shipments = 0
             stale_shipments = 0
-            if frappe.db.exists("DocType", "Shipment Tracking"):
+            if frappe.db.exists("DocType", "Shipment Tracking") and (not cutoff or case_ids):
                 shps = frappe.get_all(
                     "Shipment Tracking",
+                    filters=case_scope,
                     fields=["name", "status", "delay_days", "is_stale"],
                 ) or []
                 in_transit_count = sum(1 for s in shps if s.get("status") in ("In Transit", "At Sea", "In Flight", "Customs Hold", "Dispatched"))
@@ -3289,16 +3489,20 @@ def get_executive_dashboard_summary(time_range="30d"):
 
             # 5. Documents & Customs metrics
             missing_docs_count = 0
-            if frappe.db.exists("DocType", "Trade Document"):
+            if frappe.db.exists("DocType", "Trade Document") and (not cutoff or case_ids):
+                doc_filters = {"status": ["in", ["Missing", "Expired"]], "is_mandatory": 1}
+                if cutoff:
+                    doc_filters["trade_case"] = ["in", case_ids]
                 missing_docs_count = int(
-                    frappe.db.count("Trade Document", filters={"status": ["in", ["Missing", "Expired"]], "is_mandatory": 1}) or 0
+                    frappe.db.count("Trade Document", filters=doc_filters) or 0
                 )
 
             customs_processing = 0
             customs_stuck = 0
-            if frappe.db.exists("DocType", "Customs Declaration"):
+            if frappe.db.exists("DocType", "Customs Declaration") and (not cutoff or case_ids):
                 cdecs = frappe.get_all(
                     "Customs Declaration",
+                    filters=case_scope,
                     fields=["workflow_status", "customs_lane", "processing_days"],
                 ) or []
                 customs_processing = sum(1 for d in cdecs if d.get("workflow_status") in ("Declared", "Processing"))
@@ -3317,10 +3521,13 @@ def get_executive_dashboard_summary(time_range="30d"):
             exp_act = 0.0
             waiting_cost_fin = 0
             cat_totals = {}
-            if frappe.db.exists("DocType", "Trade Cost Sheet"):
+            if frappe.db.exists("DocType", "Trade Cost Sheet") and (not cutoff or case_ids):
+                sheet_filters = {"docstatus": ["!=", 2]}
+                if cutoff:
+                    sheet_filters["trade_case"] = ["in", case_ids]
                 sheets = frappe.get_all(
                     "Trade Cost Sheet",
-                    filters={"docstatus": ["!=", 2]},
+                    filters=sheet_filters,
                     fields=["name", "trade_type", "total_estimated_cost", "total_actual_cost", "cost_finalization_status"],
                 ) or []
                 for sh in sheets:
@@ -3420,10 +3627,13 @@ def get_executive_dashboard_summary(time_range="30d"):
 
             # 8. Live Actionable Alerts directly from open Shipment Exceptions
             open_exc_rows = []
-            if frappe.db.exists("DocType", "Shipment Exception"):
+            if frappe.db.exists("DocType", "Shipment Exception") and (not cutoff or case_ids):
+                exc_filters = {"status": ["in", ["Open", "Investigating", "Acknowledged", "Pending Vendor", "Escalated"]]}
+                if cutoff:
+                    exc_filters["trade_case"] = ["in", case_ids]
                 open_exc_rows = frappe.get_all(
                     "Shipment Exception",
-                    filters={"status": ["in", ["Open", "Investigating", "Acknowledged", "Pending Vendor", "Escalated"]]},
+                    filters=exc_filters,
                     fields=["name", "trade_case", "shipment_tracking", "exception_type", "severity", "title", "description", "department"],
                     order_by="raised_at desc",
                     limit=10,
@@ -3431,9 +3641,21 @@ def get_executive_dashboard_summary(time_range="30d"):
             sev_order = {"critical": 0, "high": 1, "warning": 2, "info": 3}
             open_exc_rows.sort(key=lambda r: sev_order.get(str(r.get("severity") or "warning").lower(), 2))
 
+            def _lookup_case_doc(doctype, case_id):
+                if not frappe.db.exists("DocType", doctype):
+                    return []
+                return frappe.get_all(
+                    doctype,
+                    filters={"trade_case": case_id},
+                    pluck="name",
+                    order_by="modified desc",
+                    limit=2,
+                ) or []
+
             action_alerts = []
             for ex in open_exc_rows[:6]:
                 sev_l = str(ex.get("severity") or "warning").lower()
+                target = _resolve_action_alert_target(ex, doc_lookup=_lookup_case_doc)
                 action_alerts.append({
                     "id": ex["name"],
                     "case_id": ex.get("trade_case") or "",
@@ -3442,8 +3664,10 @@ def get_executive_dashboard_summary(time_range="30d"):
                     "badge_label": ex.get("exception_type") or "Cảnh báo",
                     "title": ex.get("title") or ex.get("exception_type") or ex["name"],
                     "description": ex.get("description") or "",
-                    "target_tab": "overview",
-                    "action_text": "Mở Hồ Sơ Đơn",
+                    "target_tab": target["target_tab"],
+                    "target_route": target["target_route"],
+                    "target_options": target["target_options"],
+                    "action_text": target["action_text"],
                 })
 
             return {
@@ -4248,6 +4472,8 @@ def ask_ai_copilot(
     request_id=None,
     forced_action=None,
     attachments=None,
+    business_task=None,
+    context_document=None,
 ):
     """
     Agentic 4-Branch Logistics AI Copilot entrypoint:
@@ -4267,6 +4493,8 @@ def ask_ai_copilot(
             request_id=request_id,
             forced_action=forced_action,
             attachments=attachments,
+            business_task=business_task,
+            context_document=context_document,
         )
     except Exception as exc:
         logger.exception("Failed in ask_ai_copilot: %s", exc)

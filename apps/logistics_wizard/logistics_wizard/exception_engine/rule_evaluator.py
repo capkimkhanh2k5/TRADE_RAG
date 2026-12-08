@@ -311,7 +311,7 @@ def evaluate_8_exception_rules(
     # RULE 7: Cost Not Finalized After Receiving / Delivery
     cost_fin = str(cost.get("cost_finalization_status") or "").upper()
     cargo_received = (
-        warehouse.get("receiving_status") in ("COMPLETED", "RECEIVED")
+        warehouse.get("warehouse_ready") or warehouse.get("receiving_status") in ("COMPLETED", "RECEIVED")
         or ship_status in ("Delivered", "Completed")
         or current_stage in ("Cost Finalization",)
     )
@@ -321,7 +321,7 @@ def evaluate_8_exception_rules(
                 "rule_code": "RULE_07_COST_NOT_FINALIZED",
                 "exception_type": "Cost Not Finalized",
                 "severity": "Warning",
-                "title": "Hàng đã nhập kho nhưng chưa hoàn tất phân bổ Landed Cost (LCV)",
+                "title": ("Hàng đã nhập kho nhưng chưa hoàn tất phân bổ Landed Cost (LCV)" if warehouse.get("stock_receipt_effective") else "Cần xác minh PR nhập kho và hoàn tất Landed Cost (LCV)"),
                 "description": f"Trạng thái chốt chi phí hiện tại: {cost_fin or 'IN PROGRESS'}. Cần đối soát hóa đơn và đồng bộ Landed Cost Voucher.",
                 "department": "Accounting",
                 "source_module": "Costing",
@@ -330,8 +330,41 @@ def evaluate_8_exception_rules(
         )
 
     # RULE 8: Warehouse Discrepancy OR Warehouse Not Ready on Arrival
-    if warehouse.get("discrepancy_alert"):
+    if warehouse.get("discrepancy_alert") and not warehouse.get("discrepancy_resolved"):
         sev = "Critical" if (float(warehouse.get("damaged_qty") or 0) > 0 or not warehouse.get("container_seal_intact", True)) else "High"
+        raw_det = str(warehouse.get("discrepancy_details") or "").strip()
+        import re as _re
+        def _num(key, fallback=None):
+            if warehouse.get(key) is not None:
+                return int(float(warehouse.get(key)))
+            m = _re.search(rf"{fallback or key}\s*:\s*(\d+(?:\.\d+)?)", raw_det, _re.IGNORECASE)
+            return int(float(m.group(1))) if m else None
+        exp_q = _num("expected_qty", "Expected")
+        rec_q = _num("received_qty", "Received")
+        mis_q = _num("missing_qty", "Missing")
+        dmg_q = _num("damaged_qty", "Damaged")
+        seal_broken = not warehouse.get("container_seal_intact", True) or ("SEAL" in raw_det.upper() and "BROKEN" in raw_det.upper())
+
+        issues = []
+        if mis_q and mis_q > 0:
+            issues.append(f"Thiếu {mis_q}")
+        if dmg_q and dmg_q > 0:
+            issues.append(f"Hư hỏng {dmg_q}")
+        if seal_broken:
+            issues.append("Rách/đứt niêm phong seal")
+        short_title = f"Bất thường nhập kho: {', '.join(issues)}" if issues else "Bất thường nhập kho: Chênh lệch kiểm đếm / hư hỏng"
+
+        detail_parts = []
+        if exp_q is not None:
+            detail_parts.append(f"Dự kiến: {exp_q}")
+        if rec_q is not None:
+            detail_parts.append(f"Thực nhận: {rec_q}")
+        if mis_q is not None:
+            detail_parts.append(f"Thiếu: {mis_q}")
+        if dmg_q is not None:
+            detail_parts.append(f"Hư hỏng: {dmg_q}")
+        clean_desc = (" · ".join(detail_parts) + ". Cần lập biên bản kho & hồ sơ bồi thường bảo hiểm.") if detail_parts else (raw_det or "Số lượng thực nhận không khớp chứng từ.")
+
         triggered.append(
             {
                 "rule_code": "RULE_08_WAREHOUSE_DISCREPANCY",
@@ -340,8 +373,8 @@ def evaluate_8_exception_rules(
                 "reference_name": warehouse.get("receipt_name"),
                 "exception_type": "Warehouse Discrepancy",
                 "severity": sev,
-                "title": f"Bất thường nhập kho: {warehouse.get('discrepancy_details') or 'Chênh lệch số lượng/hư hỏng'}",
-                "description": warehouse.get("discrepancy_details") or "Số lượng thực nhận không khớp chứng từ.",
+                "title": short_title,
+                "description": clean_desc,
                 "department": "Warehouse",
                 "source_module": "Warehouse",
                 "due_date": str(today_dt + timedelta(days=1)),
@@ -405,7 +438,7 @@ def compute_trade_case_health(
         critical_reasons.append("Tờ khai Hải quan phân Luồng Đỏ (Kiểm hóa 100%)")
     if customs.get("clearance_status") == "REJECTED":
         critical_reasons.append("Tờ khai Hải quan bị từ chối")
-    if warehouse.get("discrepancy_alert"):
+    if warehouse.get("discrepancy_alert") and not warehouse.get("discrepancy_resolved"):
         critical_reasons.append("Phát hiện chênh lệch/hư hỏng hàng hóa khi nhập kho")
     delay_days = max([int(s.get('delay_days') or 0) for s in sigs.get('shipments', [shipment])] or [0])
     if delay_days >= int(cfg.get('eta_critical_days', 3)):

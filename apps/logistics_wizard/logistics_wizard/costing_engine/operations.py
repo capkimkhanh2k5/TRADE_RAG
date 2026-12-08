@@ -116,6 +116,13 @@ def receipt_links(doc):
     if not links:
         frappe.throw("No linked Submitted Purchase Receipt / stock-updating Purchase Invoice. Orders are not allocation evidence.")
     for kind, name in sorted(links):
+        if kind == "Purchase Receipt":
+            from logistics_wizard.warehouse_engine.discrepancy import status as recovery_status
+            for receipt_name in frappe.get_all("Trade Warehouse Receipt", filters={"trade_case":doc.trade_case,"purchase_receipt":name}, pluck="name"):
+                receipt = permission(frappe.get_doc("Trade Warehouse Receipt", receipt_name))
+                if receipt.discrepancy_alert:
+                    recovery = recovery_status(receipt)
+                    if not recovery["verified"]:frappe.throw("Chưa thể phân bổ LCV: "+recovery["reason"])
         source = permission(frappe.get_doc(kind,name))
         if source.docstatus != 1 or source.company != doc.company or source.get("is_return"):
             frappe.throw(f"{kind} {name}: require a non-return Submitted receipt in this company.")
@@ -156,6 +163,94 @@ def receipt_items(doc):
     return output
 
 
+def _cost_invoice_keys(doc):
+    keys = set()
+    fields = ['name', 'company', 'supplier', 'bill_no']
+    linked = [frappe.db.get_value('Purchase Invoice', r.document_name, fields, as_dict=True)
+        for r in (doc.get('document_links') or [])
+        if r.is_active and r.document_type == 'Purchase Invoice' and r.document_name]
+    for row in doc.get('cost_items') or []:
+        ref = str(row.get('invoice_number') or '').strip()
+        if row.status == 'Cancelled' or not ref:
+            continue
+        supplier = row.get('service_provider')
+        named = frappe.db.get_value('Purchase Invoice', ref, fields, as_dict=True)
+        if named and (named.company != doc.company or (supplier and supplier != named.supplier)):
+            frappe.throw('Purchase Invoice không khớp công ty hoặc nhà cung cấp của chi phí.')
+        matches = {pi.name: pi for pi in linked + [named] if pi and pi.company == doc.company
+            and ref in (pi.name, str(pi.bill_no or '').strip()) and (not supplier or supplier == pi.supplier)}
+        if len(matches) > 1:
+            frappe.throw('Cần xác định duy nhất Purchase Invoice cho hóa đơn chi phí ' + ref)
+        if matches:
+            pi = next(iter(matches.values()))
+            keys.add(('Purchase Invoice', pi.name))
+            if pi.bill_no:
+                keys.add(('Supplier Invoice', pi.supplier, str(pi.bill_no).strip()))
+        elif supplier:
+            keys.add(('Supplier Invoice', supplier, ref))
+        else:
+            frappe.throw('Cần Purchase Invoice hoặc nhà cung cấp và số hóa đơn để kiểm tra vốn hóa trùng.')
+    return keys
+
+
+def _check_double_capitalization(doc, links=None, submitting=False):
+    """Block re-allocating or re-capitalizing cost rows/invoices already capitalized by another Submitted LCV."""
+    if doc.get('trade_type') != 'Import':
+        return
+    links_set = set(links if links is not None else receipt_links(doc))
+    old_name = doc.get('landed_cost_voucher')
+    old_docstatus = frappe.db.get_value('Landed Cost Voucher', old_name, 'docstatus') if old_name else None
+    if old_name and old_docstatus == 1 and not submitting:
+        old_lcv = permission(frappe.get_doc('Landed Cost Voucher', old_name))
+        lcv_links = {(r.receipt_document_type, r.receipt_document) for r in old_lcv.purchase_receipts}
+        if links_set != lcv_links:
+            frappe.throw(
+                f"LCV {old_name} đã duyệt và vốn hóa chi phí cho {sorted(n for _, n in lcv_links)}; "
+                "không thêm phiếu nhập bổ sung để phân bổ lại cùng bộ chi phí."
+            )
+        return
+    # A locking read sees the winner's commit even if this request already has an older snapshot.
+    other_sheets = frappe.db.sql('''
+        SELECT sheet.name, sheet.landed_cost_voucher
+        FROM `tabTrade Cost Sheet` sheet
+        INNER JOIN `tabLanded Cost Voucher` lcv ON lcv.name = sheet.landed_cost_voucher
+        WHERE sheet.company = %s AND sheet.name != %s AND lcv.docstatus = 1
+        ORDER BY sheet.name
+    ''' + (' FOR UPDATE' if submitting else ''), (doc.company, doc.name or ''), as_dict=True)
+    active_invoices = _cost_invoice_keys(doc)
+    for sh in other_sheets:
+        other = frappe.get_doc('Trade Cost Sheet', sh['name'], for_update=submitting)
+        if active_invoices & _cost_invoice_keys(other):
+            frappe.throw(
+                'Hóa đơn chi phí đã được vốn hóa trong một LCV đã duyệt; '
+                "không vốn hóa trùng cho phiếu nhập kho bổ sung."
+            )
+
+
+def before_lcv_submit(lcv, method=None):
+    names = frappe.get_all('Trade Cost Sheet', filters={'landed_cost_voucher': lcv.name}, pluck='name')
+    prefix = 'Trade Cost Sheet '
+    sources = {row.description[len(prefix):] for row in (lcv.get('taxes') or [])
+        if str(row.description or '').startswith(prefix)}
+    if sources and sources != set(names):
+        frappe.throw('LCV chưa liên kết đúng Cost Sheet nguồn; tạo hoặc cập nhật bản nháp từ Cost Sheet.')
+    if not names:
+        return
+    # Serialize the final check through commit; separate Drafts may share cost sources across Cases/POs.
+    frappe.db.get_value('Company', lcv.company, 'name', for_update=True)
+    actor = frappe.session.user
+    try:
+        frappe.set_user('Administrator')
+        for name in sorted(names):
+            doc = frappe.get_doc('Trade Cost Sheet', name, for_update=True)
+            if (doc.company != lcv.company or doc.trade_type != 'Import'
+                    or doc.landed_cost_voucher != lcv.name or doc.docstatus == 2 or doc.status == 'Cancelled'):
+                frappe.throw('LCV không khớp công ty hoặc loại hình Cost Sheet.')
+            _check_double_capitalization(doc, submitting=True)
+    finally:
+        frappe.set_user(actor)
+
+
 def preview(doc, rule=None, custom_weights=None):
     from logistics_wizard.costing_engine.allocation_engine import normalize_rule_name, hare_niemeyer_allocation, derive_item_basis
     if doc.status=='Cancelled':
@@ -166,6 +261,7 @@ def preview(doc, rule=None, custom_weights=None):
     if isinstance(custom_weights,str):
         custom_weights=frappe.parse_json(custom_weights)
     rows=receipt_items(doc)
+    _check_double_capitalization(doc, {(r['receipt_document_type'], r['receipt_document']) for r in rows})
     financial=totals(doc)
     for row in doc.cost_items:
         if row.status != "Cancelled" and number(row.actual_cost)>0 and row.status not in ("Verified","Allocated"):
@@ -245,8 +341,55 @@ def summary(doc):
     if doc.trade_type=='Export' and doc.status=='Finalized' and export_profit(doc)['evidence_complete'] and rollup['costs_verified']==rollup['invoices_total']:
         rollup['cost_finalization_status']='FINALIZED'
     variance,pct=calculate_variance(financial['estimated_cost'],financial['actual_cost'])
+    precision=financial['precision']
+    rate=Decimal(str(financial['conversion_rate'] or 1))
+    base_po_dec=Decimal(str(doc.total_purchase_value or 0))*rate
+    received_base=Decimal(0)
+    has_received_goods=False
+    if doc.trade_type=='Import':
+        prior_log = list(getattr(frappe.local, 'message_log', None) or []) if frappe and hasattr(frappe, 'local') else []
+        try:
+            has_candidate_link = any(
+                r.is_active and r.document_type in ('Purchase Receipt', 'Purchase Invoice') and r.document_name
+                for r in (doc.get('document_links') or [])
+            ) or bool(frappe.db.get_value('Trade Warehouse Receipt', {'trade_case': doc.trade_case}, 'purchase_receipt'))
+            if has_candidate_link:
+                rec_rows=receipt_items(doc)
+                if rec_rows:
+                    has_received_goods=True
+                    received_base=sum((Decimal(str(r.get('base_amount') or 0)) for r in rec_rows), Decimal(0))
+        except frappe.ValidationError:
+            if frappe and hasattr(frappe, 'local'):
+                frappe.local.message_log = prior_log
+            if evidence.get('lcv_id') and evidence.get('lcv_docstatus')==1:
+                lcv_doc=frappe.get_doc('Landed Cost Voucher', evidence['lcv_id'])
+                if lcv_doc.items:
+                    has_received_goods=True
+                    received_base=sum((Decimal(str(r.amount or 0)) for r in lcv_doc.items), Decimal(0))
+    received_goods_value=money(received_base/rate, precision) if has_received_goods else 0.0
+    base_received_value=money(received_base, precision) if has_received_goods else 0.0
+    base_act_dec=Decimal(str(financial['base_actual_cost'] or 0))
+    base_est_dec=Decimal(str(financial['base_estimated_cost'] or 0))
+    if evidence.get('stock_cost_effective') and has_received_goods:
+        base_cap_dec=received_base+base_act_dec
+        base_capitalized=money(base_cap_dec, precision)
+        capitalized=money(base_cap_dec/rate, precision)
+        actual_landed=capitalized
+    elif has_received_goods:
+        base_capitalized=None
+        capitalized=None
+        proj_base=received_base+(base_act_dec if base_act_dec>0 else base_est_dec)
+        actual_landed=money(proj_base/rate, precision)
+    else:
+        base_capitalized=None
+        capitalized=None
+        act_or_est=financial['actual_cost'] if float(financial['actual_cost'] or 0)>0 else financial['estimated_cost']
+        actual_landed=money(Decimal(str(doc.total_purchase_value or 0))+Decimal(str(act_or_est or 0)), precision)
     return {**financial,**rollup,**evidence,'currency':doc.currency,'purchase_value':doc.total_purchase_value,
-        'variance_amount':variance,'variance_pct':pct,'actual_landed_cost':money(doc.total_purchase_value+financial['actual_cost'],financial['precision'])}
+        'base_purchase_value':money(base_po_dec, precision),'has_received_goods':has_received_goods,
+        'received_goods_value':received_goods_value,'base_received_value':base_received_value,
+        'capitalized_landed_cost':capitalized,'base_capitalized_landed_cost':base_capitalized,
+        'variance_amount':variance,'variance_pct':pct,'actual_landed_cost':actual_landed}
 
 
 def export_profit(doc):
@@ -314,7 +457,17 @@ def sync(doc, rule=None, custom_weights=None, preview_token=None):
     for field in ('purchase_receipts','taxes','items'):
         lcv.set(field,[])
     for kind,name in receipt_links(doc):
-        lcv.append('purchase_receipts',{'receipt_document_type':kind,'receipt_document':name})
+        src = permission(frappe.get_doc(kind, name))
+        grand = src.get('base_grand_total')
+        if grand is None:
+            grand = src.get('grand_total') or 0
+        lcv.append('purchase_receipts', {
+            'receipt_document_type': kind,
+            'receipt_document': name,
+            'supplier': src.get('supplier'),
+            'posting_date': src.get('posting_date'),
+            'grand_total': money(number(grand), result['precision']),
+        })
     charges={}
     configured=frappe.get_cached_value('Company',doc.company,'expenses_included_in_valuation')
     for row in doc.cost_items:
@@ -392,7 +545,7 @@ def validate_sheet(doc):
     if old and old.landed_cost_voucher and frappe.db.get_value('Landed Cost Voucher',old.landed_cost_voucher,'docstatus')==1:
         def fingerprint(sheet):
             return json.dumps({'header':[sheet.get(k) for k in ('trade_case','company','currency','conversion_rate','allocation_rule','landed_cost_voucher')],
-                'costs':[[r.get(k) for k in ('cost_type','currency','exchange_rate','estimated_cost','actual_cost','expense_account','status')] for r in sheet.cost_items],
+                'costs':[[r.get(k) for k in ('cost_type','currency','exchange_rate','estimated_cost','actual_cost','expense_account','status','service_provider','invoice_number')] for r in sheet.cost_items],
                 'links':receipt_links(sheet)},sort_keys=True,default=str)
         if fingerprint(old)!=fingerprint(doc):
             frappe.throw('Cancel/amend the Submitted LCV before changing allocation inputs.')
@@ -448,3 +601,5 @@ def _sync_linked_lcv_caches(lcv):
         if not data['stock_cost_effective'] and doc.status=='Finalized':
             frappe.db.set_value('Trade Cost Sheet',name,'status','Verified',update_modified=False)
         frappe.db.set_value('Trade Case',doc.trade_case,'costs_finalized',int(data['cost_finalization_status']=='FINALIZED'),update_modified=False)
+        from logistics_wizard.workflow_events import notify
+        notify(doc.trade_case, 'cost_updated', lcv=lcv.name, cost_status=data['cost_finalization_status'])

@@ -2,3 +2,4 @@
 
 [post_model_sync]
 logistics_wizard.patches.v1_0.update_trade_case_naming_series
+logistics_wizard.patches.v1_0.create_logistics_manager_role

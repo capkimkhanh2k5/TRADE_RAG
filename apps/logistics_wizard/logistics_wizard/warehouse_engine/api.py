@@ -224,15 +224,66 @@ def _warehouse_status(cid, rec):
                             "purchase_receipt_verification": "UNVERIFIED"}
         context = {
             "trade_type": case.get("trade_type"),
+            "company": case.get("company"),
             "purchase_order": po_name if po_readable else None,
             "permissions": {"write": can_write, "read_pr": read_pr,
                 "create_pr": bool(can_write and import_case and po_readable and frappe.has_permission("Purchase Receipt", ptype="create")),
                 "link_pr": bool(can_write and import_case and po_readable and frappe.has_permission("Purchase Receipt", ptype="read"))},
         }
         precision = max(doc.precision("expected_qty"), doc.precision("received_qty"))
+        if import_case:
+            from .purchase_receipt import case_purchase_receipts
+            context["case_purchase_receipts"] = case_purchase_receipts(cid, {**rec, **verification})
+    recovery = {}
+    stock_uom = rec.get("resolution_stock_uom") or None
+    po_remaining_qty = None
+    po_unreceived_qty = None
+    po_status = None
+    resolution_evidence_name = None
+    attached_files = []
+    if _FRAPPE_RUNTIME:
+        if po_name and po_readable:
+            po_status = frappe.db.get_value("Purchase Order", po_name, "status")
+            po_items_meta = frappe.get_all(
+                "Purchase Order Item",
+                filters={"parent": po_name},
+                fields=["stock_uom", "qty", "received_qty", "conversion_factor"],
+            )
+            if len(po_items_meta) == 1:
+                p0 = po_items_meta[0]
+                stock_uom = stock_uom or p0.get("stock_uom")
+                po_unreceived_qty = max(float(p0.get("qty") or 0) - float(p0.get("received_qty") or 0), 0.0) * float(p0.get("conversion_factor") or 1)
+                po_remaining_qty = 0.0 if po_status == "Closed" else po_unreceived_qty
+        if rec.get("resolution_evidence"):
+            resolution_evidence_name = frappe.db.get_value("File", rec.get("resolution_evidence"), "file_name")
+        attached_files = frappe.get_all(
+            "File",
+            filters={"attached_to_doctype": "Trade Warehouse Receipt", "attached_to_name": rec.get("name")},
+            fields=["name", "file_name"],
+            order_by="creation desc",
+        )
+        if rec.get("discrepancy_alert"):
+            from .discrepancy import status as recovery_status
+            recovery = recovery_status(rec)
+            if po_status == "Closed":
+                po_remaining_qty = 0.0
+            elif recovery.get("po_remaining_qty") is not None:
+                po_remaining_qty = recovery.get("po_remaining_qty")
+    recovered = bool(recovery.get("verified"))
     return {
         **context,
         **verification,
+        "stock_uom": stock_uom,
+        "po_status": po_status,
+        "po_remaining_qty": po_remaining_qty,
+        "po_unreceived_qty": po_unreceived_qty,
+        "resolution_evidence": rec.get("resolution_evidence"),
+        "resolution_evidence_name": resolution_evidence_name,
+        "attached_evidence_files": attached_files,
+        "discrepancy_resolution": recovery,
+        "discrepancy_resolved": recovered,
+        "warehouse_ready": bool(verification.get("stock_receipt_effective") and
+                                (recovered or (status == "COMPLETED" and not rec.get("discrepancy_alert")))),
         "inspection_completed": status == "COMPLETED",
         "case_id": cid,
         "has_receipt": True,
@@ -262,12 +313,15 @@ def _warehouse_status(cid, rec):
     }
 
 
+_UNSET = object()
+
+
 @_frappe_whitelist(write=True)
 def schedule_warehouse_receiving(
     case_id: str,
     warehouse: str,
     expected_arrival: Optional[str] = None,
-    expected_qty: Optional[float] = None,
+    expected_qty: Any = _UNSET,
     space_reserved: Optional[int] = None,
     receiving_team: Optional[str] = None,
     shipment_tracking: Optional[str] = None,
@@ -284,8 +338,9 @@ def schedule_warehouse_receiving(
     if not cid:
         return {"success": False, "error": "Trade Case ID là bắt buộc."}
 
+    has_expected_qty = expected_qty is not _UNSET
     try:
-        if expected_qty is not None:
+        if has_expected_qty:
             expected_qty = validate_warehouse_quantity(expected_qty, "expected_qty")
     except Exception as exc:
         return {"success": False, "error": str(exc)}
@@ -312,8 +367,8 @@ def schedule_warehouse_receiving(
         doc.warehouse = warehouse
         if expected_arrival is not None:
             doc.expected_arrival = expected_arrival
-        if expected_qty is not None or not existing_name:
-            doc.expected_qty = expected_qty if expected_qty is not None else 0
+        if has_expected_qty or not existing_name:
+            doc.expected_qty = expected_qty if has_expected_qty else 0
         if space_reserved is not None or not existing_name:
             doc.space_reserved = int(space_reserved or 0) if space_reserved is not None else 1
         if receiving_team is not None:
@@ -338,8 +393,8 @@ def schedule_warehouse_receiving(
         raw["warehouse"] = warehouse
         if expected_arrival is not None:
             raw["expected_arrival"] = expected_arrival
-        if expected_qty is not None or not existing:
-            raw["expected_qty"] = expected_qty if expected_qty is not None else 0
+        if has_expected_qty or not existing:
+            raw["expected_qty"] = expected_qty if has_expected_qty else 0
         if space_reserved is not None or not existing:
             raw["space_reserved"] = int(space_reserved or 0) if space_reserved is not None else 1
         if receiving_team is not None:

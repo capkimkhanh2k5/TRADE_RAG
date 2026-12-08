@@ -1,7 +1,7 @@
 # CLIProxyAPI trong stack aiagent-rag
 
 CLIProxyAPI chạy thành service `cliproxyapi` cùng Compose project `aiagent-rag`.
-Image nền chính thức được khóa ở `eceasy/cli-proxy-api:v8.0.29`; Dockerfile chỉ
+Image nền chính thức được khóa ở `eceasy/cli-proxy-api:v8.1.17`; Dockerfile chỉ
 thêm `curl` để healthcheck `/healthz`. Service không phụ thuộc PostgreSQL.
 
 Từ thư mục `frappe-bench`:
@@ -82,4 +82,4 @@ PostgreSQL của stack. Sao lưu `local/` và volume auth trước khi chuyển 
 
 Nguồn: [Docker Compose chính thức](https://help.router-for.me/docker/docker-compose),
 [Web UI](https://github.com/router-for-me/Cli-Proxy-API-Management-Center),
-[release v8.0.29](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.0.29).
+[release v8.1.17](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.1.17).

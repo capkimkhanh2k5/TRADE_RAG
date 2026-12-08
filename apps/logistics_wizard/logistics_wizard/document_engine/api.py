@@ -18,7 +18,7 @@ Implements Section 3.1 contract from docs/todoTradeCase.md:
 """
 
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 try:
     import frappe
@@ -469,6 +469,178 @@ def scheduled_check_expiring_documents(as_of_date: Optional[str] = None) -> Dict
     }
 
 
+def _auth_whitelist():
+    if frappe and hasattr(frappe, "whitelist"):
+        return frappe.whitelist()
+    return lambda fn: fn
+
+
+@_auth_whitelist()
+def advise_case_document_checklist_ai(
+    case_id: str,
+    *,
+    case_facts: Optional[Dict[str, Any]] = None,
+    client_fn: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Authenticated endpoint advising missing/conditional trade documents for a Trade Case."""
+    if not case_id:
+        raise ValueError("Thiếu case_id.")
+
+    facts = dict(case_facts) if case_facts is not None else None
+    if facts is None:
+        if is_frappe_db_ready():
+            if hasattr(frappe, "has_permission") and not frappe.has_permission("Trade Case", "read", case_id):
+                frappe.throw("Bạn không có quyền xem Trade Case này.", frappe.PermissionError)
+            case_doc = frappe.get_doc("Trade Case", case_id)
+            docs = _fetch_case_documents(case_id)
+            facts = {
+                "case_id": case_id,
+                "trade_type": getattr(case_doc, "trade_type", ""),
+                "incoterm": getattr(case_doc, "incoterm", ""),
+                "shipping_mode": getattr(case_doc, "shipping_mode", "") or getattr(case_doc, "mode", ""),
+                "origin_country": getattr(case_doc, "origin_country", ""),
+                "destination_country": getattr(case_doc, "destination_country", ""),
+                "existing_documents": [
+                    {
+                        "document_code": d.get("document_code"),
+                        "document_name": d.get("document_name"),
+                        "status": d.get("status"),
+                        "is_mandatory": d.get("is_mandatory"),
+                    }
+                    for d in docs
+                ],
+            }
+        else:
+            facts = {"case_id": case_id, "existing_documents": _fetch_case_documents(case_id)}
+
+    if client_fn is None:
+        from logistics_wizard.copilot_engine.agent_client import advise_document_checklist
+
+        client_fn = advise_document_checklist
+
+    return client_fn(facts)
+
+
+@_auth_whitelist()
+def add_case_documents_from_ai(
+    case_id: str,
+    documents: Any,
+    *,
+    case_status: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Create missing Required Trade Document checklist items selected by user (human-in-the-loop)."""
+    import json as _json
+
+    cid = str(case_id or "").strip()
+    if not cid:
+        return {"ok": False, "error": "Thiếu mã hồ sơ Trade Case."}
+
+    parsed = documents
+    if isinstance(documents, str):
+        try:
+            parsed = _json.loads(documents)
+        except Exception:
+            return {"ok": False, "error": "Danh sách chứng từ không hợp lệ."}
+    if not isinstance(parsed, list) or not parsed:
+        return {"ok": False, "error": "Chưa có chứng từ nào được chọn."}
+
+    valid_categories = {"Commercial", "Transport", "Customs", "Compliance"}
+    existing_docs = _fetch_case_documents(cid)
+    existing_codes = {str(d.get("document_code") or "").strip().upper() for d in existing_docs if d.get("document_code")}
+
+    created: List[Dict[str, Any]] = []
+    skipped_codes: List[str] = []
+
+    if is_frappe_db_ready():
+        if hasattr(frappe, "session", None) and getattr(frappe.session, "user", "Guest") == "Guest":
+            frappe.throw("Vui lòng đăng nhập để cập nhật checklist chứng từ.", frappe.PermissionError)
+        if not frappe.db.exists("Trade Case", cid):
+            return {"ok": False, "error": f"Không tìm thấy Trade Case {cid}."}
+        if hasattr(frappe, "has_permission"):
+            if not frappe.has_permission("Trade Case", "write", cid) or not frappe.has_permission("Trade Document", "create"):
+                frappe.throw("Bạn không có quyền thêm chứng từ vào hồ sơ này.", frappe.PermissionError)
+        tc_doc = frappe.get_doc("Trade Case", cid)
+        if getattr(tc_doc, "status", "") in ("Closed", "Completed", "Cancelled"):
+            return {"ok": False, "error": "Hồ sơ đã đóng/hủy; không thể thêm chứng từ mới."}
+        trade_type = str(getattr(tc_doc, "trade_type", "Import") or "Import")
+        for item in parsed[:20]:
+            if not isinstance(item, dict):
+                continue
+            code = str(item.get("document_code") or "").strip().upper()[:32]
+            name = str(item.get("document_name") or code).strip()[:140]
+            if not code or not name:
+                continue
+            if code in existing_codes:
+                skipped_codes.append(code)
+                continue
+            prio = str(item.get("priority") or "").strip().lower()
+            cat = str(item.get("category") or "").strip()
+            if cat not in valid_categories:
+                cat = "Compliance" if ("CO" in code or "CERT" in code or "LICENSE" in code) else "Commercial"
+            doc = frappe.get_doc(
+                {
+                    "doctype": "Trade Document",
+                    "trade_case": cid,
+                    "trade_type": trade_type,
+                    "document_code": code,
+                    "document_name": name,
+                    "category": cat,
+                    "is_mandatory": 1 if prio == "mandatory" else 0,
+                    "status": "Required",
+                    "remarks": str(item.get("reason") or "")[:300],
+                }
+            )
+            doc.insert()
+            existing_codes.add(code)
+            created.append({"name": doc.name, "document_code": code, "document_name": name})
+        if created:
+            sync_trade_case_document_metrics(cid)
+        return {
+            "ok": True,
+            "case_id": cid,
+            "created_count": len(created),
+            "created": created,
+            "skipped_codes": skipped_codes,
+        }
+
+    # Standalone in-memory fallback
+    if str(case_status or "") in ("Closed", "Completed", "Cancelled"):
+        return {"ok": False, "error": "Hồ sơ đã đóng/hủy; không thể thêm chứng từ mới."}
+    for item in parsed[:20]:
+        if not isinstance(item, dict):
+            continue
+        code = str(item.get("document_code") or "").strip().upper()[:32]
+        name = str(item.get("document_name") or code).strip()[:140]
+        if not code or not name:
+            continue
+        if code in existing_codes:
+            skipped_codes.append(code)
+            continue
+        prio = str(item.get("priority") or "").strip().lower()
+        cat = str(item.get("category") or "").strip()
+        if cat not in valid_categories:
+            cat = "Compliance" if ("CO" in code or "CERT" in code) else "Commercial"
+        saved = in_memory_document_store.save(
+            {
+                "trade_case": cid,
+                "document_code": code,
+                "document_name": name,
+                "category": cat,
+                "is_mandatory": 1 if prio == "mandatory" else 0,
+                "status": "Required",
+            }
+        )
+        existing_codes.add(code)
+        created.append({"name": saved["name"], "document_code": code, "document_name": name})
+    return {
+        "ok": True,
+        "case_id": cid,
+        "created_count": len(created),
+        "created": created,
+        "skipped_codes": skipped_codes,
+    }
+
+
 __all__ = [
     "get_case_documents_status",
     "get_case_documents_list",
@@ -478,4 +650,6 @@ __all__ = [
     "sync_trade_case_document_metrics",
     "on_trade_case_after_insert",
     "scheduled_check_expiring_documents",
+    "advise_case_document_checklist_ai",
+    "add_case_documents_from_ai",
 ]

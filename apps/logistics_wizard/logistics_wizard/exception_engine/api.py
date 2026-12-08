@@ -730,7 +730,7 @@ def get_case_action_items(case_id: str, include_completed: bool = False) -> List
         rows = frappe.get_all(
             "Trade Action Item",
             filters=filters,
-            fields=["name", "action_title", "department", "owner_name", "owner_user", "due_date", "priority", "status", "shipment_exception"],
+            fields=["name", "action_title", "department", "owner_name", "owner_user", "due_date", "priority", "status", "notes", "shipment_exception"],
             order_by="due_date asc, modified desc",
         ) or []
         raw_list = [dict(r) if isinstance(r, dict) else r.as_dict() for r in rows]
@@ -748,6 +748,7 @@ def get_case_action_items(case_id: str, include_completed: bool = False) -> List
             "owner": a.get("owner_name") or a.get("owner_user") or "Unassigned",
             "priority": a.get("priority") or "Medium",
             "status": a.get("status") or "Open",
+            "notes": a.get("notes"),
             "shipment_exception": a.get("shipment_exception"),
         }
         for a in raw_list
@@ -850,6 +851,22 @@ def update_action_item(action_name, status=None, owner_user=None, due_date=None,
     raise RuntimeError('Action updates require a live Frappe site.')
 
 
+@_frappe_whitelist(write=True)
+def reopen_action_item(action_name, reason, due_date=None):
+    if _live_runtime():
+        from .operations import reopen_action_item as op
+        return op(action_name, reason, due_date=due_date)
+    raise RuntimeError('Reopen Action Item requires a live Frappe site.')
+
+
+@_frappe_whitelist()
+def get_admin_workload_sla(department=None):
+    if _live_runtime():
+        from .operations import get_admin_workload_sla as op
+        return op(department=department)
+    return {'success': True, 'summary': {'total_open_actions': 0, 'total_overdue_actions': 0, 'total_open_exceptions': 0, 'total_overdue_exceptions': 0, 'total_critical_exceptions': 0}, 'workload': [], 'overdue_items': []}
+
+
 __all__ = [
     "OPEN_STATUSES",
     "InMemoryExceptionStore",
@@ -868,4 +885,6 @@ __all__ = [
     "get_case_action_items",
     "sync_trade_case_exception_and_health",
     "scheduled_evaluate_all_active_cases",
+    "reopen_action_item",
+    "get_admin_workload_sla",
 ]

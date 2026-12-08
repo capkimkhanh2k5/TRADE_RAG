@@ -15,8 +15,15 @@ from urllib.parse import quote
 import frappe
 import requests
 
+from .agent_client import compare_hs_candidates, synthesize_chat
+from .analytics_executor import is_multi_case_analytics_query, run_nlq_query
 from .erp_tools import collect_erp_context, resolve_case_id_from_query
-from .llm_client import chat_completion, markdown_to_safe_html, parse_json_object
+from .specialist_dispatch import (
+    dispatch_specialist_agent,
+    select_specialist_agent,
+    should_override_hybrid_for_specialist,
+)
+from .llm_client import markdown_to_safe_html
 from .router_client import route_query
 from .session_store import (
     create_new_session,
@@ -324,24 +331,6 @@ def _sanitize_unmatched_text(text: str) -> str:
     return t
 
 
-HS_COMPARISON_SYSTEM_PROMPT = (
-    "Bạn là chuyên gia phân loại hàng hóa theo Biểu thuế Xuất nhập khẩu Việt Nam "
-    "(AHTN / Thông tư 31/2022/TT-BTC) và Quy tắc Tổng quát Giải thích (GRI 1–GRI 6).\n"
-    "Nhiệm vụ: Nhận mô tả hàng hóa (`product_query`), kết luận pháp lý (`recommended_hs_code`, `legal_summary`) "
-    "và danh sách các ứng viên MÃ HS 8 CHỮ SỐ CUỐI CÙNG (`candidates_8_digit`), hãy đối chiếu từng ứng viên "
-    "và trả về DUY NHẤT 1 JSON object theo đúng cấu trúc:\n"
-    '{"items": [{"hs_code": "<mã 8 chữ số ASCII nguyên gốc từ đầu vào>", '
-    '"verdict": "Phù hợp nhất" | "Cần kiểm tra thêm" | "Chưa khớp", '
-    '"matched": "1 câu ngắn nêu rõ thuộc tính thực tế của hàng hóa KHỚP yếu tố nào ở nhóm/phân nhóm/nhánh/mã 8 số này", '
-    '"exclusion_reason": "CHỈ ĐIỀN KHI `is_residual=true` VÀ `verdict` khác `Chưa khớp`: giải thích ngắn gọn (1–2 câu) theo PHÂN TẦNG TỪ TRÊN XUỐNG DƯỚI tại sao hàng hóa rơi vào mã phần dư (\'Loại khác\'): (1) loại trừ các nhánh cấp trên cạnh tranh trong `other_branch_contexts`, và (2) gom nhóm loại trừ các chủng loại đặc thù cùng nhánh thay vì liệt kê dài dòng từng mã khi bảng có nhiều mã (nêu gọn nhóm/dải mã tiêu biểu từ `sibling_specific_codes` và `sibling_total_count`). Nếu `is_residual=false` hoặc mã đã bị loại (`verdict=Chưa khớp`), BẮT BUỘC trả chuỗi rỗng \\"\\".", '
-    '"unmatched": "CHỈ nêu điểm MÂU THUẪN trực tiếp hoặc TIÊU CHÍ BIỂU THUẾ BẮT BUỘC CÒN THIẾU giữa mô tả hàng hóa và cấu trúc phân cấp của mã HS này (mâu thuẫn về bản chất hàng hóa, vật liệu, công năng, thông số kỹ thuật, trạng thái trình bày/lắp ráp, hoặc ngưỡng định lượng). TUYỆT ĐỐI KHÔNG viết lời nhắc quy trình nghiệp vụ chung chung (như nhắc đối chiếu chứng từ trước khi khai báo). Nếu hàng hóa khớp hoàn toàn các điều kiện hiện có của mã này, BẮT BUỘC trả chuỗi rỗng \\"\\"."}]}\n'
-    "NGUYÊN TẮC BẮT BUỘC:\n"
-    "1. Context Primacy (Chỉ dùng dữ kiện đầu vào): Chỉ căn cứ vào dữ kiện có thật trong `product_query`, `legal_summary` và dữ liệu phân cấp từng ứng viên (`heading_text`, `subheading_text`, `branch_context`, `other_branch_contexts`, `sibling_total_count`, `sibling_specific_codes`, `leaf_description`). Tuyệt đối không suy diễn hoặc bịa thuộc tính kỹ thuật không có trong đầu vào.\n"
-    "2. Anti-Drift (Nhất quán với lõi pháp lý): Nếu `recommended_hs_code` đã được xác định, ứng viên trùng mã này phải giữ `verdict=\"Phù hợp nhất\"` và nhất quán với `legal_summary`; không tự đảo kết luận của hệ thống.\n"
-    "3. Đối chiếu phân tầng (GRI 1 & GRI 6): Kiểm tra tuần tự từ Nhóm 4 số -> Phân nhóm 6 số -> Nhánh biểu thuế (`branch_context`) -> Mô tả dòng 8 số (`leaf_description`). Chỉ cần không khớp ở cấp trên hoặc nhánh là đủ kết luận `Chưa khớp`."
-)
-
-
 def _select_hs_comparison_candidates(
     hs8_cands: List[Dict[str, Any]],
     recommended_hs_digits: str,
@@ -404,37 +393,15 @@ def _compare_hs_candidates(
         }
         for c in candidates
     ]
-    messages = [
-        {"role": "system", "content": HS_COMPARISON_SYSTEM_PROMPT},
-        {
-            "role": "user",
-            "content": json.dumps(
-                {
-                    "product_query": full_desc,
-                    "recommended_hs_code": _hs_digits_only(recommended_hs),
-                    "legal_summary": (answer_text or "")[:1200],
-                    "candidates_8_digit": cand_input,
-                },
-                ensure_ascii=False,
-            ),
-        },
-    ]
     try:
-        res = chat_completion(messages, temperature=0.1, max_tokens=None, fast=True)
-        if res.get("success") and res.get("content"):
-            parsed = parse_json_object(res["content"])
-            if isinstance(parsed, dict) and isinstance(parsed.get("items"), list):
-                out: Dict[str, Dict[str, str]] = {}
-                for it in parsed["items"]:
-                    code_digits = _hs_digits_only(it.get("hs_code") or it.get("hs_code_8") or "")
-                    if code_digits:
-                        out[code_digits] = {
-                            "verdict": str(it.get("verdict") or "").strip(),
-                            "matched": str(it.get("matched") or "").strip(),
-                            "exclusion_reason": str(it.get("exclusion_reason") or "").strip(),
-                            "unmatched": _sanitize_unmatched_text(it.get("unmatched") or ""),
-                        }
-                return out
+        res = compare_hs_candidates(
+            product_query=full_desc,
+            recommended_hs_code=_hs_digits_only(recommended_hs),
+            legal_summary=(answer_text or "")[:1200],
+            candidates_8_digit=cand_input,
+        )
+        if res.get("ok") and isinstance(res.get("items"), dict):
+            return res["items"]
     except Exception as exc:
         logger.debug("HS candidates comparison skipped: %s", exc)
     return {}
@@ -734,8 +701,15 @@ def handle_copilot_query(
     request_id: Optional[str] = None,
     forced_action: Optional[str] = None,
     attachments: Optional[Any] = None,
+    business_task: Optional[str] = None,
+    context_document: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Main 4-branch Agentic Copilot entrypoint with isolated per-session memory and optional attachments."""
+    if business_task:
+        from . import business_tasks
+
+        return business_tasks.analyze(case_id=case_id, task=business_task, document=context_document)
+
     started = time.perf_counter()
     q = (query or "").strip()
     if not q:
@@ -825,13 +799,26 @@ def handle_copilot_query(
         sub_tools["need_docs_customs"] = True
 
     downgraded_note = ""
+    use_multi_case_nlq = False
     if route == "ERP_DATA" and not resolved_case_id:
-        resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=True)
+        explicit_case_id = resolve_case_id_from_query(q, None, allow_default_latest=False)
+        if explicit_case_id:
+            resolved_case_id = explicit_case_id
+        elif is_multi_case_analytics_query(q, None):
+            use_multi_case_nlq = True
+        else:
+            resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=True)
     elif route == "HYBRID_ERP_RAG" and not resolved_case_id:
         resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=False)
         if not resolved_case_id:
             route = "DEEP_RAG"
             downgraded_note = " -> không có mã hồ sơ ERPNext cụ thể nên hạ cấp an toàn về DEEP_RAG"
+
+    if route == "HYBRID_ERP_RAG" and resolved_case_id:
+        sp_candidate = select_specialist_agent(q, sub_tools, active_attachments)
+        if should_override_hybrid_for_specialist(q, sp_candidate):
+            route = "ERP_DATA"
+            downgraded_note = f" -> chuyên gia tác nghiệp nội bộ ({sp_candidate}) xử lý trực tiếp qua ERP_DATA"
 
     att_note = f" | đính kèm={len(active_attachments)}" if active_attachments else ""
     thinking_steps.append(
@@ -857,30 +844,24 @@ def handle_copilot_query(
     last_facts: Dict[str, Any] = dict(working_state.get("last_facts") or {})
     last_facts["attachments"] = active_attachments
     llm_meta: Dict[str, Any] = {}
+    agent_used = "orchestrator"
+    nlq_payload: Optional[Dict[str, Any]] = None
+    sp_business_analysis: Optional[Dict[str, Any]] = None
+    sp_suggested_actions: List[Dict[str, Any]] = []
 
     # 4. Dispatch strictly across the 4 branches
     if route == "DIRECT_CHAT":
-        _emit_progress(req_id, "Đang phản hồi trực tiếp qua LLM (không đụng DB/DeepRAG)...", "direct_chat", resolved_case_id, user)
-        thinking_steps.append("2. Nhánh DIRECT_CHAT: Gọi thẳng LLM qua CLIProxyAPI/Groq (bỏ qua MariaDB & DeepRAG).")
-        messages = [
-            {
-                "role": "system",
-                "content": (
-                    "Bạn là Logistics AI Copilot của hệ thống ERPNext Xuất Nhập Khẩu & Hải quan Việt Nam. "
-                    "Trả lời thân thiện, ngắn gọn, rõ ràng bằng tiếng Việt. "
-                    "Nếu người dùng hỏi bạn làm được gì, hãy nêu ngắn gọn 4 khả năng: "
-                    "(1) tra cứu chi phí Landed Cost & LCV, (2) theo dõi vận đơn/tàu/ETA & ngoại lệ, "
-                    "(3) phân loại mã HS & đối chiếu pháp luật hải quan (TT31, TT85, NĐ26, GIR 1-6) qua DeepRAG + Apache AGE, "
-                    "và (4) phân tích liên miền kết hợp dữ liệu hồ sơ ERPNext với biểu thuế HS."
-                ),
-            },
-            *sliding_window[-6:],
-            {"role": "user", "content": q},
-        ]
-        llm_res = chat_completion(messages, temperature=0.3, max_tokens=600, fast=True)
-        if llm_res.get("success"):
-            llm_meta = {"provider": llm_res.get("provider"), "model": llm_res.get("model")}
-            answer_html = markdown_to_safe_html(llm_res["content"])
+        _emit_progress(req_id, "Đang phản hồi trực tiếp qua ai-agent-service (không đụng DB/DeepRAG)...", "direct_chat", resolved_case_id, user)
+        thinking_steps.append("2. Nhánh DIRECT_CHAT: Gọi ai-agent-service (bỏ qua MariaDB & DeepRAG).")
+        llm_res = synthesize_chat(
+            branch="DIRECT_CHAT",
+            query=q,
+            sliding_window=sliding_window,
+        )
+        if llm_res.get("ok") and llm_res.get("content_html"):
+            meta = llm_res.get("meta") or {}
+            llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
+            answer_html = llm_res["content_html"]
         else:
             answer_html = (
                 "<p>Xin chào! Mình là <strong>Logistics AI Copilot</strong>. Bạn có thể hỏi về "
@@ -888,66 +869,136 @@ def handle_copilot_query(
             )
 
     elif route == "ERP_DATA":
-        need_costing = bool(sub_tools.get("need_costing"))
-        need_tracking = bool(sub_tools.get("need_tracking"))
-        need_docs = bool(sub_tools.get("need_docs_customs"))
-        if not (need_costing or need_tracking or need_docs):
-            need_costing = need_tracking = need_docs = True
+        nlq_handled = False
+        if use_multi_case_nlq:
+            _emit_progress(
+                req_id,
+                "Đang lập kế hoạch truy vấn đa hồ sơ qua Analytics AI & Frappe ORM...",
+                "erp_analytics",
+                None,
+                user,
+            )
+            thinking_steps.append("2. Nhánh ERP_DATA (Multi-case NLQ): Lập query plan an toàn & thực thi Frappe ORM.")
+            nlq_res = run_nlq_query(q)
+            if nlq_res.get("ok") and nlq_res.get("answer_html"):
+                nlq_handled = True
+                agent_used = "analytics_agent"
+                meta = nlq_res.get("meta") or {}
+                llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
+                answer_html = nlq_res["answer_html"]
+                dt = nlq_res.get("doctype") or "Trade Case"
+                stats = nlq_res.get("summary_stats") or {}
+                total_matched = stats.get("total_matched", 0)
+                nlq_payload = {
+                    "doctype": dt,
+                    "query_plan": nlq_res.get("query_plan") or {},
+                    "rows": list(nlq_res.get("rows") or [])[:50],
+                    "groups": list(stats.get("groups") or [])[:50],
+                    "total_matched": total_matched,
+                }
+                sources.append(
+                    {
+                        "id": "ERP-NLQ",
+                        "title": f"Thống kê {dt} ({total_matched} bản ghi)",
+                        "snippet": (nlq_res.get("query_plan") or {}).get("intent_summary") or q,
+                    }
+                )
+                thinking_steps.append(f"3. Đã truy vấn an toàn {dt} ({total_matched} bản ghi) và tổng hợp kết quả.")
+            elif nlq_res.get("unsupported") and nlq_res.get("error"):
+                nlq_handled = True
+                answer_html = (
+                    "<p><strong>Chưa thể truy vấn tự động câu hỏi này:</strong> "
+                    f"{html.escape(str(nlq_res['error']))}</p>"
+                )
+            else:
+                if not resolved_case_id:
+                    resolved_case_id = resolve_case_id_from_query(q, None, allow_default_latest=True)
+                thinking_steps.append("2b. NLQ đa hồ sơ không khớp; chuyển về ngữ cảnh hồ sơ gần nhất.")
 
-        active_tools = [
-            name
-            for name, flag in [
-                ("Costing", need_costing),
-                ("Tracking", need_tracking),
-                ("Docs/Customs", need_docs),
-            ]
-            if flag
-        ]
-        step_msg = f"Đang truy vấn dữ liệu MariaDB ({', '.join(active_tools)}) cho hồ sơ {resolved_case_id}..."
-        _emit_progress(req_id, step_msg, "erp_data", resolved_case_id, user)
-        thinking_steps.append(f"2. Nhánh ERP_DATA: {step_msg}")
+        if not nlq_handled:
+            specialist_handled = False
+            specialist = select_specialist_agent(q, sub_tools, active_attachments) if resolved_case_id else None
+            if specialist:
+                _emit_progress(
+                    req_id,
+                    f"Đang điều phối tới chuyên gia AI ({specialist}) cho hồ sơ {resolved_case_id}...",
+                    "specialist",
+                    resolved_case_id,
+                    user,
+                )
+                sp_res = dispatch_specialist_agent(
+                    specialist,
+                    case_id=resolved_case_id,
+                    query=q,
+                    attachments=active_attachments,
+                )
+                if sp_res.get("handled") and sp_res.get("answer_html"):
+                    specialist_handled = True
+                    agent_used = sp_res.get("agent_used") or specialist
+                    meta = sp_res.get("meta") or {}
+                    llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
+                    answer_html = sp_res["answer_html"]
+                    sp_business_analysis = sp_res.get("business_analysis")
+                    sp_suggested_actions = list(sp_res.get("suggested_actions") or [])
+                    sources.extend(sp_res.get("sources") or [])
+                    thinking_steps.append(f"2. {sp_res.get('thinking_note') or ('Specialist Dispatch: ' + specialist)}")
+                elif sp_res.get("reason"):
+                    thinking_steps.append(
+                        f"2. Specialist Dispatch ({specialist}) chuyển về tổng hợp ERPNext chung: {sp_res['reason']}"
+                    )
 
-        erp_facts, erp_sources = collect_erp_context(
-            resolved_case_id,
-            need_costing=need_costing,
-            need_tracking=need_tracking,
-            need_docs_customs=need_docs,
-            include_items=need_docs,
-        )
-        sources.extend(erp_sources)
-        last_facts["erp"] = {
-            "case_id": resolved_case_id,
-            "party": erp_facts.get("party"),
-            "stage": erp_facts.get("current_stage"),
-        }
+            if not specialist_handled:
+                need_costing = bool(sub_tools.get("need_costing"))
+                need_tracking = bool(sub_tools.get("need_tracking"))
+                need_docs = bool(sub_tools.get("need_docs_customs"))
+                need_warehouse = bool(sub_tools.get("need_warehouse"))
+                need_exceptions = bool(sub_tools.get("need_exceptions"))
+                if not (need_costing or need_tracking or need_docs or need_warehouse or need_exceptions):
+                    need_costing = need_tracking = need_docs = True
 
-        _emit_progress(req_id, "Đang tổng hợp phân tích từ số liệu thật ERPNext...", "synthesis", resolved_case_id, user)
-        thinking_steps.append(f"3. Đã lấy {len(erp_sources)} nguồn dữ liệu thật từ MariaDB; tổng hợp câu trả lời.")
-        messages = [
-            {
-                "role": "system",
-                "content": (
-                    "Bạn là chuyên viên phân tích Logistics & Xuất Nhập Khẩu trên ERPNext. "
-                    "BẮT BUỘC chỉ sử dụng số liệu có trong JSON `erp_facts` bên dưới, tuyệt đối không bịa thêm số liệu. "
-                    "Trả lời bằng tiếng Việt ngắn gọn, có gạch đầu dòng rõ ràng, nêu nổi bật các con số quan trọng và cảnh báo nếu có."
-                ),
-            },
-            *sliding_window[-4:],
-            {
-                "role": "user",
-                "content": (
-                    f"Câu hỏi người dùng: {q}\n\n"
-                    f"Dữ liệu thực tế từ MariaDB (`erp_facts`):\n"
-                    f"{json.dumps(erp_facts, ensure_ascii=False, default=str)}"
-                ),
-            },
-        ]
-        llm_res = chat_completion(messages, temperature=0.1, max_tokens=900, fast=True)
-        if llm_res.get("success"):
-            llm_meta = {"provider": llm_res.get("provider"), "model": llm_res.get("model")}
-            answer_html = markdown_to_safe_html(llm_res["content"])
-        else:
-            answer_html = _render_erp_fallback_html(erp_facts)
+                active_tools = [
+                    name
+                    for name, flag in [
+                        ("Costing", need_costing),
+                        ("Tracking", need_tracking),
+                        ("Docs/Customs", need_docs),
+                        ("Warehouse", need_warehouse),
+                        ("Exceptions", need_exceptions),
+                    ]
+                    if flag
+                ]
+                step_msg = f"Đang truy vấn dữ liệu MariaDB ({', '.join(active_tools)}) cho hồ sơ {resolved_case_id}..."
+                _emit_progress(req_id, step_msg, "erp_data", resolved_case_id, user)
+                thinking_steps.append(f"2. Nhánh ERP_DATA: {step_msg}")
+
+                erp_facts, erp_sources = collect_erp_context(
+                    resolved_case_id,
+                    need_costing=need_costing,
+                    need_tracking=need_tracking,
+                    need_docs_customs=need_docs,
+                    include_items=need_docs,
+                )
+                sources.extend(erp_sources)
+                last_facts["erp"] = {
+                    "case_id": resolved_case_id,
+                    "party": erp_facts.get("party"),
+                    "stage": erp_facts.get("current_stage"),
+                }
+
+                _emit_progress(req_id, "Đang tổng hợp phân tích từ số liệu thật ERPNext...", "synthesis", resolved_case_id, user)
+                thinking_steps.append(f"3. Đã lấy {len(erp_sources)} nguồn dữ liệu thật từ MariaDB; tổng hợp câu trả lời.")
+                llm_res = synthesize_chat(
+                    branch="ERP_DATA",
+                    query=q,
+                    erp_facts=erp_facts,
+                    sliding_window=sliding_window,
+                )
+                if llm_res.get("ok") and llm_res.get("content_html"):
+                    meta = llm_res.get("meta") or {}
+                    llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
+                    answer_html = llm_res["content_html"]
+                else:
+                    answer_html = _render_erp_fallback_html(erp_facts)
 
     elif route == "DEEP_RAG":
         thinking_steps.append(
@@ -1054,42 +1105,24 @@ def handle_copilot_query(
         )
         thinking_steps.append("4. Bước C: Tổng hợp báo cáo liên miền (MariaDB + DeepRAG).")
 
-        hybrid_payload = {
-            "erp_facts": erp_facts,
-            "deep_rag_result": {
-                "status": rag_res.get("status"),
-                "recommended_hs_code": rag_res.get("recommended_hs_code"),
-                "answer_text": rag_res.get("answer_text"),
-                "hs_candidates": (rag_res.get("hs_candidates") or [])[:4],
-                "missing_information": rag_res.get("missing_information") or [],
-            },
+        deep_rag_summary = {
+            "status": rag_res.get("status"),
+            "recommended_hs_code": rag_res.get("recommended_hs_code"),
+            "answer_text": rag_res.get("answer_text"),
+            "hs_candidates": (rag_res.get("hs_candidates") or [])[:4],
+            "missing_information": rag_res.get("missing_information") or [],
         }
-        messages = [
-            {
-                "role": "system",
-                "content": (
-                    "Bạn là trợ lý chuyên gia ERPNext Logistics & Hải quan Việt Nam. "
-                    "Hãy tổng hợp MỘT câu trả lời thống nhất bằng tiếng Việt từ hai nguồn dữ liệu thật: "
-                    "`erp_facts` (MariaDB) và `deep_rag_result` (PostgreSQL DeepRAG + Apache AGE). "
-                    "Quy tắc bắt buộc:\n"
-                    "1. Giữ chính xác 100% số liệu chi phí, ETA, vận đơn từ `erp_facts`.\n"
-                    "2. Giữ chính xác mã HS, căn cứ pháp lý và các câu hỏi cần bổ sung (nếu `MISSING_PRODUCT_INFO`) từ `deep_rag_result`; không tự bịa mã HS ngoài danh sách đã truy xuất.\n"
-                    "3. Trình bày gọn gàng thành 2 phần rõ ràng: (I) Tình trạng hồ sơ ERPNext và (II) Phân tích Mã HS & Pháp lý Hải quan."
-                ),
-            },
-            *sliding_window[-4:],
-            {
-                "role": "user",
-                "content": (
-                    f"Câu hỏi người dùng: {q}\n\n"
-                    f"Dữ liệu đầu vào:\n{json.dumps(hybrid_payload, ensure_ascii=False, default=str)}"
-                ),
-            },
-        ]
-        llm_res = chat_completion(messages, temperature=0.1, max_tokens=None, fast=True)
-        if llm_res.get("success"):
-            llm_meta = {"provider": llm_res.get("provider"), "model": llm_res.get("model")}
-            answer_html = markdown_to_safe_html(llm_res["content"])
+        llm_res = synthesize_chat(
+            branch="HYBRID_ERP_RAG",
+            query=q,
+            erp_facts=erp_facts,
+            deep_rag_result=deep_rag_summary,
+            sliding_window=sliding_window,
+        )
+        if llm_res.get("ok") and llm_res.get("content_html"):
+            meta = llm_res.get("meta") or {}
+            llm_meta = {"provider": meta.get("provider"), "model": meta.get("model")}
+            answer_html = llm_res["content_html"]
         else:
             answer_html = _render_erp_fallback_html(erp_facts) + "<hr/>" + _format_deep_rag_html(rag_res)
 
@@ -1147,6 +1180,7 @@ def handle_copilot_query(
         "router_engine": router_engine,
         "turn_action": turn_action,
         "sub_tools": sub_tools,
+        "agent_used": agent_used,
         "cache_hit": cache_hit,
         "elapsed_ms": elapsed_ms,
         "llm": llm_meta,
@@ -1157,4 +1191,7 @@ def handle_copilot_query(
         "answer": answer_html,
         "thinking": thinking_text,
         "sources": sources,
+        "nlq_payload": nlq_payload,
+        "business_analysis": sp_business_analysis,
+        "suggested_actions": sp_suggested_actions,
     }

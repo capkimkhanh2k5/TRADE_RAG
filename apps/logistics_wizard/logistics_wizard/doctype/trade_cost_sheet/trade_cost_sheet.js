@@ -15,7 +15,7 @@
     async function preview(frm){
         if(!saved(frm))return;
         let factors;
-        if(frm.doc.allocation_rule==='Custom Factor')factors=await new Promise(resolve=>frappe.prompt([{fieldname:'factors',fieldtype:'Code',options:'JSON',label:'JSON source row_id → factor',reqd:1,default:'{}'}],v=>resolve(v.factors),'Hệ số tường minh'));
+        if(frm.doc.allocation_rule==='Custom Factor')factors=await new Promise(resolve=>frappe.prompt([{fieldname:'factors',fieldtype:'Code',options:'JSON',label:'JSON row_id nguồn -> hệ số',reqd:1,default:'{}'}],v=>resolve(v.factors),'Hệ số phân bổ tùy chỉnh'));
         await frappe.require('cost_operations.bundle.js');
         try{
             const result=await window.LogisticsCostUI.request('preview_allocation',{cost_sheet_name:frm.doc.name,rule:frm.doc.allocation_rule,custom_weights:factors});
@@ -28,17 +28,66 @@
         refresh(frm){
             frm.toggle_display('section_export_profitability',frm.doc.trade_type==='Export');frm._m4Preview=null;
             if(frm.is_new())return;
+            frm.add_custom_button('AI phân tích chi phí',()=>{if(saved(frm))window.LogisticsBusinessAI.open('cost',frm.doc.trade_case,frm.doc.name);},'Thao tác');
+            frm.add_custom_button('AI bóc tách hóa đơn chi phí',()=>{
+                const d=new frappe.ui.Dialog({
+                    title:'AI Bóc tách Hóa đơn Chi phí (Bản nháp)',
+                    size:'large',
+                    fields:[{fieldname:'invoice_text',fieldtype:'Small Text',label:'Dán nội dung hóa đơn / Debit Note',reqd:1}],
+                    primary_action_label:'Bóc tách dòng chi phí',
+                    primary_action(vals){
+                        frappe.call({
+                            method:API+'parse_cost_invoice_ai',
+                            args:{invoice_text:vals.invoice_text,cost_sheet_name:frm.doc.name,default_currency:frm.doc.currency||'USD'},
+                            freeze:true,
+                            callback(r){
+                                const res=r&&r.message;
+                                if(!res||!res.ok||!(res.items||[]).length){frappe.msgprint(frappe.utils.escape_html((res&&res.error)||'Không bóc tách được dòng chi phí.'));return;}
+                                const esc=v=>frappe.utils.escape_html(String(v==null?'':v));
+                                const isVat=it=>String(it.cost_type||'').toLowerCase()==='tax' && /\b(vat|gtgt|value\s*added)\b|giá\s*trị\s*gia\s*tăng/i.test((it.cost_description||'')+' '+(it.remarks||''));
+                                const rowsHtml=res.items.map((it,idx)=>{
+                                    const vat=isVat(it);
+                                    const badge=vat?' <span style="display:inline-block;padding:1px 6px;border-radius:8px;font-size:10.5px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;">VAT 1331 · Không tính LCV</span>':'';
+                                    return `<tr${vat?' style="background:#fffbeb;"':''}><td style="text-align:center;"><input type="checkbox" class="tcs-ai-row-chk" data-idx="${idx}" ${vat?'':'checked'}></td><td>${esc(it.cost_type)}</td><td>${esc(it.cost_description)}${badge}</td><td>${esc(it.service_provider)}</td><td>${esc(it.invoice_number)}</td><td style="text-align:right;">${esc(it.actual_cost)} ${esc(it.currency)}</td></tr>`;
+                                }).join('');
+                                const previewDlg=new frappe.ui.Dialog({
+                                    title:'Xem trước Dòng chi phí AI bóc tách',
+                                    size:'large',
+                                    fields:[{fieldname:'preview_html',fieldtype:'HTML',options:`<p style="color:#0f766e;"><b>Lưu ý VAS 02:</b> Các dòng thuế GTGT (VAT 1331) đã được tự động bỏ chọn để tránh cộng nhầm vào giá vốn LCV. Kiểm tra kỹ và bấm Lưu biểu mẫu sau khi chèn.</p><table class="table table-bordered table-condensed"><thead><tr><th style="width:36px;text-align:center;">Chọn</th><th>Loại chi phí</th><th>Mô tả</th><th>Nhà cung cấp</th><th>Số HĐ</th><th>Thực tế</th></tr></thead><tbody>${rowsHtml}</tbody></table>`}],
+                                    primary_action_label:'Chèn bản nháp vào bảng (Chưa lưu)',
+                                    primary_action(){
+                                        let added=0;
+                                        previewDlg.$wrapper.find('.tcs-ai-row-chk:checked').each(function(){
+                                            const it=res.items[Number($(this).attr('data-idx'))];
+                                            if(!it)return;
+                                            const row=frm.add_child('cost_items');
+                                            row.cost_type=it.cost_type;row.cost_description=it.cost_description;row.service_provider=it.service_provider;row.invoice_number=it.invoice_number;row.invoice_date=it.invoice_date||undefined;row.currency=it.currency;row.actual_cost=it.actual_cost;row.remarks=it.remarks;
+                                            added+=1;
+                                        });
+                                        if(!added){frappe.msgprint('Vui lòng chọn ít nhất 1 dòng chi phí.');return;}
+                                        frm.refresh_field('cost_items');
+                                        previewDlg.hide();d.hide();
+                                        frappe.show_alert({message:`Đã thêm ${added} dòng chi phí bản nháp. Vui lòng kiểm tra và Lưu.`,indicator:'blue'});
+                                    }
+                                });
+                                previewDlg.show();
+                            }
+                        });
+                    }
+                });
+                d.show();
+            },'Thao tác');
             frm.add_custom_button('Kiểm toán',()=>{if(saved(frm))frappe.call({method:API+'audit_case_costs',args:{case_id:frm.doc.trade_case},callback:r=>showAudit(r.message)});},'Thao tác');
             if(frm.doc.trade_type==='Import'){
-                frm.add_custom_button('Preview phân bổ',()=>preview(frm),'Thao tác');
-                frm.add_custom_button('Phân bổ & Tạo LCV (ERPNext)',async()=>{
+                frm.add_custom_button('Xem trước phân bổ',()=>preview(frm),'Thao tác');
+                frm.add_custom_button('Phân bổ & tạo LCV',async()=>{
                     if(!saved(frm)||frm._m4Busy)return;
                     const p=frm._m4Preview;
-                    if(!p||p.sheet!==frm.doc.name){frappe.msgprint('Chạy Preview phân bổ trước khi tạo LCV Draft.');return;}
+                    if(!p||p.sheet!==frm.doc.name){frappe.msgprint('Chạy Xem trước phân bổ trước khi tạo LCV bản nháp.');return;}
                     frm._m4Busy=true;
                     try{
                         const r=await window.LogisticsCostUI.request('allocate_and_sync_lcv',{cost_sheet_name:frm.doc.name,auto_submit:0,rule:p.rule,preview_token:p.preview_token,custom_weights:p.factors},true);
-                        frappe.msgprint(frappe.utils.escape_html(r.lcv_name)+' — '+(r.lcv_docstatus===1?'Submitted đã xác minh':'Draft; chưa vốn hóa. Submit qua form ERPNext chuẩn.'));
+                        frappe.msgprint(frappe.utils.escape_html(r.lcv_name)+' — '+(r.lcv_docstatus===1?'Đã duyệt và xác minh':'Bản nháp; chưa ghi sổ giá vốn. Hãy duyệt trên biểu mẫu ERPNext.'));
                     }catch(error){frappe.msgprint(frappe.utils.escape_html(error.message));}
                     finally{frm._m4Busy=false;frm._m4Preview=null;frm.reload_doc();}
                 },'Thao tác');

@@ -34,7 +34,7 @@ def decisions(doc,signals,finance=None):
     if unavailable('documents') or not docs.get('total_count'):add(1,UNKNOWN,'Chưa có readiness hồ sơ áp dụng được xác minh; không tự waiver Documents.')
     elif docs.get('percentage',0)<100 or docs.get('missing_urgent'):
         add(1,FAIL,f"Readiness chưa đủ: {docs.get('ready_count',0)}/{docs['total_count']} chứng từ.",docs.get('missing_urgent'))
-    else:add(1,PASS,'Readiness M2 đạt 100% và không còn chứng từ thiếu/hết hạn.')
+    else:add(1,PASS,'Readiness M2 đạt 100% và không còn chứng từ thiếu/hết hạn.',{'ready_count':docs.get('ready_count',0),'total_count':docs.get('total_count',0),'percentage':docs.get('percentage',100)})
     customs=s.get('customs_by_shipment') or {}
     coverage=all(r.get('shipment_id') in customs for r in ships) if len(ships)>1 else bool(customs)
     if unavailable('customs') or not coverage:add(2,UNKNOWN,'Chưa đủ tờ khai thông quan gắn đúng phạm vi các vận đơn.')
@@ -43,13 +43,17 @@ def decisions(doc,signals,finance=None):
     wh=s.get('warehouse') or {};receipts=wh.get('receipts') or []
     if not imp:add(3,NA,'Export: không áp dụng nghiệp vụ nhận kho/PR nhập khẩu.')
     elif unavailable('warehouse') or not receipts:add(3,UNKNOWN,'Chưa có evidence inspection và PR nhập kho.')
-    elif any(r.get('discrepancy_alert') for r in receipts):add(3,FAIL,'Còn discrepancy kiểm đếm kho.',receipts)
+    elif any(r.get('discrepancy_alert') and not r.get('discrepancy_resolved') for r in receipts):add(3,FAIL,'Còn discrepancy kiểm đếm kho.',receipts)
     elif any(r.get('purchase_receipt_verification')=='UNVERIFIED' for r in receipts):add(3,UNKNOWN,'Không xác minh được PR liên kết.',receipts)
     elif len(ships)>1 and not all(any(r.get('shipment_tracking')==sh.get('shipment_id') for r in receipts) for sh in ships):
         add(3,UNKNOWN,'Chưa xác minh đủ receiving cho từng vận đơn.',receipts)
-    elif not all(r.get('inspection_completed') and r.get('receiving_status')=='COMPLETED' and r.get('stock_receipt_effective') and r.get('purchase_receipt_docstatus')==1 for r in receipts):
-        add(3,FAIL,'Inspection phải hoàn tất, không discrepancy và PR Submitted có hiệu lực.',receipts)
+    elif not all((r.get('warehouse_ready') or (r.get('inspection_completed') and r.get('receiving_status')=='COMPLETED' and not r.get('discrepancy_alert'))) and r.get('stock_receipt_effective') and r.get('purchase_receipt_docstatus')==1 for r in receipts):
+        add(3,FAIL,'Cần kiểm đếm hoàn tất hoặc xử lý chênh lệch đã xác minh, cùng PR Submitted có hiệu lực.',receipts)
     else:add(3,PASS,'Inspection và PR Submitted đã được M5 xác minh.',receipts)
+    obligation=s.get('receiving_obligation') or {}
+    if imp and items[3]['passed'] and obligation.get('status')!='PASS':
+        items[3].update(passed=False,status=obligation.get('status',UNKNOWN),
+            reason=obligation.get('reason','Chưa xác minh phạm vi nghĩa vụ nhận hàng của Case.'),evidence=obligation)
     cost=s.get('cost') or {}
     if not imp:add(4,NA,'Export: không yêu cầu LCV vốn hóa nhập khẩu.')
     elif unavailable('cost') or not cost:add(4,UNKNOWN,'Chưa xác minh Cost Sheet/LCV.')
@@ -64,16 +68,24 @@ def decisions(doc,signals,finance=None):
     active=s.get('active_exceptions')
     candidates=evaluate_8_exception_rules(doc.get('name'),s)
     if active is None:add(6,UNKNOWN,'Chưa xác minh được exception đang hoạt động.')
-    elif active or candidates:add(6,FAIL,'Còn sự cố đang hoạt động hoặc điều kiện rule vẫn tồn tại dù exception đã xử lý.',
-        [e.get('name') for e in active]+[c['rule_code'] for c in candidates])
+    elif active:
+        cand_note = (' Kèm cảnh báo rule: ' + '; '.join(f"{c.get('rule_code')}: {c.get('title') or ''}" for c in candidates[:3])) if candidates else ''
+        active_desc = ', '.join(f"{e.get('name')} ({e.get('title') or e.get('exception_type') or ''})" for e in active[:3])
+        add(6,FAIL,f"Còn {len(active)} sự cố đang hoạt động: {active_desc}.{cand_note}",
+            [e.get('name') for e in active]+[c['rule_code'] for c in candidates])
+    elif candidates:
+        cand_desc = '; '.join(f"{c.get('rule_code')} ({c.get('title') or c.get('description') or ''})" for c in candidates[:3])
+        add(6,FAIL,f"Chưa mở sự cố nhưng điều kiện rủi ro vẫn tồn tại: {cand_desc}.",
+            [c['rule_code'] for c in candidates])
     elif errors:add(6,UNKNOWN,'Evidence M6 chưa đủ để xác nhận không còn rủi ro. '+ '; '.join(errors))
-    else:add(6,PASS,'Không còn exception active và không còn điều kiện rule phát sinh.')
+    else:add(6,PASS,'Không còn exception active và không còn điều kiện rule phát sinh.',{'active_exceptions':0,'rule_hits':0})
     settlement=finance.get('settlement',{})
     add(7,settlement.get('status',UNKNOWN),settlement.get('reason','Chưa xác minh phạm vi hóa đơn và đối soát chi phí.'),settlement.get('evidence'))
     reasons=[i['code']+': '+i['reason'] for i in items if i['status'] not in (PASS,NA)]
     return dict(success=True,case_id=doc.get('name'),can_close=not reasons,passed_count=sum(i['passed'] for i in items),
         total_count=8,not_applicable_count=sum(i['status']==NA for i in items),items=items,reasons=reasons,
-        policy_pending=['Documents: hard block/waiver theo TODO G6 cần leader xác nhận.'])
+        receiving_obligation=obligation,
+        policy_pending=['Documents: hard block/waiver theo TODO G6 cần leader xác nhận.']+([obligation['policy_review']] if obligation.get('policy_review') else []))
 
 
 def settlement_items(items):
@@ -83,7 +95,7 @@ def settlement_items(items):
     missing=[r.get('name') or r.get('cost_type') or str(i+1) for i,r in enumerate(active)
              if not str(r.get('invoice_number') or '').strip() or r.get('status') not in ('Verified','Allocated')]
     return dict(status=FAIL if missing else PASS,
-        reason='Thiếu số hóa đơn hoặc còn chi phí chưa Verified/Allocated.' if missing else 'Đã ghi nhận đủ hóa đơn và đối soát chi phí; không xác nhận việc chuyển tiền.',
+        reason='Thiếu số hóa đơn hoặc còn dòng chi phí trên Cost Sheet chưa thẩm định (Verified/Allocated).' if missing else 'Đã ghi nhận đủ số hóa đơn và thẩm định Cost Sheet (chỉ kiểm tra phạm vi Cost Sheet; không xác nhận đã thanh toán hoặc tất toán công nợ).',
         evidence=missing if missing else [r.get('invoice_number') for r in active])
 
 
@@ -113,13 +125,14 @@ def clearing_import(doc,sheet):
             if pi.company!=doc.company or pi.docstatus!=1 or pi.is_return:
                 return unknown('Hóa đơn clearing phải Submitted, không return và cùng company.')
             invoices[pi.name]=pi
-    if not sources or not invoices:return unknown('Thiếu liên kết nguồn nhập kho hoặc hóa đơn chi phí clearing.')
+    if not sources:return unknown('Chưa có phiếu nhập kho (Purchase Receipt / Stock PI) liên kết trên Cost Sheet.')
+    if not invoices:return unknown('Đã có PR liên kết nhưng Cost Sheet chưa gắn Purchase Invoice dịch vụ (clearing) để kiểm tra triệt tiêu tài khoản trung gian.')
     matched=set()
     for row in active:
         number_ref=str(row.invoice_number or '').strip()
         matches=[pi for pi in invoices.values() if number_ref and number_ref in (pi.name,pi.bill_no)
                  and (not row.service_provider or row.service_provider==pi.supplier)]
-        if len(matches)!=1:return unknown('Mỗi dòng chi phí cần xác định duy nhất hóa đơn liên kết qua invoice_number và supplier.')
+        if len(matches)!=1:return unknown(f"Chưa đối chiếu duy nhất hóa đơn Purchase Invoice cho dòng {row.cost_type or row.idx} (số HĐ: {number_ref or 'trống'}).")
         matched.add(matches[0].name)
     # Include every active linked invoice: an unmapped bill must not disappear
     # from Case GL merely because its cost row has not been recorded yet.
@@ -174,8 +187,11 @@ def accounting(doc):
             return dict(clearing=unknown,settlement=unknown)
         settlement=settlement_items(sheet.cost_items)
         if doc.trade_type=='Export':return dict(clearing=dict(status=NA,reason='Export không áp dụng clearing vốn hóa nhập khẩu.'),settlement=settlement)
+        prior_log=list(getattr(frappe.local,'message_log',None) or [])
         try:clearing=clearing_import(doc,sheet)
-        except Exception:clearing=unknown
+        except Exception:
+            if hasattr(frappe,'local'):frappe.local.message_log=prior_log
+            clearing=unknown
         return dict(clearing=clearing,settlement=settlement)
     except Exception:
         return dict(clearing=unknown,settlement=unknown)
@@ -206,14 +222,19 @@ def evaluate(doc_or_name,lock=False):
         for dt,source_name in sorted(targets):
             source=frappe.get_doc(dt,source_name,for_update=True);source.check_permission('read')
     sig=collect(name)
+    if persisted.trade_type=='Import':
+        from logistics_wizard.warehouse_engine.obligations import receiving_obligation
+        sig['receiving_obligation']=receiving_obligation(persisted,lock=lock)
     excs=exceptions(name);sig['active_exceptions']=[e for e in excs if e['status'] in ACTIVE]
     if persisted.trade_type=='Import' and sig.get('cost'):
+        prior_log=list(getattr(frappe.local,'message_log',None) or [])
         try:
             from logistics_wizard.costing_engine.operations import receipt_links,active_sheet
             linked=set(receipt_links(active_sheet(name)))
             needed={('Purchase Receipt',r['purchase_receipt']) for r in sig.get('warehouse',{}).get('receipts',[]) if r.get('purchase_receipt')}
             sig['cost']['receipt_coverage_verified']=bool(linked) and needed.issubset(linked)
         except Exception:
+            if hasattr(frappe,'local'):frappe.local.message_log=prior_log
             sig['evidence_errors'].append('cost: không xác minh được phạm vi receipt của LCV.')
     result=decisions(persisted,sig,accounting(persisted))
     from logistics_wizard.exception_engine.operations import health

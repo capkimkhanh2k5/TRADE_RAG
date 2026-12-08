@@ -84,7 +84,7 @@ def _claims(pr_name, *, lock=False):
                           fields=["name", "trade_case"])
 
 
-def _validate_pr(receipt, case, po, pr, *, allow_cancelled=False, lock=False):
+def _validate_pr(receipt, case, po, pr, *, allow_cancelled=False, lock=False, check_resolution=True):
     if pr.get("company") != po.company or pr.get("supplier") != po.supplier:
         _fail("Purchase Receipt Company/Supplier does not match this case's Purchase Order.")
     if pr.get("is_return") or pr.docstatus not in ((0, 1, 2) if allow_cancelled else (0, 1)):
@@ -118,6 +118,10 @@ def _validate_pr(receipt, case, po, pr, *, allow_cancelled=False, lock=False):
         if not ancestor.items or any(row.get("purchase_order") != po.name for row in ancestor.items):
             _fail("Amendment ancestor does not belong to this Purchase Order.")
 
+    if check_resolution and receipt.get("discrepancy_alert") and receipt.get("resolution_snapshot"):
+        from .discrepancy import validate_approved_pr
+        validate_approved_pr(receipt, po, pr)
+
 
 def _validate_replacement(receipt, case, po, pr):
     old_name = receipt.get("purchase_receipt")
@@ -125,7 +129,7 @@ def _validate_replacement(receipt, case, po, pr):
         return
     old = frappe.get_doc("Purchase Receipt", old_name)
     _permission(old, "read")
-    _validate_pr(receipt, case, po, old, allow_cancelled=True, lock=True)
+    _validate_pr(receipt, case, po, old, allow_cancelled=True, lock=True, check_resolution=False)
     if old.docstatus != 2 or pr.get("amended_from") != old_name:
         _fail("Single PR Link cannot be overwritten. Link only a direct amendment of the cancelled PR; "
               "additional partial receipts need separate warehouse records/schema review.")
@@ -142,8 +146,8 @@ def _map_purchase_order(po_name):
 
 
 @_post
-def create_purchase_receipt_draft(receipt_name: str):
-    """Map outstanding PO items, insert Draft and persist the explicit forward Link."""
+def create_purchase_receipt_draft(receipt_name: str, rejected_warehouse=None):
+    """Map outstanding PO items, apply single-item inspection quantities when unambiguous, and link Draft."""
     receipt, case, po = _context(receipt_name, write=True, lock=True)
     if receipt.get("purchase_receipt"):
         pr = frappe.get_doc("Purchase Receipt", receipt.purchase_receipt, for_update=True)
@@ -173,11 +177,54 @@ def create_purchase_receipt_draft(receipt_name: str):
     pr = _map_purchase_order(po.name)
     if pr.docstatus != 0:
         _fail("ERPNext mapper must return a Draft.")
+    auto_filled = False
+    if len(po.items) == 1 and len(pr.items) == 1 and receipt.get("received_qty") is not None:
+        row, po_row = pr.items[0], po.items[0]
+        factor = float(row.get("conversion_factor") or po_row.get("conversion_factor") or 1)
+        received = float(receipt.get("received_qty") or 0)
+        damaged = float(receipt.get("damaged_qty") or 0)
+        accepted = max(received - damaged, 0.0)
+        if factor > 0 and received > 0 and damaged >= 0 and row.get("stock_uom") == po_row.get("stock_uom"):
+            acc_qty = round(accepted / factor, 6)
+            rej_qty = round(damaged / factor, 6)
+            rec_qty = round(received / factor, 6)
+            if rec_qty <= float(row.get("qty") or po_row.get("qty") or 0) + 1e-6:
+                if receipt.get("warehouse"):
+                    wh_doc = frappe.get_doc("Warehouse", receipt.warehouse)
+                    _permission(wh_doc, "read")
+                    if wh_doc.company == po.company and not wh_doc.is_group and not wh_doc.disabled:
+                        row.warehouse = wh_doc.name
+                if rej_qty > 0:
+                    chosen_rej = (rejected_warehouse or "").strip() if rejected_warehouse else ""
+                    if not chosen_rej:
+                        comp_scrap = frappe.get_cached_value("Company", po.company, "default_scrap_warehouse")
+                        if comp_scrap and not str(comp_scrap).startswith("QA-"):
+                            chosen_rej = comp_scrap
+                    if chosen_rej:
+                        rej_doc = frappe.get_doc("Warehouse", chosen_rej)
+                        _permission(rej_doc, "read")
+                        if rej_doc.company != po.company or rej_doc.is_group or rej_doc.disabled or rej_doc.name == row.warehouse:
+                            _fail("Kho hàng hỏng / cách ly phải đang hoạt động, cùng công ty và khác kho hàng đạt.")
+                        row.rejected_warehouse = rej_doc.name
+                    else:
+                        return {
+                            "success": False,
+                            "rejected_warehouse_required": True,
+                            "accepted_qty": acc_qty,
+                            "rejected_qty": rej_qty,
+                            "received_qty": rec_qty,
+                            "warehouse": row.warehouse,
+                            "error": "Kiểm đếm có hàng hỏng: hãy chọn Kho hàng hỏng / cách ly hợp lệ (hoặc cấu hình trên Công ty) để điền PR nháp.",
+                        }
+                row.qty = acc_qty
+                row.rejected_qty = rej_qty
+                row.received_qty = rec_qty
+                auto_filled = True
     _validate_pr(receipt, case, po, pr, lock=True)
     pr.insert()  # Normal ERPNext permissions, warehouse, UOM and QI validation.
     receipt.purchase_receipt = pr.name
     receipt.save()
-    return _result(pr, reused=False)
+    return {**_result(pr, reused=False), "auto_filled": auto_filled}
 
 
 @_post
@@ -228,6 +275,38 @@ def validate_receipt_link(receipt):
         _validate_replacement(old, case, po, pr)
 
 
+def case_purchase_receipts(case_id, warehouse):
+    """PR found through the PO is evidence for lookup, not a warehouse Link."""
+    case = frappe.get_doc("Trade Case", case_id)
+    _permission(case, "read")
+    names = set()
+    if case.get("purchase_order"):
+        names.update(frappe.get_all("Purchase Receipt Item", filters={"purchase_order": case.purchase_order}, pluck="parent"))
+    if warehouse.get("purchase_receipt"):
+        names.add(warehouse["purchase_receipt"])
+    result = []
+    for name in sorted(names):
+        pr = frappe.get_doc("Purchase Receipt", name)
+        if not frappe.has_permission(pr.doctype, "read", pr):
+            continue
+        linked = name == warehouse.get("purchase_receipt")
+        valid = bool(pr.docstatus != 2 and not pr.is_return and pr.company == case.company
+                     and pr.supplier == case.supplier and pr.items
+                     and all(r.purchase_order == case.purchase_order for r in pr.items)
+                     and not any(c["trade_case"] != case_id for c in _claims(name)))
+        effective = bool(linked and valid and warehouse.get("stock_receipt_effective"))
+        status = {0: "Nháp — chưa có hiệu lực", 1: "Đã duyệt — chưa xác minh hiệu lực trên phiếu kho", 2: "Đã hủy — không còn hiệu lực"}[pr.docstatus]
+        if effective:
+            status = "Đã duyệt — đã xác minh có hiệu lực"
+        elif not valid and pr.docstatus != 2:
+            status = "Không hợp lệ cho phiếu kho / cần xác minh"
+        relation = "Đã liên kết phiếu kho" if linked else "Tìm thấy theo PO của Case — chưa liên kết phiếu kho"
+        result.append(dict(name=name, docstatus=pr.docstatus, linked_to_warehouse=linked,
+                           valid_for_case=valid, stock_receipt_effective=effective, status=status,
+                           label=relation + "; " + status))
+    return result
+
+
 def get_purchase_receipt_verification(receipt):
     """Live evidence, independent of inspection status; never writes or commits."""
     result = {"purchase_receipt_docstatus": None, "stock_receipt_effective": False,
@@ -254,11 +333,26 @@ def on_purchase_receipt_submit(doc, method=None):
                             fields=["name", "trade_case"])
     if len(claims) > 1:
         _fail("Purchase Receipt is ambiguously linked to multiple warehouse receipts.")
+    notify_cases = set()
     for claim in claims:
         receipt, case, po = _context(claim["name"])
         if doc.docstatus != 1:
             _fail("Submit callback requires a Submitted Purchase Receipt.")
+        if receipt.discrepancy_alert and not receipt.get("resolution_snapshot"):
+            _fail("Cần chấp thuận phương án chênh lệch trước khi Submit PR liên kết.")
         _validate_pr(receipt, case, po, doc)
+        notify_cases.add(case.name)
+    # Chỉ nhận liên kết rõ ràng của Cost Sheet; không suy đoán Case từ PO dùng chung.
+    if frappe.has_permission('Trade Cost Sheet', 'read'):
+        parents = frappe.get_all('Trade Cost Document Link', filters=dict(document_type='Purchase Receipt',
+            document_name=doc.name, is_active=1, parenttype='Trade Cost Sheet'), pluck='parent')
+        if parents:
+            notify_cases.update(frappe.get_list('Trade Cost Sheet', filters={'name':['in',parents],
+                'docstatus':['!=',2], 'status':['!=','Cancelled']}, pluck='trade_case'))
+    from logistics_wizard.workflow_events import notify
+    for case_id in notify_cases:
+        notify(case_id, 'cost_allocation', purchase_receipt=doc.name,
+            message='PR đã duyệt. Mở Chi phí để xác minh điều kiện và xem trước phân bổ.')
 
 
 @_post

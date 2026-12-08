@@ -352,6 +352,90 @@ frappe.ui.form.on('Customs Declaration', {
 			_lw_open_hs_approval_dialog(frm, 1);
 		}, __('AI & Tuân thủ HS'));
 
+		// 2b. AI Customs Description Drafter (Advisory only)
+		frm.add_custom_button(__('AI chuẩn hóa mô tả hàng'), function() {
+			const items = (frm.doc.items || []).map(it => ({
+				item_code: it.item_code || '',
+				item_name: it.item_name || '',
+				description: it.description || '',
+				suggested_hs_code: it.approved_hs_code || it.suggested_hs_code || ''
+			}));
+			if (!items.length) {
+				frappe.msgprint(__('Tờ khai chưa có dòng hàng nào để chuẩn hóa mô tả.'));
+				return;
+			}
+			frappe.call({
+				method: 'logistics_wizard.customs_engine.api.draft_customs_item_description_ai',
+				args: {
+					declaration_name: frm.doc.name,
+					items: items,
+					trade_type: frm.doc.trade_type || 'Import'
+				},
+				freeze: true,
+				freeze_message: __('Đang soạn bản nháp mô tả khai báo hải quan...'),
+				callback: function(r) {
+					const res = (r && r.message) || {};
+					if (!res.ok || !(res.items || []).length) {
+						frappe.msgprint(frappe.utils.escape_html(res.error || __('Không tạo được bản nháp mô tả.')));
+						return;
+					}
+					const esc = frappe.utils.escape_html;
+					const canApply = !frm.is_new() && frm.doc.docstatus === 0 && ['Preparing', 'Ready'].includes(frm.doc.workflow_status || 'Preparing');
+					const cards = res.items.map((it, idx) => {
+						const vi = String(it.standardized_description_vi || '');
+						const orig = String(it.original_description || ((frm.doc.items || [])[idx] || {}).description || '');
+						const missing = (it.missing_attributes || []).length
+							? `<div style="color:#b45309;font-size:11px;margin-top:4px;"><b>Thông số cần bổ sung:</b> ${esc(it.missing_attributes.join(', '))}</div>`
+							: '';
+						const flags = (it.specialized_inspection_flags || []).length
+							? `<div style="color:#0369a1;font-size:11px;margin-top:4px;"><b>Gợi ý kiểm tra chuyên ngành:</b> ${esc(it.specialized_inspection_flags.join('; '))}</div>`
+							: '';
+						return `<div style="padding:10px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:8px;background:#f8fafc;">
+							<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+								<label style="margin:0;font-weight:700;color:#0f172a;cursor:pointer;">
+									${canApply ? `<input type="checkbox" class="cd-vnaccs-chk" data-idx="${idx}" checked style="margin-right:6px;">` : ''}
+									${esc(it.commercial_name || it.item_code)}
+								</label>
+								<span style="font-size:11px;font-weight:600;color:${vi.length > 200 ? '#dc2626' : '#0f766e'};">${vi.length}/200 ký tự</span>
+							</div>
+							${orig ? `<div style="font-size:11.5px;color:#64748b;margin-top:4px;"><b>Mô tả cũ:</b> ${esc(orig)}</div>` : ''}
+							<div style="margin-top:4px;padding:6px 8px;background:#ffffff;border-left:3px solid #0284c7;font-family:monospace;font-size:12px;"><b>Mô tả VNACCS mới:</b> ${esc(vi)}</div>
+							${it.standardized_description_en ? `<div style="color:#475569;font-size:12px;margin-top:2px;"><b>EN:</b> ${esc(it.standardized_description_en)}</div>` : ''}
+							${missing}${flags}
+						</div>`;
+					}).join('');
+					const d = new frappe.ui.Dialog({
+						title: __('AI Chuẩn hóa Mô tả Khai báo VNACCS'),
+						size: 'large',
+						fields: [{
+							fieldname: 'draft_cards',
+							fieldtype: 'HTML',
+							options: `<p style="color:#0f766e;"><b>Chế độ chuẩn bị tờ khai:</b> ${canApply ? 'Chọn mặt hàng để điền mô tả chuẩn vào bảng (chưa tự động Lưu).' : 'Tờ khai đã rời giai đoạn Preparing/Ready — chỉ xem tham khảo.'}</p>${cards}`
+						}],
+						primary_action_label: canApply ? __('Áp dụng vào bảng mặt hàng (Chưa lưu)') : __('Đóng'),
+						primary_action() {
+							if (!canApply) { d.hide(); return; }
+							let applied = 0;
+							d.fields_dict.draft_cards.$wrapper.find('.cd-vnaccs-chk:checked').each(function() {
+								const idx = Number($(this).attr('data-idx'));
+								const it = res.items[idx];
+								if (!it || !it.standardized_description_vi) return;
+								const row = (frm.doc.items || []).find(r => it.item_code && r.item_code === it.item_code) || (frm.doc.items || [])[idx];
+								if (row) {
+									frappe.model.set_value(row.doctype, row.name, 'description', String(it.standardized_description_vi).slice(0, 200));
+									applied += 1;
+								}
+							});
+							frm.refresh_field('items');
+							d.hide();
+							frappe.show_alert({ message: __('Đã áp dụng mô tả VNACCS cho {0} dòng hàng (Chưa lưu).', [applied]), indicator: 'green' });
+						}
+					});
+					d.show();
+				}
+			});
+		}, __('AI & Tuân thủ HS'));
+
 		// 3. Advance Workflow Button
 		frm.add_custom_button(__('Chuyển bước Quy trình Hải quan'), function() {
 			frappe.prompt([

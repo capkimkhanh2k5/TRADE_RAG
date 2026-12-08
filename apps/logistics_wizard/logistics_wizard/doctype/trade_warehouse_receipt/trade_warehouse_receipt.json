@@ -32,7 +32,19 @@
   "discrepancy_details",
   "inspected_by",
   "inspected_at",
-  "remarks"
+  "remarks",
+  "section_resolution",
+  "resolution_plan",
+  "resolution_reason",
+  "resolution_result",
+  "resolution_evidence",
+  "resolution_stock_uom",
+  "resolution_accepted_qty",
+  "resolution_rejected_qty",
+  "resolution_missing_qty",
+  "resolution_approved_by",
+  "resolution_approved_at",
+  "resolution_snapshot"
  ],
  "fields": [
   {
@@ -53,7 +65,7 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Hồ sơ XNK (Trade Case)",
+   "label": "Hồ sơ Trade Case",
    "options": "Trade Case",
    "reqd": 1
   },
@@ -77,13 +89,13 @@
   {
    "fieldname": "purchase_receipt",
    "fieldtype": "Link",
-   "label": "Phiếu nhập kho ERPNext (Purchase Receipt)",
+   "label": "Phiếu nhập kho ERPNext PR",
    "options": "Purchase Receipt"
   },
   {
    "fieldname": "delivery_note",
    "fieldtype": "Link",
-   "label": "Phiếu xuất kho ERPNext (Delivery Note)",
+   "label": "Phiếu xuất kho ERPNext DN",
    "options": "Delivery Note"
   },
   {
@@ -105,13 +117,13 @@
    "fieldname": "warehouse",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Kho tiếp nhận (Warehouse)"
+   "label": "Kho tiếp nhận"
   },
   {
    "fieldname": "expected_arrival",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "Ngày dự kiến về kho (Expected Arrival)"
+   "label": "Ngày dự kiến về kho"
   },
   {
    "fieldname": "actual_arrival",
@@ -126,12 +138,12 @@
    "default": "0",
    "fieldname": "space_reserved",
    "fieldtype": "Check",
-   "label": "Đã bố trí mặt bằng kho (Space Reserved)"
+   "label": "Đã bố trí mặt bằng kho"
   },
   {
    "fieldname": "receiving_team",
    "fieldtype": "Data",
-   "label": "Đội tiếp nhận kho (Receiving Team)"
+   "label": "Đội tiếp nhận kho"
   },
   {
    "default": "1",
@@ -142,34 +154,34 @@
   {
    "fieldname": "section_inspection",
    "fieldtype": "Section Break",
-   "label": "Kết quả Kiểm đếm & Giám định (KCS / Discrepancy)"
+   "label": "Kết quả kiểm đếm & giám định KCS"
   },
   {
    "default": "0",
    "fieldname": "expected_qty",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "Số lượng chứng từ (Expected Qty)"
+   "label": "Số lượng chứng từ"
   },
   {
    "default": "0",
    "fieldname": "received_qty",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "Số lượng thực nhận (Received Qty)"
+   "label": "Số lượng thực nhận"
   },
   {
    "default": "0",
    "fieldname": "missing_qty",
    "fieldtype": "Float",
-   "label": "Số lượng thiếu (Missing Qty)",
+   "label": "Số lượng thiếu",
    "read_only": 1
   },
   {
    "default": "0",
    "fieldname": "damaged_qty",
    "fieldtype": "Float",
-   "label": "Số lượng hư hỏng (Damaged Qty)"
+   "label": "Số lượng hư hỏng"
   },
   {
    "fieldname": "col_break_discrepancy",
@@ -192,7 +204,7 @@
   {
    "fieldname": "inspected_by",
    "fieldtype": "Link",
-   "label": "Người kiểm đếm (Inspector)",
+   "label": "Người kiểm đếm",
    "options": "User"
   },
   {
@@ -204,6 +216,82 @@
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Ghi chú kho"
+  },
+  {
+   "fieldname": "section_resolution",
+   "fieldtype": "Section Break",
+   "label": "Phương án xử lý chênh lệch đã chấp thuận"
+  },
+  {
+   "fieldname": "resolution_plan",
+   "fieldtype": "Data",
+   "label": "Phương án xử lý",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolution_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do chấp thuận",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolution_result",
+   "fieldtype": "Small Text",
+   "label": "Kết quả xử lý / nghĩa vụ PO còn lại",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolution_evidence",
+   "fieldtype": "Link",
+   "options": "File",
+   "label": "Biên bản / bằng chứng đính kèm",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolution_stock_uom",
+   "fieldtype": "Link",
+   "options": "UOM",
+   "label": "Đơn vị tồn kho được xác nhận",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolution_accepted_qty",
+   "fieldtype": "Float",
+   "label": "Hàng đạt được chấp thuận",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolution_rejected_qty",
+   "fieldtype": "Float",
+   "label": "Hàng hỏng cách ly được chấp thuận",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolution_missing_qty",
+   "fieldtype": "Float",
+   "label": "Hàng thiếu tiếp tục theo dõi trên PO",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolution_approved_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Người chấp thuận",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolution_approved_at",
+   "fieldtype": "Datetime",
+   "label": "Thời điểm chấp thuận",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolution_snapshot",
+   "fieldtype": "Code",
+   "options": "JSON",
+   "hidden": 1,
+   "label": "Căn cứ chấp thuận tại thời điểm xác nhận",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,

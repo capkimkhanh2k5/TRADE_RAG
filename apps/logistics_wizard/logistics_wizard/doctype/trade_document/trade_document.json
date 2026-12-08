@@ -230,7 +230,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Đối chiếu chéo 3 bên (Cross-Check)",
-   "options": "Pending\nMatched\nMismatch\nInsufficient Data"
+   "options": "Pending\nMatched\nMismatch\nInsufficient Data\nN/A"
   },
   {
    "fieldname": "cross_check_summary",

@@ -242,3 +242,123 @@ def get_shipment_predictive_and_guardian(shipment_name: str) -> Dict[str, Any]:
         "predictive_delay": predict_shipment_delay(s_dict),
         "free_time_guardian": evaluate_free_time_guardian(s_dict),
     }
+
+
+def _safe_case_readiness_context(case_id: str) -> Dict[str, Any]:
+    """Optionally enrich tracking facts with linked Trade Case readiness when permitted."""
+    if not case_id or not frappe or not getattr(frappe, "db", None):
+        return {}
+    if hasattr(frappe, "has_permission") and not frappe.has_permission("Trade Case", "read", case_id):
+        return {}
+    try:
+        vals = frappe.db.get_value(
+            "Trade Case",
+            case_id,
+            ["trade_type", "current_stage", "overall_health", "document_readiness_pct", "customs_lane", "customs_cleared", "incoterm"],
+            as_dict=True,
+        )
+        return dict(vals or {})
+    except Exception:
+        return {}
+
+
+@_whitelist_decorator()
+def analyze_shipment_risk_ai(
+    shipment_name: str,
+    *,
+    shipment_doc: Optional[Dict[str, Any]] = None,
+    case_context: Optional[Dict[str, Any]] = None,
+    client_fn: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Hybrid M2 Tracking Risk Advisor: deterministic delay/DEM-DET math + tracking_agent LLM advisory."""
+    if not shipment_name:
+        if frappe and hasattr(frappe, "throw"):
+            frappe.throw(_("Thiếu shipment_name."))
+        raise ValueError("Missing shipment_name")
+
+    if shipment_doc is not None:
+        s_dict = dict(shipment_doc)
+    else:
+        if frappe and hasattr(frappe, "has_permission") and not frappe.has_permission("Shipment Tracking", "read", shipment_name):
+            frappe.throw(_("Bạn không có quyền xem Shipment Tracking {0}.").format(shipment_name), frappe.PermissionError)
+        doc = frappe.get_doc("Shipment Tracking", shipment_name)
+        s_dict = doc.as_dict()
+
+    case_ctx = dict(case_context) if case_context is not None else _safe_case_readiness_context(str(s_dict.get("trade_case") or ""))
+    pred = predict_shipment_delay(s_dict)
+    guard = evaluate_free_time_guardian(
+        s_dict,
+        clearance_status="CLEARED" if case_ctx.get("customs_cleared") else None,
+    )
+
+    facts = {
+        "shipment": {
+            "name": s_dict.get("name") or shipment_name,
+            "trade_case": s_dict.get("trade_case"),
+            "flow_type": s_dict.get("flow_type"),
+            "carrier": s_dict.get("carrier"),
+            "shipping_method": s_dict.get("shipping_method"),
+            "status": s_dict.get("status"),
+            "vessel_name": s_dict.get("vessel_name"),
+            "flight_number": s_dict.get("flight_number"),
+            "origin_port": s_dict.get("origin_port"),
+            "destination_port": s_dict.get("destination_port"),
+            "etd": str(s_dict.get("etd") or ""),
+            "atd": str(s_dict.get("atd") or ""),
+            "eta": str(s_dict.get("eta") or ""),
+            "ata": str(s_dict.get("ata") or ""),
+            "delay_days": s_dict.get("delay_days") or 0,
+            "free_days_dem": s_dict.get("free_days_dem"),
+            "free_days_det": s_dict.get("free_days_det"),
+        },
+        "predictive_delay": pred,
+        "free_time_guardian": guard,
+        "trade_case": case_ctx,
+    }
+
+    if client_fn is None:
+        from logistics_wizard.copilot_engine.agent_client import analyze_tracking_risk
+
+        client_fn = analyze_tracking_risk
+
+    ai_res = client_fn(facts) or {}
+    if ai_res.get("ok") and ai_res.get("analysis_html"):
+        return {
+            "ok": True,
+            "shipment": shipment_name,
+            "trade_case": str(s_dict.get("trade_case") or ""),
+            "predictive_delay": pred,
+            "free_time_guardian": guard,
+            "risk_summary": ai_res.get("risk_summary") or "",
+            "analysis_html": ai_res.get("analysis_html") or "",
+            "recommended_actions": ai_res.get("recommended_actions") or [],
+            "partner_message_draft": ai_res.get("partner_message_draft") or "",
+            "fallback_used": False,
+            "meta": ai_res.get("meta") or {},
+        }
+
+    # Graceful deterministic fallback when ai-agent-service is temporarily unreachable
+    import html as _html
+
+    reasons_html = "".join(f"<li>{_html.escape(str(r))}</li>" for r in (pred.get("reasons") or []))
+    fallback_html = (
+        f"<h4>Đánh giá rủi ro hành trình &amp; DEM/DET</h4>"
+        f"<p><strong>Dự báo trễ:</strong> {pred.get('predicted_delay_days', 0)} ngày "
+        f"(Mức rủi ro: <strong>{_html.escape(str(pred.get('risk_level', 'Low')))}</strong>)</p>"
+        f"<p><strong>Miễn lưu bãi/cont:</strong> {_html.escape(str(guard.get('message') or ''))}</p>"
+        + (f"<ul>{reasons_html}</ul>" if reasons_html else "")
+    )
+    return {
+        "ok": True,
+        "shipment": shipment_name,
+        "trade_case": str(s_dict.get("trade_case") or ""),
+        "predictive_delay": pred,
+        "free_time_guardian": guard,
+        "risk_summary": guard.get("message") or "",
+        "analysis_html": fallback_html,
+        "recommended_actions": [],
+        "partner_message_draft": "",
+        "fallback_used": True,
+        "meta": ai_res.get("meta") or {},
+        "error": str(ai_res.get("error") or ""),
+    }
