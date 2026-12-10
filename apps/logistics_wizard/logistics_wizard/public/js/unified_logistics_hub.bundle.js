@@ -4843,18 +4843,59 @@ class EmbeddedLogisticsAICopilot {
         }
     }
 
-    update_live_stepper($msg, stepText) {
-        if (!$msg || !$msg.length || !stepText) return;
-        const lower = stepText.toLowerCase();
-        let activeIdx = 0;
-        if (lower.includes('proof contract') || lower.includes('tổng hợp') || lower.includes('hoàn tất')) {
-            activeIdx = 3;
-        } else if (lower.includes('cascade') || lower.includes('đóng gói') || lower.includes('đồ thị')) {
-            activeIdx = 2;
-        } else if (lower.includes('truy xuất') || lower.includes('lập kế hoạch') || lower.includes('mariadb') || lower.includes('cache')) {
-            activeIdx = 1;
+    update_live_stepper($msg, stepText, stage, route) {
+        if (!$msg || !$msg.length) return;
+        const $stepper = $msg.find('.lw-live-stepper');
+        if (!$stepper.length) return;
+
+        const STEPPER_CONFIGS = {
+            PENDING: ['Định tuyến', 'Xử lý', 'Tổng hợp'],
+            DIRECT_CHAT: ['Định tuyến', 'Phản hồi'],
+            ERP_DATA: ['Định tuyến', 'Truy vấn ERP / Chuyên gia', 'Tổng hợp'],
+            DEEP_RAG: ['Định tuyến', 'Truy xuất', 'Rerank 2 tầng', 'Tổng hợp'],
+            HYBRID_ERP_RAG: ['Định tuyến', 'ERP & Truy xuất', 'Rerank 2 tầng', 'Tổng hợp'],
+        };
+
+        const currentRoute = (route && STEPPER_CONFIGS[route])
+            ? route
+            : ($stepper.attr('data-route') || 'PENDING');
+
+        if (route && STEPPER_CONFIGS[route] && $stepper.attr('data-route') !== route) {
+            const labels = STEPPER_CONFIGS[route];
+            const nodesHtml = labels.map((lbl, idx) => {
+                const node = `<div class="lw-step-node"><span class="lw-step-dot">${idx + 1}</span><span>${frappe.utils.escape_html(lbl)}</span></div>`;
+                return idx < labels.length - 1 ? `${node}<div class="lw-step-line"></div>` : node;
+            }).join('');
+            $stepper.attr('data-route', route).html(nodesHtml);
         }
-        $msg.find('.lw-step-node').each(function (idx) {
+
+        const st = String(stage || '').toLowerCase();
+        const lower = String(stepText || '').toLowerCase();
+        let activeIdx = 0;
+
+        if (st === 'memory' || st === 'routing') {
+            activeIdx = 0;
+        } else if (currentRoute === 'DIRECT_CHAT') {
+            if (st === 'done') activeIdx = 2;
+            else if (st === 'direct_chat' || st === 'synthesis') activeIdx = 1;
+        } else if (currentRoute === 'ERP_DATA' || currentRoute === 'PENDING') {
+            if (st === 'done') activeIdx = 3;
+            else if (st === 'synthesis') activeIdx = 2;
+            else if (st === 'erp_analytics' || st === 'specialist' || st === 'erp_data') activeIdx = 1;
+        } else {
+            // DEEP_RAG / HYBRID_ERP_RAG
+            if (st === 'done') activeIdx = 4;
+            else if (st === 'synthesis') activeIdx = 3;
+            else if (st === 'rag_rerank') activeIdx = 2;
+            else if (st === 'erp_data' || st === 'rag_retrieve') activeIdx = 1;
+            else if (st === 'deep_rag') {
+                if (lower.includes('proof contract') || lower.includes('tổng hợp')) activeIdx = 3;
+                else if (lower.includes('cascade') || lower.includes('rerank') || lower.includes('đóng gói') || lower.includes('đồ thị')) activeIdx = 2;
+                else activeIdx = 1;
+            }
+        }
+
+        $stepper.find('.lw-step-node').each(function (idx) {
             $(this).toggleClass('done', idx < activeIdx).toggleClass('active', idx === activeIdx);
         });
     }
@@ -4874,7 +4915,7 @@ class EmbeddedLogisticsAICopilot {
             const stepText = frappe.utils.escape_html(rawStep);
             if (stepText) {
                 $msg.find('.lw-thinking-header span.lw-thinking-title-txt').text(rawStep);
-                self.update_live_stepper($msg, rawStep);
+                self.update_live_stepper($msg, rawStep, data.stage || '', data.route || '');
                 const $log = $msg.find('.lw-live-progress-log');
                 if ($log.length && !$log.text().includes(rawStep)) {
                     $log.append(`<div>• ${stepText}</div>`);
@@ -5617,14 +5658,12 @@ class EmbeddedLogisticsAICopilot {
                     </svg>
                 </div>
                 <div class="lw-chat-bubble">
-                    <div class="lw-live-stepper">
+                    <div class="lw-live-stepper" data-route="PENDING">
                         <div class="lw-step-node active"><span class="lw-step-dot">1</span><span>Định tuyến</span></div>
                         <div class="lw-step-line"></div>
-                        <div class="lw-step-node"><span class="lw-step-dot">2</span><span>Truy xuất</span></div>
+                        <div class="lw-step-node"><span class="lw-step-dot">2</span><span>Xử lý</span></div>
                         <div class="lw-step-line"></div>
-                        <div class="lw-step-node"><span class="lw-step-dot">3</span><span>Rerank 2 tầng</span></div>
-                        <div class="lw-step-line"></div>
-                        <div class="lw-step-node"><span class="lw-step-dot">4</span><span>Tổng hợp</span></div>
+                        <div class="lw-step-node"><span class="lw-step-dot">3</span><span>Tổng hợp</span></div>
                     </div>
                     <div class="lw-thinking-block">
                         <div class="lw-thinking-header">
@@ -5672,7 +5711,7 @@ class EmbeddedLogisticsAICopilot {
                                 const st = steps[i].step || '';
                                 if (st) {
                                     $msg.find('.lw-thinking-header span.lw-thinking-title-txt').text(st);
-                                    self.update_live_stepper($msg, st);
+                                    self.update_live_stepper($msg, st, steps[i].stage || '', steps[i].route || '');
                                     if ($log.length && !$log.text().includes(st)) {
                                         $log.append(`<div>• ${frappe.utils.escape_html(st)}</div>`);
                                     }
@@ -5819,6 +5858,8 @@ class EmbeddedLogisticsAICopilot {
         };
         const groupedSources = this.normalize_sources_for_ui(data.sources || []);
         const totalChunks = groupedSources.reduce((acc, s) => acc + Math.max(1, (s.excerpts || []).length), 0);
+        const pdfSourcesCount = groupedSources.filter(s => !!s.pdf_url).length;
+        const erpSourcesCount = groupedSources.length - pdfSourcesCount;
 
         const icoPdf = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
         const icoDb = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>';
@@ -5853,9 +5894,9 @@ class EmbeddedLogisticsAICopilot {
             if (data.turn_action === 'FOLLOW_UP') metaParts.push('Nối tiếp ngữ cảnh');
             if (data.route === 'DEEP_RAG' || data.route === 'HYBRID_ERP_RAG') {
                 if (data.cache_hit) {
-                    metaParts.push(`Đã truy xuất RAG (${groupedSources.length} trang PDF · Cache)`);
-                } else if (groupedSources.length > 0) {
-                    metaParts.push(`Đã truy xuất RAG (${groupedSources.length} trang PDF)`);
+                    metaParts.push(pdfSourcesCount > 0 ? `Đã truy xuất RAG (${pdfSourcesCount} trang PDF · Cache)` : 'Đã truy xuất RAG (Cache)');
+                } else if (pdfSourcesCount > 0) {
+                    metaParts.push(`Đã truy xuất RAG (${pdfSourcesCount} trang PDF)`);
                 }
             } else if (data.cache_hit) {
                 metaParts.push('Redis Cache');
@@ -5904,19 +5945,26 @@ class EmbeddedLogisticsAICopilot {
             }).join('');
 
             const moreCount = groupedSources.length - 4;
+            const unitText = (pdfSourcesCount > 0 && erpSourcesCount === 0) ? 'trang' : 'nguồn';
+            const sourcesLabel = (pdfSourcesCount > 0 && erpSourcesCount === 0)
+                ? `Căn cứ (${groupedSources.length} trang PDF):`
+                : (pdfSourcesCount === 0
+                    ? `Căn cứ (${groupedSources.length} nguồn ERP):`
+                    : `Căn cứ (${groupedSources.length} nguồn):`);
             const toggleLabel = moreCount > 0
-                ? `+${moreCount} trang khác & trích đoạn`
+                ? `+${moreCount} ${unitText} khác & trích đoạn`
                 : `Xem trích đoạn (${totalChunks})`;
 
             const excerptRows = groupedSources.map(s => {
                 const pdfBtn = s.pdf_url
                     ? `<a class="lw-excerpt-pdf-btn" href="${frappe.utils.escape_html(s.pdf_url)}" target="_blank" rel="noopener">${icoPdf} Mở PDF${s.page ? ' trang ' + s.page : ''} ↗</a>`
                     : '';
+                const fallbackSnippet = s.pdf_url ? 'Trích dẫn từ tài liệu pháp lý gốc.' : 'Dữ liệu truy xuất từ ERPNext.';
                 const quotesHtml = (s.excerpts && s.excerpts.length ? s.excerpts : [{ label: '', snippet: s.snippet }]).map(ex => `
                     <div class="lw-excerpt-quote">
                         ${ex.label ? `<span class="lw-excerpt-lbl">[${frappe.utils.escape_html(ex.label)}]</span>` : ''}
                         ${ex.code ? `<code class="lw-excerpt-code">${frappe.utils.escape_html(ex.code)}</code>` : ''}
-                        <span>${frappe.utils.escape_html(ex.snippet || 'Trích dẫn từ tài liệu pháp lý gốc.')}</span>
+                        <span>${frappe.utils.escape_html(ex.snippet || fallbackSnippet)}</span>
                     </div>
                 `).join('');
                 return `
@@ -5933,7 +5981,7 @@ class EmbeddedLogisticsAICopilot {
             sourcesHtml = `
                 <div class="lw-chat-sources-wrap">
                     <div class="lw-chat-sources">
-                        <span class="lw-sources-label">Căn cứ (${groupedSources.length} trang):</span>
+                        <span class="lw-sources-label">${frappe.utils.escape_html(sourcesLabel)}</span>
                         ${topPills}
                         <button type="button" class="lw-btn-toggle-excerpts" data-expanded="0">
                             <span>${frappe.utils.escape_html(toggleLabel)}</span> ${icoChev}

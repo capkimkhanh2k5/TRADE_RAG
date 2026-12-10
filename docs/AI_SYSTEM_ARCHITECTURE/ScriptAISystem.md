@@ -1,5 +1,9 @@
 # Lời Thuyết Trình Kiến Trúc Hệ Thống AI
 
+## Kiến trúc tích hợp AI theo hướng Multi-Agent Microservices
+
+> *"Về mặt kiến trúc tổng thể, đây là mô hình **tích hợp AI theo hướng Multi-Agent Microservices giao tiếp qua HTTP REST/JSON nội bộ**, kết hợp với lớp **`Frappe Adapter`**.*
+=> hệ thống vừa kiểm soát chặt chẽ quyền truy cập dữ liệu ERP theo từng người dùng, chống rò rỉ dữ liệu, dễ dàng nâng cấp model, dễ mở rộng thêm Agent mới.
 
 ## Phần 1: Luồng điều phối hội thoại AI Copilot
 
@@ -21,9 +25,13 @@
 
 ## Phần 2: Luồng AI nghiệp vụ và hệ sinh thái 8 Agent chuyên biệt
 
-> *"Chuyển sang nửa bên phải là luồng **AI nghiệp vụ và dịch vụ dùng chung**, phục vụ trực tiếp cho các tác vụ chuyên sâu trong quy trình xuất nhập khẩu và logistics.*
+
+> *Khi một yêu cầu được kích hoạt, hệ thống đi qua lớp **`Frappe Adapter`** để kiểm soát quyền truy cập ERP theo vai trò người dùng và trích xuất đúng phạm vi dữ liệu hồ sơ an toàn. Việc **chọn đúng Agent trong 8 Agent chuyên biệt** hoạt động theo hai cơ chế rõ ràng:*
 >
-> *Khi một **tác vụ nghiệp vụ hoặc tác vụ nền** được kích hoạt, yêu cầu đi qua lớp **`Frappe Adapter`** để kiểm soát quyền truy cập ERP theo vai trò người dùng và trích xuất đúng phạm vi dữ liệu hồ sơ an toàn. Từ đây, hệ thống **chọn Agent theo tác vụ** trong 8 Agent chuyên biệt:*
+> *- **Thứ nhất, từ các nút bấm trong từng nghiệp vụ hoặc tác vụ nền (ánh xạ trực tiếp 1–1):** Mỗi màn hình nghiệp vụ đều gắn thẳng với đúng Agent phụ trách mảng đó qua các API chuyên biệt.*
+> *- **Thứ hai, khi chat qua Copilot:** Tầng Decision (`Quyet-1.0-Small`) xác định nhánh xử lý và bật các cờ công cụ cần dùng (`sub_tools`: chi phí, vận tải, chứng từ/hải quan, kho, sự cố). Dựa vào tín hiệu này cùng ngữ cảnh câu hỏi và hồ sơ, bộ điều phối chọn đúng Agent chuyên trách rồi **`Orchestrator`** tổng hợp thành câu trả lời cuối.*
+>
+> *Cụ thể vai trò của 8 Agent chuyên biệt gồm:*
 >
 > *1. **`Orchestrator` (Tổng hợp Copilot và hải quan):** Tổng hợp câu trả lời từ hội thoại, dữ liệu ERP và căn cứ DeepRAG; đồng thời xếp hạng lại, so sánh mã HS8 và soạn mô tả hàng hóa chuẩn khai báo VNACCS.*
 > *2. **`Case Agent` (Hồ sơ xuất nhập khẩu):** Bóc tách hợp đồng hoặc PO để điền nháp thông tin đối tác, điều kiện Incoterms và danh sách mặt hàng; tóm tắt tiến độ, điểm nghẽn và việc cần làm tiếp theo của hồ sơ.*
@@ -35,3 +43,44 @@
 > *8. **`Analytics Agent` (Phân tích đa hồ sơ):** Chuyển câu hỏi thống kê quản trị thành kế hoạch truy vấn Frappe ORM chỉ đọc — tuyệt đối không sinh Raw SQL — và diễn giải số liệu sau khi Frappe thực thi truy vấn đúng theo phân quyền.*
 >
 > *Mỗi Agent sau khi xử lý đều trả ra **Kết quả có cấu trúc (`MD, JSON, HTML`)**, để tầng **Frappe tiếp nhận và xử lý theo nghiệp vụ**: hiển thị rõ ràng và chỉ dừng ở mức **đề xuất bản nháp**, luôn giữ con người ở vòng kiểm soát cuối cùng trước khi xác nhận lưu hay gửi đi."*
+
+
+
+# ĐỌC THÊM ĐỂ HIỂU
+
+* **Hệ thống hiện tại của mình (Integrated Multi-Agent):**
+  Là kiến trúc **Multi-Agent tích hợp sâu**: bộ phân loại/định tuyến (`Quyet-1.0-Small` + `sub_tools`), bộ điều phối (`Orchestrator`) và dữ liệu/nghiệp vụ (`Frappe Adapter`) được thiết kế khép kín, **code kiểm soát chủ động luồng đi** ngay trong hệ thống Frappe + AI microservices.
+
+* **Còn nếu dùng MCP (Standardized Tool Gateway):**
+  MCP đóng vai trò là **cổng chuẩn dùng chung**: phía Server khai báo sẵn tập công cụ và **phân quyền theo user**, để **bất kỳ AI Agent/Client nào** kết nối vào cũng có thể **tự nhìn thấy các tool trong quyền hạn, tự chọn tool phù hợp và tự gọi để thực hiện tác vụ** (không cần lập trình cứng quy trình rẽ nhánh riêng cho từng app).
+
+**So sánh 1 câu cho dễ nhớ khi thuyết trình:**
+> *Cách hiện tại của mình là **"Nhà máy tự động hóa khép kín"** (quy trình cố định, bảo mật RBAC cao, tốc độ tối ưu cho đúng ERP này); còn MCP là **"Ổ cắm chuẩn USB-C"** (mở cổng có phân quyền để mọi AI bên ngoài tự cắm vào chọn tool và thao tác).*
+
+---
+
+## Cấu tạo 1 Agent & Vai trò cổng gác `Frappe Adapter`
+
+* **4 mảnh ghép tạo nên một AI Agent:**
+  1. **LLM phân tầng** (`fast` / `balanced` / `deep`) làm bộ não xử lý.
+  2. **System Prompt + Schema** để định hình chuyên môn nghiệp vụ và ép chuẩn JSON đầu ra.
+  3. **Memory từ MariaDB** (`Working State` + `6–8 lượt chat`) để giữ mạch hội thoại nhiều lượt (riêng các nút nghiệp vụ chạy *stateless*).
+  4. **Tools / Dữ liệu nghiệp vụ:** Không cho LLM tự gọi trực tiếp vào API của ERPNext. Toàn bộ việc truy xuất dữ liệu ERPNext (qua Frappe ORM theo đúng quyền RBAC của người dùng) và tra cứu pháp lý (qua DeepRAG) đều đi qua lớp **`Frappe Adapter`** kiểm soát rồi mới nạp vào cho Agent phân tích.
+
+* **`Frappe Adapter` là gì?**
+  Là lớp cổng gác bảo mật nằm ngay phía ERP: nó trực tiếp dùng **Frappe ORM** để kiểm tra phân quyền, gom đúng dữ liệu được phép xem từ ERPNext rồi mới đẩy sang cho AI phân tích —> nhờ vậy AI có đủ ngữ cảnh nghiệp vụ để xử lý mà tuyệt đối không thể tự ý gọi API hay đụng thẳng vào database ERPNext.
+
+---
+
+## Cách tương tác qua lại giữa ERPNext và Hệ thống AI
+
+Hai bên **không dùng chung database** và **AI không tự chọc vào MariaDB của ERPNext**. Luồng tương tác diễn ra theo mô hình **ERPNext chủ động đẩy dữ liệu đi – AI phân tích – ERPNext hậu kiểm & giữ quyền ghi**:
+
+1. **Bước 1 — ERPNext chuẩn bị & gác cổng (`Frappe Adapter`):**
+   Khi người dùng chat hoặc bấm nút nghiệp vụ trên ERPNext, `Frappe Adapter` kiểm tra quyền RBAC của người dùng đó, dùng Frappe ORM đọc các chứng từ/hồ sơ liên quan (PO, SO, LCV, Trade Case, Vận đơn, Phiếu kho, Sự cố…) và phiên hội thoại, nén thành gói JSON sạch (`facts`) rồi gửi qua HTTP nội bộ (kèm token `X-AI-Agent-Token`) sang `ai-agent-service`.
+2. **Bước 2 — Hệ thống AI xử lý độc lập (`ai-router` / `ai-agent-service` / `DeepRAG`):**
+   Hệ thống AI nhận gói dữ kiện đã lọc sẵn, kết hợp thêm tra cứu từ **DeepRAG** (nếu cần mã HS/luật), phân tích bằng LLM theo Prompt + Schema rồi trả về kết quả JSON có cấu trúc (phân tích HTML/Markdown, đề xuất bản nháp, hoặc kế hoạch truy vấn ORM dạng JSON đối với `Analytics Agent`).
+3. **Bước 3 — ERPNext hậu kiểm & chỉ lưu khi người dùng xác nhận (`Human-in-the-loop`):**
+   `Frappe Adapter` nhận kết quả, kiểm tra chữ ký dữ liệu (`scoped_signature` đảm bảo hồ sơ chưa bị sửa trong lúc AI chạy) và lọc HTML an toàn. Cuối cùng, ERPNext hiển thị kết quả dưới dạng **đề xuất bản nháp** — chỉ khi người dùng bấm xác nhận, ERPNext mới ghi chính thức vào cơ sở dữ liệu.
+
+
