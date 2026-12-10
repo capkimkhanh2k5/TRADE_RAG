@@ -16,9 +16,6 @@ from datetime import datetime
 import frappe
 from frappe.utils import add_days, now_datetime, today
 
-USD_VND_FX = 25400.0
-
-
 def build_clean_pdf_bytes(title: str, lines: list[str]) -> bytes:
     """Create a valid minimal single-page PDF 1.4 containing ASCII-clean business lines."""
     def esc(text: str) -> str:
@@ -388,133 +385,22 @@ def step_2_4_erp_accounting_and_warehouse():
     print("\n=== KHỐI 2.4: HOÀN THIỆN PR + LANDED COST VOUCHER + EXPORT SALES INVOICE + WAREHOUSE ===")
     frappe.set_user("Administrator")
 
-    # 1. Submit MAT-PRE-2026-00004 (if still Draft) -> ensure dedicated Submitted PO for TC-2026-00001 -> sync & submit LCV for TCS-TC-2026-00001
-    pr_name = "MAT-PRE-2026-00004"
-    pr = frappe.get_doc("Purchase Receipt", pr_name)
-    if pr.docstatus == 0:
-        tc1_po = frappe.db.get_value("Trade Case", "TC-2026-00001", "purchase_order")
-        # PUR-ORD-2026-00008 is shared with In-Transit ST-2026-00002; give TC-2026-00001 its own Submitted PO so risk gate passes cleanly
-        if tc1_po == "PUR-ORD-2026-00008" or not tc1_po:
-            po_new = frappe.get_doc({
-                "doctype": "Purchase Order",
-                "supplier": "Apple Inc.",
-                "company": "Cap Khanh Logistics",
-                "transaction_date": "2026-09-12",
-                "schedule_date": "2026-09-25",
-                "currency": "USD",
-                "conversion_rate": 25400.0,
-                "buying_price_list": frappe.db.get_single_value("Buying Settings", "buying_price_list") or "Standard Buying",
-                "items": [{
-                    "item_code": "IPHONE-16-PROMAX",
-                    "qty": 500.0,
-                    "rate": 1100.0,
-                    "warehouse": "Cat Lai Port - CK",
-                    "schedule_date": "2026-09-25",
-                }],
-            })
-            po_new.insert(ignore_permissions=True)
-            po_new.submit()
-            tc1_po = po_new.name
-            frappe.db.set_value("Trade Case", "TC-2026-00001", "purchase_order", tc1_po, update_modified=False)
-            frappe.db.set_value("Shipment Tracking", "ST-2026-00001", "purchase_order", tc1_po, update_modified=False)
-            po_item_name = po_new.items[0].name
-            pr.items[0].purchase_order = tc1_po
-            pr.items[0].purchase_order_item = po_item_name
-            print(f"Created dedicated Submitted PO for TC-2026-00001: {tc1_po}")
-        pr.conversion_rate = pr.conversion_rate or 25400.0
-        pr.plc_conversion_rate = pr.plc_conversion_rate or 25400.0
-        pr.save(ignore_permissions=True)
-        pr.submit()
-        print(f"Submitted Purchase Receipt: {pr.name}")
-    else:
-        print(f"Purchase Receipt {pr.name} already docstatus={pr.docstatus}")
+    # The Trade Case seed owns the Apple ERPNext receipt and voucher lifecycle.
+    from logistics_wizard.costing_engine.operations import lcv_state
 
-    frappe.db.set_value("Trade Warehouse Receipt", "TWHR-2026-00004", "purchase_receipt", pr_name, update_modified=False)
-
-    for row in frappe.get_all("Trade Cost Item", filters={"parent": "TCS-TC-2026-00001"}, fields=["name", "expense_account", "service_provider", "invoice_date"]):
-        vals = {}
-        if not row.expense_account:
-            vals["expense_account"] = "Expenses Included In Valuation - CK"
-        if not row.service_provider:
-            vals["service_provider"] = "Apple Inc."
-        if not row.invoice_date:
-            vals["invoice_date"] = "2026-09-20"
-        if vals:
-            frappe.db.set_value("Trade Cost Item", row.name, vals, update_modified=False)
-
-    # Ensure conversion_rate=25400.0 across all USD Trade Cost Sheets & base amounts on Trade Cost Items
-    tcs1_lcv = frappe.db.get_value("Trade Cost Sheet", "TCS-TC-2026-00001", "landed_cost_voucher")
-    if tcs1_lcv and frappe.db.exists("Landed Cost Voucher", tcs1_lcv):
-        lcv_old = frappe.get_doc("Landed Cost Voucher", tcs1_lcv)
-        if lcv_old.docstatus == 1 and sum(float(t.amount or 0) for t in (lcv_old.taxes or [])) < 1_000_000:
-            lcv_old.cancel()
-            frappe.db.set_value(
-                "Trade Cost Sheet",
-                "TCS-TC-2026-00001",
-                {"landed_cost_voucher": None, "status": "Verified"},
-                update_modified=False,
-            )
-
-    for sname in frappe.get_all("Trade Cost Sheet", filters={"currency": "USD"}, pluck="name"):
-        frappe.db.set_value("Trade Cost Sheet", sname, "conversion_rate", USD_VND_FX, update_modified=False)
-        for row in frappe.get_all(
-            "Trade Cost Item",
-            filters={"parent": sname},
-            fields=["name", "currency", "estimated_cost", "actual_cost", "estimated_amount", "actual_amount"],
-        ):
-            if (row.currency or "USD") == "USD":
-                est = float(row.estimated_cost if row.estimated_cost is not None else (row.estimated_amount or 0.0))
-                act = float(row.actual_cost if row.actual_cost is not None else (row.actual_amount or 0.0))
-                frappe.db.set_value(
-                    "Trade Cost Item",
-                    row.name,
-                    {
-                        "exchange_rate": USD_VND_FX,
-                        "base_estimated_cost": round(est * USD_VND_FX, 2),
-                        "base_actual_cost": round(act * USD_VND_FX, 2),
-                        "estimated_amount_base": round(est * USD_VND_FX, 2),
-                        "actual_amount_base": round(act * USD_VND_FX, 2),
-                    },
-                    update_modified=False,
-                )
-
-    tcs1 = frappe.get_doc("Trade Cost Sheet", "TCS-TC-2026-00001")
-    lcv_name = tcs1.landed_cost_voucher
-    if not lcv_name or frappe.db.get_value("Landed Cost Voucher", lcv_name, "docstatus") != 1:
-        orig_status = tcs1.status
-        if orig_status == "Finalized":
-            frappe.db.set_value("Trade Cost Sheet", tcs1.name, "status", "Verified", update_modified=False)
-            tcs1.reload()
-        tcs1.flags.ignore_permissions = True
-        res_lcv = tcs1.sync_to_lcv(auto_submit=False)
-        lcv_name = res_lcv.get("lcv_name")
-        lcv = frappe.get_doc("Landed Cost Voucher", lcv_name)
-        if lcv.docstatus == 0:
-            lcv.submit()
-            print(f"Created & Submitted Landed Cost Voucher: {lcv.name}")
-        if orig_status == "Finalized":
-            tcs1.reload()
-            tcs1.status = "Finalized"
-            tcs1.flags.ignore_permissions = True
-            tcs1.save()
-    else:
-        tcs1.reload()
-        tcs1.flags.ignore_permissions = True
-        tcs1.save()
-        print(f"Landed Cost Voucher {lcv_name} already submitted")
-
-    frappe.db.set_value(
-        "Trade Case",
-        "TC-2026-00001",
-        "actual_landed_cost",
-        float(tcs1.actual_landed_cost or 582400.0),
-        update_modified=False,
-    )
+    tcs1_name = frappe.db.get_value("Trade Cost Sheet", {"trade_case": "TC-2026-00001"}, "name")
+    tcs1 = frappe.get_doc("Trade Cost Sheet", tcs1_name)
+    if not lcv_state(tcs1)["stock_cost_effective"]:
+        raise ValueError("Apple demo requires an applied ERPNext Landed Cost Voucher. Run the Trade Case seed first.")
+    print(f"Landed Cost Voucher {tcs1.landed_cost_voucher} already submitted and applied")
 
     # Also add clear VAT 1331 note on TCS-2026-00011 (IMP-2026-0004) for costing_agent VAT separation demo
     tcs11 = frappe.get_doc("Trade Cost Sheet", "TCS-2026-00011")
+    has_submitted_lcv = tcs11.landed_cost_voucher and frappe.db.get_value(
+        "Landed Cost Voucher", tcs11.landed_cost_voucher, "docstatus"
+    ) == 1
     for row in tcs11.cost_items:
-        if not row.expense_account:
+        if not row.expense_account and not has_submitted_lcv:
             frappe.db.set_value("Trade Cost Item", row.name, "expense_account", "Expenses Included In Valuation - CK", update_modified=False)
         if row.cost_type in ("Broker Fee", "Customs Fee", "Local Charge") and "VAT" not in (row.remarks or ""):
             frappe.db.set_value(
@@ -628,18 +514,6 @@ def step_2_4_erp_accounting_and_warehouse():
         tcs5.flags.ignore_permissions = True
         tcs5.save()
 
-    # 3. Complete inspection fields on TWHR-2026-00001 (IMP-2026-0001)
-    frappe.db.set_value(
-        "Trade Warehouse Receipt",
-        "TWHR-2026-00001",
-        {
-            "inspected_by": "warehouse@capkhanh.local",
-            "inspected_at": "2026-11-25 14:30:00",
-            "resolution_result": "Đã kiểm đếm đủ 50/50 bộ OPTICAL-SENSOR-X1, niêm phong nguyên vẹn, nhập kho hoàn tất.",
-        },
-        update_modified=False,
-    )
-
     frappe.db.commit()
 
 
@@ -715,7 +589,7 @@ def step_2_5_tracking_incoterm_timeline():
 
 
 def main():
-    frappe.init(site="logistics.local")
+    frappe.init(site=os.environ.get("FRAPPE_SITE_NAME", "logistics.local"))
     frappe.connect()
     try:
         step_2_1_users_and_routing()

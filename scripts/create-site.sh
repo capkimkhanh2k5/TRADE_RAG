@@ -21,13 +21,14 @@ SITE_NAME="${FRAPPE_SITE_NAME:-logistics.local}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin}"
 MARIADB_ROOT_PASSWORD="${MARIADB_ROOT_PASSWORD:-admin}"
 BENCH_DIR="/home/frappe/frappe-bench"
+export FRAPPE_SITE_NAME="$SITE_NAME"
 
 echo ">>> Checking if site '$SITE_NAME' already exists..."
 
 if bench --site "$SITE_NAME" list-apps > /dev/null 2>&1; then
     echo ">>> Site '$SITE_NAME' already exists. Skipping site creation."
     echo ">>> Running bench migrate to sync DocTypes and Pages..."
-    bench --site "$SITE_NAME" migrate || true
+    bench --site "$SITE_NAME" migrate
     $BENCH_DIR/env/bin/python3 -c "
 import frappe, os
 sites_dir = '$BENCH_DIR/sites'
@@ -122,21 +123,21 @@ else
     echo ">>> Purchase orders status: $PO_STATUS."
 fi
 
-# Ensure Trade Cases and Trade Cost Sheets exist
-echo ">>> Ensuring Trade Cases and Trade Cost Sheets are seeded..."
-TRADE_CASE_SCRIPT="$BENCH_DIR/scripts/seed_trade_cases_and_costing.py"
-if [ -f "$TRADE_CASE_SCRIPT" ]; then
-    (cd "$BENCH_DIR/sites" && $BENCH_DIR/env/bin/python3 "$TRADE_CASE_SCRIPT") || true
-fi
+DEMO_SEED_OK=1
+run_demo_step() {
+    local description="$1"
+    shift
+    if (cd "$BENCH_DIR/sites" && "$@"); then
+        echo ">>> [DEMO OK] $description"
+    else
+        echo ">>> [DEMO FAILED] $description" >&2
+        DEMO_SEED_OK=0
+    fi
+}
 
-echo ">>> Ensuring E2E Demo Scenarios (Import/Export IMP-*/EXP-*) are seeded..."
-bench --site "$SITE_NAME" execute logistics_wizard.seed_demo_scenarios.seed_all_demo_scenarios || true
-
-echo ">>> Ensuring Demo Data Readiness (P0+P1: dept users, HS/Yellow lane, 77 PDFs, LCV/Export SI, dynamic dates)..."
-PREPARE_DEMO_SCRIPT="$BENCH_DIR/scripts/prepare_demo_data.py"
-if [ -f "$PREPARE_DEMO_SCRIPT" ]; then
-    (cd "$BENCH_DIR/sites" && $BENCH_DIR/env/bin/python3 "$PREPARE_DEMO_SCRIPT") || true
-fi
+run_demo_step "Trade Cases and Trade Cost Sheets" "$BENCH_DIR/env/bin/python3" "$BENCH_DIR/scripts/seed_trade_cases_and_costing.py"
+run_demo_step "E2E Demo Scenarios" "$BENCH_DIR/env/bin/python3" "$BENCH_DIR/scripts/run_demo_scenarios.py"
+run_demo_step "Demo Data Readiness" "$BENCH_DIR/env/bin/python3" "$BENCH_DIR/scripts/prepare_demo_data.py"
 
 echo ">>> Building JS/CSS assets for logistics_wizard..."
 bench build --app logistics_wizard
@@ -256,5 +257,9 @@ except Exception:
 " || true
 
 echo ""
-echo ">>> ✅ Setup complete! Site '$SITE_NAME' is ready."
+if [[ "$DEMO_SEED_OK" == 1 ]]; then
+    echo ">>> ✅ Setup complete! Site '$SITE_NAME' and demo data are ready."
+else
+    echo ">>> Site '$SITE_NAME' is up. Demo data is incomplete. See [DEMO FAILED] above." >&2
+fi
 echo ">>> Access at: http://localhost:2828 | Login: Administrator / $ADMIN_PASSWORD"

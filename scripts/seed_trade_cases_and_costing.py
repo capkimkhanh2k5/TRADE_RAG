@@ -8,18 +8,20 @@ Purchase Orders and Shipment Tracking in the logistics.local site.
 
 import os
 import frappe
-from frappe.utils import today, add_days, now
+from frappe.utils import add_days, today
 
 def run():
     print(">>> Seeding Trade Cases and Trade Cost Sheets...")
     if not frappe.db:
         if os.path.isdir("/home/frappe/frappe-bench/sites"):
             os.chdir("/home/frappe/frappe-bench/sites")
-        frappe.init(site="logistics.local")
+        frappe.init(site=os.environ.get("FRAPPE_SITE_NAME", "logistics.local"))
         frappe.connect()
 
-    company = frappe.db.get_value("Company", {}, "name") or "Cap Khanh Logistics"
     admin_user = "Administrator"
+    frappe.set_user(admin_user)
+    company = frappe.db.get_value("Company", {}, "name") or "Cap Khanh Logistics"
+    base_currency = frappe.get_cached_value("Company", company, "default_currency")
 
     # Define the 10 real Trade Cases mapped to the 10 POs & Shipments
     trade_cases_spec = [
@@ -438,16 +440,21 @@ def run():
 
         if frappe.db.exists("Trade Case", tc_name):
             doc = frappe.get_doc("Trade Case", tc_name)
-            doc.update(tc_data)
-            doc.save(ignore_permissions=True)
-            print(f"  [Updated] Trade Case {tc_name}")
+            if not doc.purchase_order and tc_data.get("purchase_order") and frappe.db.exists("Purchase Order", tc_data["purchase_order"]):
+                doc.purchase_order = tc_data["purchase_order"]
+                doc.save(ignore_permissions=True)
+            tc_data["purchase_order"] = doc.purchase_order
+            print(f"  [Reused] Trade Case {tc_name}")
         else:
-            doc = frappe.get_doc({"doctype": "Trade Case", **tc_data, "__islocal": 1})
+            if tc_data.get("purchase_order") and not frappe.db.exists("Purchase Order", tc_data["purchase_order"]):
+                tc_data["purchase_order"] = None
+            # Cost finalization is derived once the ERPNext voucher is applied.
+            doc = frappe.get_doc({"doctype": "Trade Case", **tc_data, "costs_finalized": 0, "__islocal": 1})
             doc.insert(ignore_permissions=True, set_name=tc_name)
             print(f"  [Created] Trade Case {tc_name}")
 
         # Ensure Shipment Tracking points back to Trade Case & link child shipment reference
-        if st_link and frappe.db.exists("Shipment Tracking", st_link):
+        if not doc.get("shipments") and st_link and frappe.db.exists("Shipment Tracking", st_link):
             frappe.db.set_value("Shipment Tracking", st_link, "trade_case", tc_name, update_modified=False)
             st_data = frappe.db.get_value("Shipment Tracking", st_link, ["tracking_number", "carrier", "status", "container_id", "delay_days"], as_dict=True) or {}
             doc.set("shipments", [])
@@ -464,93 +471,100 @@ def run():
             doc.save(ignore_permissions=True)
 
         # Create/Update corresponding Trade Cost Sheet WITH real child Trade Cost Item lines
-        existing_tcs_name = frappe.db.get_value("Trade Cost Sheet", {"trade_case": tc_name}, "name")
-        default_tcs_name = f"TCS-{tc_name.split('-', 1)[1]}"
+        existing_tcs_name = frappe.db.get_value(
+            "Trade Cost Sheet", {"trade_case": tc_name, "docstatus": ["!=", 2], "status": ["!=", "Cancelled"]}, "name"
+        )
         if existing_tcs_name:
-            tcs_name = existing_tcs_name
-            tcs_exists = True
-        elif not frappe.db.exists("Trade Cost Sheet", default_tcs_name):
-            tcs_name = default_tcs_name
-            tcs_exists = False
-        else:
-            tcs_name = f"TCS-{tc_name}"
-            tcs_exists = bool(frappe.db.exists("Trade Cost Sheet", tcs_name))
+            tcs_doc = frappe.get_doc("Trade Cost Sheet", existing_tcs_name)
+            print(f"  [Reused] Trade Cost Sheet {tcs_doc.name}")
+            _seed_modules_for_tc_case(tc_data, tcs_doc, company)
+            continue
 
+        tcs_name = f"TCS-{tc_name.split('-', 1)[1]}"
+        if frappe.db.exists("Trade Cost Sheet", tcs_name):
+            tcs_name = f"TCS-{tc_name}"
+            if frappe.db.exists("Trade Cost Sheet", tcs_name):
+                tcs_name = None
         po_val = float(tc_data["order_amount"] or 0.0)
         est_log = round(max(1500.0, float(tc_data["estimated_landed_cost"]) - po_val), 2)
         act_log = round(max(1500.0, float(tc_data["actual_landed_cost"]) - po_val), 2)
-        is_finalized = bool(tc_data["costs_finalized"])
-        item_status = "Allocated" if is_finalized else "Verified"
-
-        if tcs_exists:
-            tcs_doc = frappe.get_doc("Trade Cost Sheet", tcs_name)
+        po = frappe.db.get_value(
+            "Purchase Order", tc_data["purchase_order"], ["company", "currency", "conversion_rate"], as_dict=True
+        ) if tc_data.get("purchase_order") else None
+        currency = tc_data["currency"]
+        if currency == base_currency:
+            exchange_rate = 1.0
+        elif po and po.company == company and po.currency == currency and float(po.conversion_rate or 0) > 0:
+            exchange_rate = po.conversion_rate
         else:
-            tcs_doc = frappe.get_doc({"doctype": "Trade Cost Sheet", "name": tcs_name, "__islocal": 1})
+            # This is the explicit exchange rate used by the USD/VND demo fixtures.
+            if (currency, base_currency) != ("USD", "VND"):
+                raise ValueError(f"{tc_name}: no demo exchange rate from {currency} to {base_currency}")
+            exchange_rate = 25400.0
 
+        tcs_doc = frappe.new_doc("Trade Cost Sheet")
         tcs_doc.update({
             "trade_case": tc_name,
             "case_title": tc_data["case_title"],
             "trade_type": tc_data["trade_type"],
-            "status": "Finalized" if is_finalized else "Verified",
+            "status": "Verified",
             "company": company,
             "posting_date": today(),
-            "currency": "USD",
-            "conversion_rate": 1.0,
+            "currency": currency,
+            "conversion_rate": exchange_rate,
             "allocation_rule": "By Value",
             "total_purchase_value": po_val,
         })
 
-        # Ensure real Trade Cost Item lines exist so TradeCostSheet.validate() computes live totals
-        existing_items = getattr(tcs_doc, "cost_items", None) or []
-        if not existing_items:
-            tcs_doc.set("cost_items", [
-                {
-                    "cost_type": "Freight",
-                    "cost_description": f"International Freight ({tc_data['mode']} {tc_data['origin_port']} -> {tc_data['destination_port']})",
-                    "invoice_number": f"FRT-{tc_name}",
-                    "currency": "USD",
-                    "exchange_rate": 1.0,
-                    "estimated_cost": round(est_log * 0.55, 2),
-                    "actual_cost": round(act_log * 0.55, 2),
-                    "status": item_status,
-                },
-                {
-                    "cost_type": "Duty",
-                    "cost_description": "Customs Import Duty & Tariff",
-                    "invoice_number": f"DTY-{tc_name}",
-                    "currency": "USD",
-                    "exchange_rate": 1.0,
-                    "estimated_cost": round(est_log * 0.25, 2),
-                    "actual_cost": round(act_log * 0.25, 2),
-                    "status": item_status,
-                },
-                {
-                    "cost_type": "Port",
-                    "cost_description": "THC & Terminal Handling Charges",
-                    "invoice_number": f"PRT-{tc_name}",
-                    "currency": "USD",
-                    "exchange_rate": 1.0,
-                    "estimated_cost": round(est_log * 0.12, 2),
-                    "actual_cost": round(act_log * 0.12, 2),
-                    "status": item_status,
-                },
-                {
-                    "cost_type": "Insurance",
-                    "cost_description": "Cargo Marine/Air Insurance Premium",
-                    "invoice_number": f"INS-{tc_name}",
-                    "currency": "USD",
-                    "exchange_rate": 1.0,
-                    "estimated_cost": round(est_log - round(est_log * 0.55, 2) - round(est_log * 0.25, 2) - round(est_log * 0.12, 2), 2),
-                    "actual_cost": round(act_log - round(act_log * 0.55, 2) - round(act_log * 0.25, 2) - round(act_log * 0.12, 2), 2),
-                    "status": item_status,
-                },
-            ])
-        if not tcs_exists:
-            tcs_doc.insert(ignore_permissions=True, set_name=tcs_name)
-            print(f"  [Created] Trade Cost Sheet {tcs_name} ({len(tcs_doc.cost_items)} items)")
-        else:
-            tcs_doc.save(ignore_permissions=True)
-            print(f"  [Updated] Trade Cost Sheet {tcs_name} ({len(tcs_doc.cost_items)} items)")
+        tcs_doc.set("cost_items", [
+            {
+                "cost_type": "Freight",
+                "cost_description": f"International Freight ({tc_data['mode']} {tc_data['origin_port']} -> {tc_data['destination_port']})",
+                "invoice_number": f"FRT-{tc_name}",
+                "currency": currency,
+                "exchange_rate": exchange_rate,
+                "estimated_cost": round(est_log * 0.55, 2),
+                "actual_cost": round(act_log * 0.55, 2),
+                "status": "Verified",
+                "service_provider": tc_data["supplier"],
+            },
+            {
+                "cost_type": "Duty",
+                "cost_description": "Customs Import Duty & Tariff",
+                "invoice_number": f"DTY-{tc_name}",
+                "currency": currency,
+                "exchange_rate": exchange_rate,
+                "estimated_cost": round(est_log * 0.25, 2),
+                "actual_cost": round(act_log * 0.25, 2),
+                "status": "Verified",
+                "service_provider": tc_data["supplier"],
+            },
+            {
+                "cost_type": "Port",
+                "cost_description": "THC & Terminal Handling Charges",
+                "invoice_number": f"PRT-{tc_name}",
+                "currency": currency,
+                "exchange_rate": exchange_rate,
+                "estimated_cost": round(est_log * 0.12, 2),
+                "actual_cost": round(act_log * 0.12, 2),
+                "status": "Verified",
+                "service_provider": tc_data["supplier"],
+            },
+            {
+                "cost_type": "Insurance",
+                "cost_description": "Cargo Marine/Air Insurance Premium",
+                "invoice_number": f"INS-{tc_name}",
+                "currency": currency,
+                "exchange_rate": exchange_rate,
+                "estimated_cost": round(est_log - round(est_log * 0.55, 2) - round(est_log * 0.25, 2) - round(est_log * 0.12, 2), 2),
+                "actual_cost": round(act_log - round(act_log * 0.55, 2) - round(act_log * 0.25, 2) - round(act_log * 0.12, 2), 2),
+                "status": "Verified",
+                "service_provider": tc_data["supplier"],
+            },
+        ])
+
+        tcs_doc.insert(ignore_permissions=True, set_name=tcs_name)
+        print(f"  [Created] Trade Cost Sheet {tcs_name} ({len(tcs_doc.cost_items)} items)")
 
         # Seed Module 3 (Trade Document), Module 4 (Customs Declaration), Module 6 & Warehouse/LCV
         _seed_modules_for_tc_case(tc_data, tcs_doc, company)
@@ -585,7 +599,6 @@ def _seed_modules_for_tc_case(tc_data: dict, tcs_doc, company: str) -> None:
             evaluate_case_exceptions,
             get_case_action_items,
         )
-        from logistics_wizard.costing_engine.api import allocate_and_sync_lcv
     except Exception as exc:
         print(f"  [WARN] Engine import skipped for {tc_name}: {exc}")
         return
@@ -666,41 +679,9 @@ def _seed_modules_for_tc_case(tc_data: dict, tcs_doc, company: str) -> None:
                 )
                 advance_customs_workflow(cdec["name"], "Cleared")
 
-    # 3. Completed Case (TC-2026-00001): Real Warehouse Receipt, ERPNext Purchase Receipt & Landed Cost Voucher
+    # 3. Complete accounting for the completed Apple demo case if still needed.
     if is_done:
-        wh = schedule_warehouse_receiving(tc_name, "Cat Lai Port - CK", today(), expected_qty=500, space_reserved=1, receiving_team="Đội Nhập Khẩu Cát Lái")
-        if wh.get("name"):
-            record_warehouse_inspection(wh["name"], received_qty=500, damaged_qty=0, actual_arrival=today())
-        po_name = tc_data.get("purchase_order")
-        if po_name and frappe.db.exists("Purchase Order", po_name):
-            existing_pr = frappe.db.get_value("Purchase Receipt Item", {"purchase_order": po_name, "docstatus": ["!=", 2]}, "parent")
-            if not existing_pr:
-                try:
-                    from erpnext.buying.doctype.purchase_order.purchase_order import make_purchase_receipt
-                    pr_doc = make_purchase_receipt(po_name)
-                    pr_doc.posting_date = today()
-                    pr_doc.insert(ignore_permissions=True)
-                    pr_doc.submit()
-                    existing_pr = pr_doc.name
-                    print(f"    ✓ Created & Submitted ERPNext PR: {existing_pr} for {tc_name}")
-                except Exception as exc:
-                    print(f"    [WARN] Could not auto-create PR for {tc_name}: {exc}")
-            if existing_pr and not getattr(tcs_doc, "landed_cost_voucher", None):
-                try:
-                    tcs_doc.reload()
-                    tcs_doc.set("document_links", [{
-                        "document_type": "Purchase Receipt",
-                        "document_name": existing_pr,
-                        "document_status": "Submitted",
-                    }])
-                    tcs_doc.save(ignore_permissions=True)
-                    lcv_res = allocate_and_sync_lcv(tcs_doc.name, auto_submit=True)
-                    if lcv_res.get("success") or lcv_res.get("lcv_name"):
-                        frappe.db.set_value("Trade Cost Sheet", tcs_doc.name, {"status": "Finalized", "cost_finalization_status": "FINALIZED"}, update_modified=False)
-                        frappe.db.set_value("Trade Case", tc_name, "costs_finalized", 1, update_modified=False)
-                        print(f"    ✓ Synced ERPNext Landed Cost Voucher: {lcv_res.get('lcv_name')} for {tc_name}")
-                except Exception as exc:
-                    print(f"    [WARN] LCV sync skipped for {tc_name}: {exc}")
+        _ensure_completed_import(tc_data, tcs_doc, schedule_warehouse_receiving, record_warehouse_inspection)
 
     # 4. Module 6: Link legacy Exceptions & Run Exception Rules
     if tc_name == "TC-2026-00005" and frappe.db.exists("Shipment Exception", "EXC-TOYOTA-2026-005-01"):
@@ -718,6 +699,33 @@ def _seed_modules_for_tc_case(tc_data: dict, tcs_doc, company: str) -> None:
             priority="High",
             due_date=add_days(today(), 2),
         )
+
+def _ensure_completed_import(tc_data, sheet, schedule_receiving, record_inspection):
+    from logistics_wizard.seed_demo_scenarios import ensure_demo_import_costing
+
+    tc_name = tc_data["name"]
+    voucher = sheet.get("landed_cost_voucher")
+    po_name = tc_data.get("purchase_order")
+    if voucher and frappe.db.get_value("Landed Cost Voucher", voucher, "docstatus") == 1:
+        ensure_demo_import_costing(sheet, po_name)
+        return
+
+    receipt = frappe.db.get_value(
+        "Trade Warehouse Receipt", {"trade_case": tc_name}, ["name", "inspected_at"], as_dict=True
+    )
+    if not receipt:
+        receipt = schedule_receiving(
+            tc_name, "Cat Lai Port - CK", today(), expected_qty=500, space_reserved=1,
+            receiving_team="Đội Nhập Khẩu Cát Lái",
+        )
+    if not receipt.get("inspected_at"):
+        outcome = record_inspection(receipt["name"], received_qty=500, damaged_qty=0, actual_arrival=today())
+        if not outcome.get("success"):
+            raise ValueError(f"{tc_name}: {outcome['error']}")
+
+    ensure_demo_import_costing(sheet, po_name)
+    print(f"    ✓ Submitted ERPNext Landed Cost Voucher: {sheet.landed_cost_voucher} for {tc_name}")
+
 
 if __name__ == "__main__":
     run()

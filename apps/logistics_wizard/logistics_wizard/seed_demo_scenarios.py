@@ -486,44 +486,67 @@ def _ensure_shipment(
     return str(doc.name)
 
 
-def _ensure_pr_and_lcv(case_id: str, po_name: str, qty_received: float = None) -> None:
-    """Create a real ERPNext Purchase Receipt + draft/submitted Landed Cost Voucher linked to Cost Sheet."""
+def ensure_demo_import_costing(sheet, po_name: str, qty_received: float = None) -> None:
+    from erpnext.buying.doctype.purchase_order.purchase_order import make_purchase_receipt
     from logistics_wizard.costing_engine.api import allocate_and_sync_lcv
+    from logistics_wizard.costing_engine.operations import lcv_state
 
-    sheet_name = frappe.db.get_value("Trade Cost Sheet", {"trade_case": case_id, "docstatus": ["!=", 2]}, "name")
-    if not po_name or not frappe.db.exists("Purchase Order", po_name):
+    case_id = sheet.trade_case
+    voucher = sheet.get("landed_cost_voucher")
+    if voucher and frappe.db.get_value("Landed Cost Voucher", voucher, "docstatus") == 1:
+        if not lcv_state(sheet)["stock_cost_effective"]:
+            raise ValueError(f"{case_id}: submitted LCV {voucher} does not match the cost evidence")
         return
-    pr_name = frappe.db.get_value("Purchase Receipt Item", {"purchase_order": po_name, "docstatus": ["!=", 2]}, "parent")
+    if not po_name or frappe.db.get_value("Purchase Order", po_name, "docstatus") != 1:
+        raise ValueError(f"{case_id}: a submitted Purchase Order is required for the completed import demo")
+    pr_name = frappe.db.get_value(
+        "Purchase Receipt Item", {"purchase_order": po_name, "docstatus": 1}, "parent"
+    )
     if not pr_name:
-        try:
-            from erpnext.buying.doctype.purchase_order.purchase_order import make_purchase_receipt
-            pr_doc = make_purchase_receipt(po_name)
-            pr_doc.posting_date = str(date.today())
-            if qty_received and pr_doc.items:
-                pr_doc.items[0].qty = float(qty_received)
-            pr_doc.insert(ignore_permissions=True)
-            pr_doc.submit()
-            pr_name = pr_doc.name
-        except Exception:
-            pr_name = None
-    if sheet_name and pr_name:
-        sheet = frappe.get_doc("Trade Cost Sheet", sheet_name)
-        if not getattr(sheet, "document_links", None):
-            sheet.set("document_links", [{
-                "document_type": "Purchase Receipt",
-                "document_name": pr_name,
-                "document_status": "Submitted",
-            }])
-            sheet.save(ignore_permissions=True)
-        if not getattr(sheet, "landed_cost_voucher", None):
-            try:
-                allocate_and_sync_lcv(sheet_name, auto_submit=True)
-            except Exception:
-                pass
+        pr_doc = make_purchase_receipt(po_name)
+        pr_doc.posting_date = str(date.today())
+        if qty_received is not None:
+            pr_doc.items[0].qty = qty_received
+        pr_doc.insert(ignore_permissions=True)
+        pr_doc.submit()
+        pr_name = pr_doc.name
+    if sheet.status == "Finalized":
+        sheet.status = "Verified"
+    if not any(r.document_type == "Purchase Receipt" and r.document_name == pr_name and r.is_active
+               for r in sheet.document_links):
+        sheet.append("document_links", {
+            "document_type": "Purchase Receipt", "document_name": pr_name,
+            "document_status": "Submitted", "is_active": 1,
+        })
+    sheet.save()
+    result = allocate_and_sync_lcv(sheet.name)
+    frappe.get_doc("Landed Cost Voucher", result["lcv_name"]).submit()
+    sheet.reload()
+    if not lcv_state(sheet)["stock_cost_effective"]:
+        raise ValueError(f"{case_id}: LCV did not apply the landed cost")
+    sheet.status = "Finalized"
+    sheet.save()
+
+
+def _ensure_inspection(case_id, warehouse, team, today, expected, received, damaged):
+    inspection = frappe.db.get_value(
+        "Trade Warehouse Receipt", {"trade_case": case_id}, ["name", "inspected_at"], as_dict=True
+    )
+    if inspection and inspection.inspected_at:
+        return
+    if not inspection:
+        inspection = schedule_warehouse_receiving(
+            case_id, warehouse, str(today), expected_qty=expected, space_reserved=1, receiving_team=team
+        )
+    result = record_warehouse_inspection(
+        inspection["name"], received_qty=received, damaged_qty=damaged, actual_arrival=str(today)
+    )
+    if not result.get("success"):
+        raise ValueError(f"{case_id}: {result['error']}")
 
 
 def seed_all_demo_scenarios() -> Dict[str, Any]:
-    """Idempotently seed all 5 canonical Import & Export demo scenarios in MariaDB."""
+    """Idempotently seed all 7 canonical Import & Export demo scenarios in MariaDB."""
     if not (frappe and getattr(frappe, "db", None)):
         return {"success": False, "error": "Frappe DB is not connected."}
 
@@ -550,18 +573,19 @@ def seed_all_demo_scenarios() -> Dict[str, Any]:
         advance_customs_workflow(c1["name"], "Declared", declaration_no=f"1061100{s1_id[-4:]}", customs_lane="Green", origin_verified=1, customs_value_verified=1, force_skip_doc_check=True)
         advance_customs_workflow(c1["name"], "Cleared")
     if not frappe.db.exists("Trade Cost Sheet", {"trade_case": s1_id}):
-        add_cost_item_to_case(s1_id, "Freight", estimated_cost=3250, actual_cost=3200, invoice_number=f"ANA-INV-{s1_id}", cost_description="Air Freight NRT-HAN", status="Allocated")
-        add_cost_item_to_case(s1_id, "Insurance", estimated_cost=400, actual_cost=380, invoice_number=f"INS-{s1_id}", cost_description="Air Cargo Insurance", status="Allocated")
-    _ensure_pr_and_lcv(s1_id, s1_po, qty_received=50)
-    sheet_s1 = frappe.db.get_value("Trade Cost Sheet", {"trade_case": s1_id}, "name")
-    if sheet_s1:
-        frappe.db.sql("UPDATE `tabTrade Cost Item` SET status='Allocated' WHERE parent=%s", (sheet_s1,))
-        frappe.db.set_value("Trade Cost Sheet", sheet_s1, {"status": "Finalized", "cost_finalization_status": "FINALIZED"}, update_modified=False)
-        frappe.db.set_value("Trade Case", s1_id, "costs_finalized", 1, update_modified=False)
-    for ex_name in frappe.get_all("Shipment Exception", filters={"trade_case": s1_id, "rule_code": "RULE_07_COST_NOT_FINALIZED", "status": ["in", ["Open", "Investigating"]]}, pluck="name"):
-        frappe.db.set_value("Shipment Exception", ex_name, "status", "Resolved", update_modified=False)
-    wh1 = schedule_warehouse_receiving(s1_id, "Kho Công nghệ cao - WH-HANOI", str(today), expected_qty=50, space_reserved=1, receiving_team="Đội Thiết bị Nhạy cảm")
-    record_warehouse_inspection(wh1["name"], received_qty=50, damaged_qty=0, actual_arrival=str(today))
+        add_cost_item_to_case(s1_id, "Freight", estimated_cost=3250, actual_cost=3200, service_provider=s1_meta["party"], invoice_number=f"ANA-INV-{s1_id}", cost_description="Air Freight NRT-HAN", status="Verified")
+        add_cost_item_to_case(s1_id, "Insurance", estimated_cost=400, actual_cost=380, service_provider=s1_meta["party"], invoice_number=f"INS-{s1_id}", cost_description="Air Cargo Insurance", status="Verified")
+    _ensure_inspection(s1_id, "Kho Công nghệ cao - WH-HANOI", "Đội Thiết bị Nhạy cảm", today, 50, 50, 0)
+    sheet_name = frappe.db.get_value("Trade Cost Sheet", {"trade_case": s1_id, "docstatus": ["!=", 2]}, "name")
+    sheet_s1 = frappe.get_doc("Trade Cost Sheet", sheet_name)
+    if frappe.db.get_value("Purchase Order", s1_po, "docstatus") == 1:
+        ensure_demo_import_costing(sheet_s1, s1_po, qty_received=50)
+    else:
+        # The published snapshot retains the cancelled procurement documents for S1.
+        if sheet_s1.status == "Finalized" and not sheet_s1.landed_cost_voucher:
+            sheet_s1.status = "Verified"
+            sheet_s1.save()
+        print(f"[Demo] {s1_id}: costing stays open until a submitted PO is available")
     evaluate_case_exceptions(s1_id, auto_create=True)
 
     # ---------------- SCENARIO 2: Attention — +2d Delay & Missing C/O ----------------
@@ -646,9 +670,8 @@ def seed_all_demo_scenarios() -> Dict[str, Any]:
     if not frappe.db.exists("Trade Cost Sheet", {"trade_case": s4_id}):
         add_cost_item_to_case(s4_id, "Freight", estimated_cost=4200, actual_cost=4200, invoice_number=f"HMM-INV-{s4_id}", cost_description="Ocean Freight Busan - Hai Phong", status="Verified")
         add_cost_item_to_case(s4_id, "Port", estimated_cost=650, actual_cost=650, invoice_number=f"HPH-PRT-{s4_id}", cost_description="Hai Phong Terminal & Demurrage Survey", status="Verified")
-    _ensure_pr_and_lcv(s4_id, s4_po, qty_received=985)
-    wh4 = schedule_warehouse_receiving(s4_id, "Kho Hải Phòng - WH-HAIPHONG", str(today), expected_qty=1000, space_reserved=1, receiving_team="Đội KCS Kho A")
-    record_warehouse_inspection(wh4["name"], received_qty=985, damaged_qty=10, actual_arrival=str(today))
+    # The discrepancy is open at the start of this demo.
+    _ensure_inspection(s4_id, "Kho Hải Phòng - WH-HAIPHONG", "Đội KCS Kho A", today, 1000, 985, 10)
     evaluate_case_exceptions(s4_id, auto_create=True)
     if not get_case_action_items(s4_id):
         create_action_item(s4_id, "Lập biên bản giám định bảo hiểm thiếu 15 kiện / hư hỏng 10 kiện", department="Warehouse", owner_name="Hoang Van E", priority="Urgent", due_date=str(today + timedelta(days=1)))
