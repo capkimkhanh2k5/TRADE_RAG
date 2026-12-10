@@ -473,23 +473,131 @@ class ExecutiveDashboardController {
                 }
                 const s = res.summary || {};
                 const wRows = (res.workload || []).map(row => `<tr>
-                    <td><strong>${esc(row.display_name)}</strong><br><small class="text-muted">${esc((row.departments || []).map(mapDept).join(', ') || 'Điều vận')}</small></td>
-                    <td class="text-right">${row.open_actions}</td>
-                    <td class="text-right" style="color:${row.overdue_actions ? '#b91c1c' : 'inherit'};font-weight:${row.overdue_actions ? '700' : '400'}">${row.overdue_actions}</td>
-                    <td class="text-right">${row.open_exceptions} (${row.critical_exceptions} Nghiêm trọng)</td>
-                    <td class="text-right" style="color:${row.overdue_exceptions ? '#b91c1c' : 'inherit'};font-weight:${row.overdue_exceptions ? '700' : '400'}">${row.overdue_exceptions}</td>
-                </tr>`).join('') || '<tr><td colspan="5" class="text-muted">Không có việc hoặc sự cố tồn đọng.</td></tr>';
-                const oRows = (res.overdue_items || []).slice(0, 12).map(o =>
-                    `<li><span class="badge badge-danger">${esc(o.kind)}</span> <strong>${esc(o.case_id)}</strong> — ${esc(o.title)} (${esc(mapOwner(o.owner))} · Hạn ${esc(o.due_date)}) <a href="${esc(o.deep_link)}">Mở &rarr;</a></li>`
-                ).join('');
-                frappe.msgprint({
+                    <td>
+                        <strong style="color:#0f172a;">${esc(row.display_name)}</strong>
+                        <div class="text-muted" style="font-size:11px;">${esc((row.departments || []).map(mapDept).join(', ') || 'Điều vận')}</div>
+                    </td>
+                    <td class="text-right" style="font-variant-numeric:tabular-nums;">${Number(row.open_actions || 0)}</td>
+                    <td class="text-right"><span class="lw-sla-pill ${row.overdue_actions ? 'danger' : 'neutral'}">${Number(row.overdue_actions || 0)}</span></td>
+                    <td class="text-right" style="font-variant-numeric:tabular-nums;">${Number(row.open_exceptions || 0)} <span class="text-muted" style="font-size:11px;">(${Number(row.critical_exceptions || 0)} Nghiêm trọng)</span></td>
+                    <td class="text-right"><span class="lw-sla-pill ${row.overdue_exceptions ? 'danger' : 'neutral'}">${Number(row.overdue_exceptions || 0)}</span></td>
+                </tr>`).join('') || '<tr><td colspan="5" class="text-muted text-center" style="padding:14px;">Không có việc hoặc sự cố tồn đọng.</td></tr>';
+
+                const allOverdue = (res.overdue_items || []).slice(0, 30);
+                const actionCount = allOverdue.filter(o => String(o.kind) === 'Action').length;
+                const excCount = allOverdue.filter(o => String(o.kind) === 'Exception').length;
+                const oRowsHtml = allOverdue.map(o => {
+                    const isAction = String(o.kind) === 'Action';
+                    const kindCls = isAction ? 'action' : 'exception';
+                    const kindLabel = isAction ? 'Công việc' : 'Sự cố';
+                    return `<tr class="lw-sla-overdue-row" data-kind="${esc(o.kind || '')}">
+                        <td style="white-space:nowrap;"><span class="lw-sla-kind-badge ${kindCls}">${esc(kindLabel)}</span></td>
+                        <td style="white-space:nowrap;"><strong style="color:#0284c7;">${esc(o.case_id || '--')}</strong></td>
+                        <td style="min-width:260px;">${esc(o.title || '')}</td>
+                        <td style="white-space:nowrap;color:#334155;">${esc(mapOwner(o.owner))}</td>
+                        <td style="white-space:nowrap;color:#b91c1c;font-weight:600;font-variant-numeric:tabular-nums;">${esc(o.due_date || '--')}</td>
+                        <td style="text-align:right;white-space:nowrap;">
+                            <a href="${esc(o.deep_link || '#')}" class="btn btn-xs btn-default lw-sla-open-link">Mở &rarr;</a>
+                        </td>
+                    </tr>`;
+                }).join('');
+
+                const kpiHtml = `
+                    <div class="lw-sla-kpi-grid">
+                        <div class="lw-sla-kpi-card">
+                            <span class="lw-sla-kpi-label">Công việc đang mở</span>
+                            <span class="lw-sla-kpi-val">${Number(s.total_open_actions || 0)}</span>
+                        </div>
+                        <div class="lw-sla-kpi-card ${Number(s.total_overdue_actions || 0) > 0 ? 'is-danger' : ''}">
+                            <span class="lw-sla-kpi-label">Công việc quá hạn</span>
+                            <span class="lw-sla-kpi-val">${Number(s.total_overdue_actions || 0)}</span>
+                        </div>
+                        <div class="lw-sla-kpi-card">
+                            <span class="lw-sla-kpi-label">Sự cố đang mở</span>
+                            <span class="lw-sla-kpi-val">${Number(s.total_open_exceptions || 0)}</span>
+                        </div>
+                        <div class="lw-sla-kpi-card ${Number(s.total_overdue_exceptions || 0) > 0 ? 'is-danger' : ''}">
+                            <span class="lw-sla-kpi-label">Sự cố quá hạn / Nghiêm trọng</span>
+                            <span class="lw-sla-kpi-val">${Number(s.total_overdue_exceptions || 0)} <small>/ ${Number(s.total_critical_exceptions || 0)} NT</small></span>
+                        </div>
+                    </div>
+                `;
+
+                const overdueSectionHtml = allOverdue.length ? `
+                    <div class="lw-sla-section-head">
+                        <div>
+                            <h6 style="margin:0;font-weight:700;color:#0f172a;">Danh sách quá hạn cần xử lý ngay (${allOverdue.length})</h6>
+                            <span class="text-muted" style="font-size:11.5px;">Hiển thị tối đa 30 đầu mục ưu tiên quá hạn theo ngày đến hạn</span>
+                        </div>
+                        <div class="lw-sla-filter-group">
+                            <button type="button" class="btn btn-xs btn-default lw-sla-filter-btn active" data-kind="all">Tất cả (${allOverdue.length})</button>
+                            <button type="button" class="btn btn-xs btn-default lw-sla-filter-btn" data-kind="Action">Công việc (${actionCount})</button>
+                            <button type="button" class="btn btn-xs btn-default lw-sla-filter-btn" data-kind="Exception">Sự cố (${excCount})</button>
+                        </div>
+                    </div>
+                    <div class="lw-sla-overdue-wrap">
+                        <table class="lw-sla-table lw-sla-overdue-table">
+                            <thead>
+                                <tr>
+                                    <th>Loại</th>
+                                    <th>Hồ sơ</th>
+                                    <th>Nội dung cần xử lý</th>
+                                    <th>Phụ trách</th>
+                                    <th>Hạn xử lý</th>
+                                    <th class="text-right">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>${oRowsHtml}</tbody>
+                        </table>
+                    </div>
+                ` : '<div class="alert alert-success" style="margin-top:12px;margin-bottom:0;font-size:12.5px;">Không có đầu việc hoặc sự cố nào bị quá hạn SLA.</div>';
+
+                const d = new frappe.ui.Dialog({
                     title: __('Bảng tổng hợp Workload & SLA nhân sự (Toàn hệ thống)'),
-                    wide: true,
-                    message: `<div style="font-size:12px;">
-                        <p>Đang mở: <strong>${s.total_open_actions || 0}</strong> Action Items (<span style="color:#b91c1c">${s.total_overdue_actions || 0} quá hạn</span>) · <strong>${s.total_open_exceptions || 0}</strong> Exceptions (<span style="color:#b91c1c">${s.total_overdue_exceptions || 0} quá hạn</span>, ${s.total_critical_exceptions || 0} Nghiêm trọng)</p>
-                        <table class="table table-bordered table-condensed"><thead><tr><th>Nhân sự / Phòng ban</th><th class="text-right">Việc mở</th><th class="text-right">Việc quá hạn</th><th class="text-right">Sự cố mở</th><th class="text-right">Sự cố quá hạn</th></tr></thead><tbody>${wRows}</tbody></table>
-                        ${oRows ? `<h6>Danh sách quá hạn cần xử lý ngay:</h6><ul style="padding-left:18px;">${oRows}</ul>` : ''}
-                    </div>`
+                    size: 'extra-large',
+                    fields: [{
+                        fieldname: 'sla_body',
+                        fieldtype: 'HTML',
+                        options: `
+                            <div class="lw-sla-modal-body">
+                                ${kpiHtml}
+                                <div class="lw-sla-section-head" style="margin-top:14px;">
+                                    <h6 style="margin:0;font-weight:700;color:#0f172a;">Phân bổ tải theo nhân sự &amp; phòng ban</h6>
+                                </div>
+                                <div class="lw-sla-staff-wrap">
+                                    <table class="lw-sla-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Nhân sự / Phòng ban</th>
+                                                <th class="text-right">Việc mở</th>
+                                                <th class="text-right">Việc quá hạn</th>
+                                                <th class="text-right">Sự cố mở</th>
+                                                <th class="text-right">Sự cố quá hạn</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>${wRows}</tbody>
+                                    </table>
+                                </div>
+                                ${overdueSectionHtml}
+                            </div>
+                        `
+                    }],
+                    primary_action_label: __('Đóng'),
+                    primary_action() { d.hide(); }
+                });
+                if (d.$wrapper) d.$wrapper.addClass('lw-sla-modal');
+                d.show();
+                const $w = d.fields_dict.sla_body.$wrapper;
+                $w.off('click.slaFilter', '.lw-sla-filter-btn').on('click.slaFilter', '.lw-sla-filter-btn', function () {
+                    const kind = $(this).attr('data-kind') || 'all';
+                    $w.find('.lw-sla-filter-btn').removeClass('active');
+                    $(this).addClass('active');
+                    const $rows = $w.find('.lw-sla-overdue-row');
+                    if (kind === 'all') $rows.show();
+                    else $rows.each(function () { $(this).toggle($(this).attr('data-kind') === kind); });
+                });
+                $w.off('click.slaOpen', '.lw-sla-open-link').on('click.slaOpen', '.lw-sla-open-link', function () {
+                    d.hide();
                 });
             }
         });
@@ -611,23 +719,37 @@ class ExecutiveDashboardController {
             }
 
             // 1a. Render Operational Bottlenecks Strip
+            const bnIcons = {
+                'missing-docs': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+                'customs': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+                'stale': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>',
+                'lcv': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/><line x1="8" y1="18" x2="16" y2="18"/></svg>',
+                'warehouse': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
+                'actions': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>'
+            };
             const bottlenecks = [
-                { key: 'missing-docs', icon: 'fa-file-text-o', label: 'Chứng từ thiếu', count: Number(m.missing_documents ?? 0), warn: Number(m.missing_documents ?? 0) > 0, sub: 'Chứng từ bắt buộc' },
-                { key: 'customs', icon: 'fa-shield', label: 'Đang / kẹt thông quan', count: Number(m.customs_processing ?? 0), warn: Number(m.customs_stuck ?? 0) > 0, sub: `${Number(m.customs_stuck ?? 0)} quá hạn / Đỏ` },
-                { key: 'stale', icon: 'fa-wifi', label: 'Mất tín hiệu AIS', count: Number(m.stale_shipments ?? 0), warn: Number(m.stale_shipments ?? 0) > 0, sub: 'Vận đơn quá hạn sync' },
-                { key: 'lcv', icon: 'fa-calculator', label: 'Chưa chốt LCV / Chi phí', count: Number(m.waiting_cost_finalization ?? 0), warn: Number(m.waiting_cost_finalization ?? 0) > 0, sub: 'Chờ quyết toán' },
-                { key: 'warehouse', icon: 'fa-cubes', label: 'Bất thường kho / KCS', count: Number(m.warehouse_discrepancies ?? 0), warn: Number(m.warehouse_discrepancies ?? 0) > 0, sub: 'Chênh lệch chưa duyệt' },
-                { key: 'actions', icon: 'fa-tasks', label: 'Công việc tồn / quá hạn', count: Number(m.open_actions ?? 0), warn: Number(m.overdue_actions ?? 0) > 0, sub: `${Number(m.overdue_actions ?? 0)} việc quá hạn` }
+                { key: 'missing-docs', label: 'Chứng từ thiếu', count: Number(m.missing_documents ?? 0), warn: Number(m.missing_documents ?? 0) > 0, tone: 'danger', sub: 'Chứng từ bắt buộc' },
+                { key: 'customs', label: 'Đang / kẹt thông quan', count: Number(m.customs_processing ?? 0), warn: Number(m.customs_stuck ?? 0) > 0, tone: 'amber', sub: `${Number(m.customs_stuck ?? 0)} quá hạn / Đỏ` },
+                { key: 'stale', label: 'Mất tín hiệu AIS', count: Number(m.stale_shipments ?? 0), warn: Number(m.stale_shipments ?? 0) > 0, tone: 'amber', sub: 'Vận đơn quá hạn sync' },
+                { key: 'lcv', label: 'Chưa chốt LCV / Chi phí', count: Number(m.waiting_cost_finalization ?? 0), warn: Number(m.waiting_cost_finalization ?? 0) > 0, tone: 'amber', sub: 'Chờ quyết toán' },
+                { key: 'warehouse', label: 'Bất thường kho / KCS', count: Number(m.warehouse_discrepancies ?? 0), warn: Number(m.warehouse_discrepancies ?? 0) > 0, tone: 'danger', sub: 'Chênh lệch chưa duyệt' },
+                { key: 'actions', label: 'Công việc tồn / quá hạn', count: Number(m.open_actions ?? 0), warn: Number(m.overdue_actions ?? 0) > 0, tone: 'danger', sub: `${Number(m.overdue_actions ?? 0)} việc quá hạn` }
             ];
-            const bHtml = bottlenecks.map(b => `
-                <button type="button" class="exec-bottleneck-pill ${b.warn ? 'is-warn' : ''}" data-target="${b.key}">
-                    <div class="exec-bn-top">
-                        <span class="exec-bn-label"><i class="fa ${b.icon}"></i> ${b.label}</span>
-                        <span class="exec-bn-count ${b.warn ? 'text-danger' : ''}">${b.count}</span>
-                    </div>
-                    <div class="exec-bn-sub">${b.sub}</div>
-                </button>
-            `).join('');
+            const bHtml = bottlenecks.map(b => {
+                const toneCls = b.warn ? `tone-${b.tone}` : 'tone-neutral';
+                return `
+                    <button type="button" class="exec-bottleneck-pill ${toneCls}" data-target="${b.key}">
+                        <div class="exec-bn-top">
+                            <span class="exec-bn-label">
+                                <span class="exec-bn-icon">${bnIcons[b.key] || ''}</span>
+                                <span>${b.label}</span>
+                            </span>
+                            <span class="exec-bn-count">${b.count}</span>
+                        </div>
+                        <div class="exec-bn-sub">${b.sub}</div>
+                    </button>
+                `;
+            }).join('');
             this._$find('#exec-bottlenecks-strip').html(bHtml);
         }
 

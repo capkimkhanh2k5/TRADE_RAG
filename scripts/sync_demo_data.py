@@ -129,6 +129,28 @@ if not loaded["success"] or not health["ready"] or health["snapshot"] != sys.arg
     print(f">>> DeepRAG snapshot {state['snapshot']} is ready ({state['chunks']} chunks, Chapter 91 pending).")
 
 
+def sync_frontend_assets(site):
+    print(">>> Rebuilding logistics_wizard assets and syncing frontend manifest...", flush=True)
+    backend("bench", "build", "--app", "logistics_wizard")
+    backend("bench", "--site", site, "clear-cache")
+    frontend_id = container_id("frontend")
+    if not frontend_id:
+        return
+    backend_id = container_id("backend")
+    with TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        for manifest in ("assets.json", "assets-rtl.json"):
+            local_file = tmp_path / manifest
+            copy(f"{backend_id}:{BENCH}/assets/{manifest}", str(local_file))
+            copy(str(local_file), f"{frontend_id}:{BENCH}/assets/{manifest}")
+    compose(
+        "exec", "-T", "frontend", "bash", "-lc",
+        f"if [ -d {BENCH}/apps/logistics_wizard/logistics_wizard/public ]; then "
+        f"rm -rf {BENCH}/assets/logistics_wizard && "
+        f"ln -s {BENCH}/apps/logistics_wizard/logistics_wizard/public {BENCH}/assets/logistics_wizard; fi",
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="Restore the ERP demo snapshot, optionally including DeepRAG.")
     modes = parser.add_mutually_exclusive_group()
@@ -162,6 +184,7 @@ def main():
             container_script(filename, site)
         backend("bench", "--site", site, "clear-cache")
         container_script("reset_demo_site.py", site, site)
+        sync_frontend_assets(site)
     else:
         cid = container_id("backend")
         stage = backend("mktemp", "-d", capture_output=True, text=True).stdout.strip()
@@ -188,6 +211,7 @@ def main():
                     "--db-root-password", options.db_root_password)
         finally:
             backend("rm", "-rf", stage)
+        sync_frontend_assets(site)
     if options.with_rag:
         reset_rag(options.rag_dump)
     print(">>> Demo data is ready.")

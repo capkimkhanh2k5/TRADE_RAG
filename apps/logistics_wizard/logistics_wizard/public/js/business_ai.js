@@ -357,13 +357,64 @@
         }
         await frappe.require('exception_operations.bundle.js');
         if (action.kind === 'section') {
-            frappe.route_options = {case_id: action.case_id};
-            await frappe.set_route('trade-case-overview');
-            const page = frappe.pages['trade-case-overview'];
-            const wrapper = page?.wrapper || page;
-            const controller = wrapper?.trade_case_overview;
-            if (controller) await controller.load_case(action.case_id, false);
-            root.jQuery('#' + action.section).filter(':visible')[0]?.scrollIntoView({block: 'center'});
+            const findVisibleSection = (sectionId) => {
+                if (!sectionId) return null;
+                return Array.from(document.querySelectorAll('#' + sectionId)).find(el => el.offsetParent !== null) || null;
+            };
+            const resolveActiveOverviewController = (targetEl) => {
+                if (targetEl) {
+                    const $pageWrap = root.jQuery(targetEl).closest('.page-container, [data-page-container]');
+                    const domNode = $pageWrap[0];
+                    if (domNode && domNode.trade_case_overview) return domNode.trade_case_overview;
+                }
+                const page = frappe.pages && frappe.pages['trade-case-overview'];
+                const wrapper = page?.wrapper || page;
+                if (wrapper && wrapper.trade_case_overview) return wrapper.trade_case_overview;
+                const pageArr = Object.values(frappe.pages || {});
+                for (const p of pageArr) {
+                    const w = p?.wrapper || p;
+                    if (w && w.trade_case_overview && root.jQuery(w).is(':visible')) {
+                        return w.trade_case_overview;
+                    }
+                }
+                return null;
+            };
+
+            let target = findVisibleSection(action.section);
+            let controller = resolveActiveOverviewController(target);
+            const alreadyOnTargetCase = Boolean(
+                target &&
+                controller &&
+                (!action.case_id || controller.currentCaseId === action.case_id)
+            );
+
+            if (!alreadyOnTargetCase) {
+                frappe.route_options = {case_id: action.case_id};
+                await frappe.set_route('trade-case-overview');
+                target = findVisibleSection(action.section);
+                controller = resolveActiveOverviewController(target);
+                if (controller && action.case_id && controller.currentCaseId !== action.case_id) {
+                    await controller.load_case(action.case_id, false);
+                }
+                await new Promise(resolve => setTimeout(resolve, 120));
+                target = findVisibleSection(action.section);
+            }
+
+            if (target) {
+                const focusBox = target.closest('.tc-card') || target;
+                focusBox.scrollIntoView({behavior: 'smooth', block: 'center'});
+                const prevOutline = focusBox.style.outline;
+                const prevOffset = focusBox.style.outlineOffset;
+                const prevRadius = focusBox.style.borderRadius;
+                focusBox.style.outline = '2px solid #0284c7';
+                focusBox.style.outlineOffset = '2px';
+                if (!focusBox.style.borderRadius) focusBox.style.borderRadius = '10px';
+                setTimeout(() => {
+                    focusBox.style.outline = prevOutline;
+                    focusBox.style.outlineOffset = prevOffset;
+                    focusBox.style.borderRadius = prevRadius;
+                }, 1800);
+            }
             return;
         }
         return root.LogisticsExceptionUI.executeStep({currentCaseId: action.case_id}, action);
