@@ -1615,11 +1615,18 @@ def get_shipment_tracking_hub_data(shipment: Optional[str] = None,
                 s.get("transit_route")
             )
 
-    # Filter Active Exceptions (Open / Acknowledged / Investigating, excludes Resolved)
+    # Filter Active Exceptions relevant to Shipment Tracking Hub
+    # Exclude non-shipment module noise (Costing / Document / Warehouse / Customs) while keeping
+    # shipment-sourced exceptions and legacy/unit-test exceptions without module/type tags.
     active_exceptions = [
         dict(e) for e in all_exceptions
         if e.get("status") in ("Open", "Acknowledged", "Investigating")
         and e.get("status") != "Resolved"
+        and (
+            e.get("source_module") == "Shipment"
+            or e.get("exception_type") in ("ETA Delay", "Delay", "Stale Tracking", "Demurrage/Detention Risk", "Port Congestion")
+            or (not e.get("source_module") and (bool(e.get("shipment_tracking")) or not e.get("exception_type")))
+        )
     ]
 
     # Resolve Selected Shipment (with full transit_route and details)
@@ -3396,6 +3403,27 @@ def get_executive_dashboard_summary(time_range="30d"):
 
     if db_ready:
         try:
+            from datetime import date as _date, datetime as _dt
+            today_iso = _date.today().isoformat()
+
+            def _parse_date_only(val):
+                if not val:
+                    return None
+                if isinstance(val, _dt):
+                    return val.date()
+                if isinstance(val, _date):
+                    return val
+                s = str(val).strip()
+                if not s or s.lower() in ("none", "null"):
+                    return None
+                s = s.split("T")[0].split(" ")[0]
+                for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d/%m/%Y"):
+                    try:
+                        return _dt.strptime(s, fmt).date()
+                    except ValueError:
+                        continue
+                return None
+
             cutoff = _resolve_time_range_cutoff(time_range)
             all_cases = frappe.get_all(
                 "Trade Case",
@@ -3404,15 +3432,16 @@ def get_executive_dashboard_summary(time_range="30d"):
                     "overall_health", "shipping_mode", "mode", "origin_port",
                     "destination_port", "order_amount", "document_readiness_pct",
                     "customs_cleared", "costs_finalized", "open_exceptions_count",
-                    "start_date", "actual_completion_date", "creation", "modified",
+                    "supplier", "customer", "case_owner", "owner", "shipment_tracking",
+                    "start_date", "opened_date", "actual_completion_date", "closed_date",
+                    "creation", "modified",
                 ],
                 order_by="modified desc",
             ) or []
             if cutoff:
                 cases = [
                     c for c in all_cases
-                    if c.get("status") not in ("Closed", "Cancelled", "Completed")
-                    or str(c.get("modified") or "") >= cutoff
+                    if str(c.get("modified") or c.get("creation") or "") >= cutoff
                 ]
             else:
                 cases = all_cases
@@ -3420,13 +3449,19 @@ def get_executive_dashboard_summary(time_range="30d"):
             case_scope = {"trade_case": ["in", case_ids]} if cutoff else {}
 
             total_cases = len(cases)
-            active_cases = sum(1 for c in cases if c.get("status") not in ("Closed", "Cancelled", "Completed"))
+            terminal_statuses = ("Closed", "Cancelled", "Completed")
+            active_case_list = [
+                c for c in cases
+                if c.get("status") not in terminal_statuses and str(c.get("current_stage") or "") != "Closed"
+            ]
+            active_cases = len(active_case_list)
+            closed_cases = total_cases - active_cases
             import_count = sum(1 for c in cases if (c.get("trade_type") or "Import") == "Import")
             export_count = sum(1 for c in cases if c.get("trade_type") == "Export")
 
-            # 1. Pipeline Funnel (5 Operational Gates) from live current_stage
+            # 1. Pipeline Funnel (5 Active Operational Gates, excluding Closed/Completed cases)
             stage_buckets = {"order": 0, "booking": 0, "transit": 0, "customs": 0, "delivery": 0}
-            for c in cases:
+            for c in active_case_list:
                 st = str(c.get("current_stage") or "PO")
                 if st in ("PO", "SO"):
                     stage_buckets["order"] += 1
@@ -3439,13 +3474,14 @@ def get_executive_dashboard_summary(time_range="30d"):
                 else:
                     stage_buckets["delivery"] += 1
 
+            active_denom = max(1, active_cases)
             denom = max(1, total_cases)
             pipeline = [
-                {"key": "order", "step_no": 1, "label": "Khởi Tạo & PO/SO", "sub_label": "Contract & Orders", "count": stage_buckets["order"], "pct": round(stage_buckets["order"] * 100 / denom, 1), "status": "normal"},
-                {"key": "booking", "step_no": 2, "label": "Booking & Xếp Hàng", "sub_label": "Cargo Loading", "count": stage_buckets["booking"], "pct": round(stage_buckets["booking"] * 100 / denom, 1), "status": "normal"},
-                {"key": "transit", "step_no": 3, "label": "Vận Tải Quốc Tế", "sub_label": "Sea & Air Transit", "count": stage_buckets["transit"], "pct": round(stage_buckets["transit"] * 100 / denom, 1), "status": "normal"},
-                {"key": "customs", "step_no": 4, "label": "Thông Quan Hải Quan", "sub_label": "Port Clearance & Duty", "count": stage_buckets["customs"], "pct": round(stage_buckets["customs"] * 100 / denom, 1), "status": "warning" if stage_buckets["customs"] > 0 else "normal"},
-                {"key": "delivery", "step_no": 5, "label": "Về Kho & Quyết Toán", "sub_label": "Last-mile & Cost Final", "count": stage_buckets["delivery"], "pct": round(stage_buckets["delivery"] * 100 / denom, 1), "status": "normal"},
+                {"key": "order", "step_no": 1, "label": "Khởi Tạo & PO/SO", "sub_label": "Contract & Orders", "count": stage_buckets["order"], "pct": round(stage_buckets["order"] * 100 / active_denom, 1), "status": "normal"},
+                {"key": "booking", "step_no": 2, "label": "Booking & Xếp Hàng", "sub_label": "Cargo Loading", "count": stage_buckets["booking"], "pct": round(stage_buckets["booking"] * 100 / active_denom, 1), "status": "normal"},
+                {"key": "transit", "step_no": 3, "label": "Vận Tải Quốc Tế", "sub_label": "Sea & Air Transit", "count": stage_buckets["transit"], "pct": round(stage_buckets["transit"] * 100 / active_denom, 1), "status": "normal"},
+                {"key": "customs", "step_no": 4, "label": "Thông Quan Hải Quan", "sub_label": "Port Clearance & Duty", "count": stage_buckets["customs"], "pct": round(stage_buckets["customs"] * 100 / active_denom, 1), "status": "warning" if stage_buckets["customs"] > 0 else "normal"},
+                {"key": "delivery", "step_no": 5, "label": "Về Kho & Quyết Toán", "sub_label": "Warehouse & Cost Final", "count": stage_buckets["delivery"], "pct": round(stage_buckets["delivery"] * 100 / active_denom, 1), "status": "normal"},
             ]
 
             # 2. Health Distribution directly from Trade Case.overall_health
@@ -3474,6 +3510,7 @@ def get_executive_dashboard_summary(time_range="30d"):
             }
 
             # 4. Shipments metrics
+            shps = []
             in_transit_count = 0
             delayed_shipments = 0
             stale_shipments = 0
@@ -3481,7 +3518,7 @@ def get_executive_dashboard_summary(time_range="30d"):
                 shps = frappe.get_all(
                     "Shipment Tracking",
                     filters=case_scope,
-                    fields=["name", "status", "delay_days", "is_stale"],
+                    fields=["name", "trade_case", "status", "delay_days", "is_stale", "atd", "etd", "ata", "eta"],
                 ) or []
                 in_transit_count = sum(1 for s in shps if s.get("status") in ("In Transit", "At Sea", "In Flight", "Customs Hold", "Dispatched"))
                 delayed_shipments = sum(1 for s in shps if int(s.get("delay_days") or 0) > 0)
@@ -3589,7 +3626,14 @@ def get_executive_dashboard_summary(time_range="30d"):
                 "categories": cost_categories,
             }
 
-            # 7. Key Trade Corridors aggregated directly from Trade Case routes
+            # 7. Key Trade Corridors aggregated directly from Trade Case routes + actual Shipment transit times
+            shp_by_case = {}
+            shp_by_name = {}
+            for s in shps:
+                shp_by_name[s["name"]] = s
+                if s.get("trade_case"):
+                    shp_by_case.setdefault(s["trade_case"], []).append(s)
+
             corridor_map = {}
             for c in cases:
                 raw_orig = (c.get("origin_port") or "").strip()
@@ -3601,12 +3645,21 @@ def get_executive_dashboard_summary(time_range="30d"):
                 )
                 mode_lbl = c.get("shipping_mode") or c.get("mode") or "Ocean"
                 key = (route_label, mode_lbl)
-                bucket = corridor_map.setdefault(key, {"count": 0, "critical": 0, "attention": 0})
+                bucket = corridor_map.setdefault(key, {"count": 0, "critical": 0, "attention": 0, "transit_days": []})
                 bucket["count"] += 1
                 if c.get("overall_health") == "Critical":
                     bucket["critical"] += 1
                 elif c.get("overall_health") == "Attention":
                     bucket["attention"] += 1
+
+                linked_shps = list(shp_by_case.get(c["name"]) or [])
+                if not linked_shps and c.get("shipment_tracking") and c["shipment_tracking"] in shp_by_name:
+                    linked_shps.append(shp_by_name[c["shipment_tracking"]])
+                for s in linked_shps:
+                    d_start = _parse_date_only(s.get("atd") or s.get("etd"))
+                    d_end = _parse_date_only(s.get("ata") or s.get("eta"))
+                    if d_start and d_end and d_end >= d_start:
+                        bucket["transit_days"].append((d_end - d_start).days)
 
             corridors = []
             for (route_label, mode_lbl), b in sorted(corridor_map.items(), key=lambda kv: kv[1]["count"], reverse=True)[:5]:
@@ -3616,16 +3669,18 @@ def get_executive_dashboard_summary(time_range="30d"):
                     hl, st_txt = "warning", f"{b['attention']} cần theo dõi"
                 else:
                     hl, st_txt = "healthy", "Thông suốt"
+                td_list = b["transit_days"]
+                avg_transit_str = f"~{round(sum(td_list) / len(td_list), 1):g} ngày" if td_list else "Đang cập nhật"
                 corridors.append({
                     "route": route_label,
                     "mode": "Air" if mode_lbl == "Air" else "Sea",
                     "active_voyages": b["count"],
-                    "avg_transit": "1-2 ngày" if mode_lbl == "Air" else "6-14 ngày",
+                    "avg_transit": avg_transit_str,
                     "status": st_txt,
                     "health_level": hl,
                 })
 
-            # 8. Live Actionable Alerts directly from open Shipment Exceptions
+            # 8. Live Actionable Alerts directly from ALL open Shipment Exceptions (no artificial cap before counting)
             open_exc_rows = []
             if frappe.db.exists("DocType", "Shipment Exception") and (not cutoff or case_ids):
                 exc_filters = {"status": ["in", ["Open", "Investigating", "Acknowledged", "Pending Vendor", "Escalated"]]}
@@ -3634,12 +3689,91 @@ def get_executive_dashboard_summary(time_range="30d"):
                 open_exc_rows = frappe.get_all(
                     "Shipment Exception",
                     filters=exc_filters,
-                    fields=["name", "trade_case", "shipment_tracking", "exception_type", "severity", "title", "description", "department"],
+                    fields=["name", "trade_case", "shipment_tracking", "exception_type", "severity", "title", "description", "department", "due_date", "raised_at"],
                     order_by="raised_at desc",
-                    limit=10,
                 ) or []
             sev_order = {"critical": 0, "high": 1, "warning": 2, "info": 3}
-            open_exc_rows.sort(key=lambda r: sev_order.get(str(r.get("severity") or "warning").lower(), 2))
+            open_exc_rows.sort(
+                key=lambda r: (
+                    sev_order.get(str(r.get("severity") or "warning").lower(), 2),
+                    str(r.get("due_date") or "9999-12-31"),
+                    str(r.get("name") or ""),
+                )
+            )
+            critical_exceptions = sum(1 for r in open_exc_rows if str(r.get("severity") or "").lower() == "critical")
+            overdue_exceptions = sum(1 for r in open_exc_rows if r.get("due_date") and str(r.get("due_date"))[:10] < today_iso)
+            live_exc_count_by_case = {}
+            for r in open_exc_rows:
+                tc_id = r.get("trade_case")
+                if tc_id:
+                    live_exc_count_by_case[tc_id] = live_exc_count_by_case.get(tc_id, 0) + 1
+
+            # 8b. Action Items, Warehouse Discrepancies & Real Cycle Time
+            open_actions = 0
+            overdue_actions = 0
+            if frappe.db.exists("DocType", "Trade Action Item") and (not cutoff or case_ids):
+                act_filters = {"status": ["in", ["Open", "In Progress"]]}
+                if cutoff:
+                    act_filters["trade_case"] = ["in", case_ids]
+                act_rows = frappe.get_all(
+                    "Trade Action Item",
+                    filters=act_filters,
+                    fields=["name", "due_date"],
+                ) or []
+                open_actions = len(act_rows)
+                overdue_actions = sum(1 for a in act_rows if a.get("due_date") and str(a.get("due_date"))[:10] < today_iso)
+
+            warehouse_discrepancies = 0
+            if frappe.db.exists("DocType", "Trade Warehouse Receipt") and (not cutoff or case_ids):
+                wh_filters = {"discrepancy_alert": 1}
+                if cutoff:
+                    wh_filters["trade_case"] = ["in", case_ids]
+                wh_rows = frappe.get_all(
+                    "Trade Warehouse Receipt",
+                    filters=wh_filters,
+                    fields=["name", "resolution_approved_at", "resolution_approved_by"],
+                ) or []
+                warehouse_discrepancies = sum(
+                    1 for w in wh_rows
+                    if not w.get("resolution_approved_at") and not w.get("resolution_approved_by")
+                )
+
+            cycle_days_list = []
+            today_d = _date.today()
+            for c in cases:
+                d_start = _parse_date_only(c.get("start_date") or c.get("opened_date") or c.get("creation"))
+                if c.get("status") in terminal_statuses or str(c.get("current_stage") or "") == "Closed":
+                    d_end = _parse_date_only(c.get("actual_completion_date") or c.get("closed_date") or c.get("modified"))
+                else:
+                    d_end = today_d
+                if d_start and d_end and d_end >= d_start:
+                    cycle_days_list.append((d_end - d_start).days)
+            avg_cycle_days = round(sum(cycle_days_list) / len(cycle_days_list), 1) if cycle_days_list else 0.0
+
+            # 8c. Priority Watchlist (Top 6 active cases needing executive attention)
+            health_rank = {"Critical": 0, "Attention": 1, "Healthy": 2}
+            priority_candidates = sorted(
+                active_case_list,
+                key=lambda c: (
+                    health_rank.get(str(c.get("overall_health") or "Healthy"), 2),
+                    -live_exc_count_by_case.get(c["name"], int(c.get("open_exceptions_count") or 0)),
+                    str(c.get("name") or ""),
+                ),
+            )
+            priority_cases = [
+                {
+                    "case_id": c["name"],
+                    "case_title": c.get("case_title") or c["name"],
+                    "trade_type": c.get("trade_type") or "Import",
+                    "party": c.get("supplier") or c.get("customer") or "N/A",
+                    "current_stage": c.get("current_stage") or "PO",
+                    "overall_health": c.get("overall_health") or "Healthy",
+                    "open_exceptions_count": live_exc_count_by_case.get(c["name"], int(c.get("open_exceptions_count") or 0)),
+                    "document_readiness_pct": round(float(c.get("document_readiness_pct") or 0), 1),
+                    "case_owner": c.get("case_owner") or c.get("owner") or "Administrator",
+                }
+                for c in priority_candidates[:6]
+            ]
 
             def _lookup_case_doc(doctype, case_id):
                 if not frappe.db.exists("DocType", doctype):
@@ -3678,6 +3812,7 @@ def get_executive_dashboard_summary(time_range="30d"):
                     "metrics": {
                         "total_cases": total_cases,
                         "active_cases": active_cases,
+                        "closed_cases": closed_cases,
                         "import_cases": import_count,
                         "export_cases": export_count,
                         "in_transit_shipments": in_transit_count,
@@ -3687,19 +3822,25 @@ def get_executive_dashboard_summary(time_range="30d"):
                         "customs_processing": customs_processing,
                         "customs_stuck": customs_stuck,
                         "active_exceptions": len(open_exc_rows),
+                        "critical_exceptions": critical_exceptions,
+                        "overdue_exceptions": overdue_exceptions,
+                        "open_actions": open_actions,
+                        "overdue_actions": overdue_actions,
+                        "warehouse_discrepancies": warehouse_discrepancies,
                         "waiting_cost_finalization": waiting_cost_fin,
                         "total_spend": round(total_act, 2),
                         "total_estimated_spend": round(total_est, 2),
                         "budget_savings_pct": variance_pct,
                         "import_variance_pct": imp_var_pct,
                         "export_variance_pct": exp_var_pct,
-                        "avg_cycle_days": 12.5,
+                        "avg_cycle_days": avg_cycle_days,
                     },
                     "pipeline": pipeline,
                     "health_donut": health_donut,
                     "modality_split": modality_split,
                     "cost_breakdown": cost_breakdown,
                     "corridors": corridors,
+                    "priority_cases": priority_cases,
                     "action_alerts": action_alerts,
                 },
             }
@@ -3719,6 +3860,7 @@ def get_executive_dashboard_summary(time_range="30d"):
             "metrics": {
                 "total_cases": total_cases,
                 "active_cases": total_cases,
+                "closed_cases": 0,
                 "import_cases": import_count,
                 "export_cases": export_count,
                 "in_transit_shipments": 1,
@@ -3728,6 +3870,11 @@ def get_executive_dashboard_summary(time_range="30d"):
                 "customs_processing": 1,
                 "customs_stuck": 1,
                 "active_exceptions": 2,
+                "critical_exceptions": 1,
+                "overdue_exceptions": 0,
+                "open_actions": 0,
+                "overdue_actions": 0,
+                "warehouse_discrepancies": 0,
                 "waiting_cost_finalization": 2,
                 "total_spend": 37280.0,
                 "total_estimated_spend": 34200.0,
@@ -3736,12 +3883,63 @@ def get_executive_dashboard_summary(time_range="30d"):
                 "export_variance_pct": 15.0,
                 "avg_cycle_days": 12.5,
             },
-            "pipeline": [],
-            "health_donut": {"score_pct": 33.3, "total_active": 3, "segments": []},
-            "modality_split": {},
-            "cost_breakdown": {"total_estimated": 34200.0, "total_actual": 37280.0, "savings_amount": -3080.0, "savings_pct": -9.0, "categories": []},
-            "corridors": [],
-            "action_alerts": [],
+            "pipeline": [
+                {"key": "order", "step_no": 1, "label": "Khởi Tạo & PO/SO", "sub_label": "Contract & Orders", "count": 0, "pct": 0.0, "status": "normal"},
+                {"key": "booking", "step_no": 2, "label": "Booking & Xếp Hàng", "sub_label": "Cargo Loading", "count": 1, "pct": 33.3, "status": "normal"},
+                {"key": "transit", "step_no": 3, "label": "Vận Tải Quốc Tế", "sub_label": "Sea & Air Transit", "count": 1, "pct": 33.3, "status": "normal"},
+                {"key": "customs", "step_no": 4, "label": "Thông Quan Hải Quan", "sub_label": "Port Clearance & Duty", "count": 1, "pct": 33.3, "status": "warning"},
+                {"key": "delivery", "step_no": 5, "label": "Về Kho & Quyết Toán", "sub_label": "Warehouse & Cost Final", "count": 0, "pct": 0.0, "status": "normal"},
+            ],
+            "health_donut": {
+                "score_pct": 33.3,
+                "total_active": 3,
+                "segments": [
+                    {"key": "on_time", "label": "Ổn Định (Healthy)", "count": 1, "pct": 33.3, "color": "#10b981"},
+                    {"key": "at_risk", "label": "Cần Theo Dõi (Attention)", "count": 1, "pct": 33.3, "color": "#f59e0b"},
+                    {"key": "critical", "label": "Sự Cố Nghiêm Trọng (Critical)", "count": 1, "pct": 33.4, "color": "#ef4444"},
+                ],
+            },
+            "modality_split": {
+                "sea": {"label": "Đường biển (Ocean)", "icon": "ship", "pct": 66.7, "count": 2},
+                "air": {"label": "Hàng không (Air Cargo)", "icon": "plane", "pct": 33.3, "count": 1},
+                "road": {"label": "Đường bộ / Đa phương thức", "icon": "truck", "pct": 0.0, "count": 0},
+            },
+            "cost_breakdown": {
+                "total_estimated": 34200.0,
+                "total_actual": 37280.0,
+                "savings_amount": -3080.0,
+                "savings_pct": -9.0,
+                "variance_pct": 9.0,
+                "import_variance_pct": 5.5,
+                "export_variance_pct": 15.0,
+                "categories": [
+                    {"name": "Freight", "amount": 22500.0, "budget": 21000.0, "pct_of_total": 60.4, "variance_pct": 7.1, "status": "unfavorable"},
+                    {"name": "Duty", "amount": 9200.0, "budget": 8200.0, "pct_of_total": 24.7, "variance_pct": 12.2, "status": "unfavorable"},
+                    {"name": "Port", "amount": 5580.0, "budget": 5000.0, "pct_of_total": 14.9, "variance_pct": 11.6, "status": "unfavorable"},
+                ],
+            },
+            "corridors": [
+                {"route": "Shanghai Port (CNSHA) ➔ Cat Lai Port (VNSGN)", "mode": "Sea", "active_voyages": 2, "avg_transit": "~9 ngày", "status": "1 sự cố Critical", "health_level": "danger"},
+                {"route": "Singapore (SIN) ➔ Noi Bai (HAN)", "mode": "Air", "active_voyages": 1, "avg_transit": "~3 ngày", "status": "Thông suốt", "health_level": "healthy"},
+            ],
+            "priority_cases": [
+                {"case_id": "IMP-2026-0005", "case_title": "Import Air Shipment", "trade_type": "Import", "party": "HK Jewelry Ltd", "current_stage": "Customs", "overall_health": "Critical", "open_exceptions_count": 2, "document_readiness_pct": 80.0, "case_owner": "Administrator"},
+            ],
+            "action_alerts": [
+                {
+                    "id": "EXC-OFFLINE-001",
+                    "case_id": "IMP-2026-0005",
+                    "shipment_id": "SHP-IMP-2026-0005",
+                    "severity": "critical",
+                    "badge_label": "ETA Delay",
+                    "title": "Lô hàng dự kiến trễ +2 ngày tại cảng trung chuyển",
+                    "description": "ETA dời từ 2026-10-10 sang 2026-10-12.",
+                    "target_tab": "tracking",
+                    "target_route": ["shipment-tracking-hub"],
+                    "target_options": {"shipment": "SHP-IMP-2026-0005", "tab": "tracking"},
+                    "action_text": "Theo Dõi Hành Trình",
+                },
+            ],
         },
     }
 

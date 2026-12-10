@@ -221,130 +221,160 @@ frappe.ui.form.on('Customs Declaration', {
 				frappe.msgprint(__('Vui lòng thêm ít nhất 1 dòng hàng trong bảng hàng hóa trước khi chạy AI/RAG gợi ý mã HS.'));
 				return;
 			}
-			const row0 = frm.doc.items[0];
-			const defaultDesc = [row0.item_name, row0.description].filter(Boolean).join(' - ');
+			const mgr = window.LogisticsAIModalManager;
+			const ragSessionKey = 'customs_hs_rag:' + (frm.doc.name || 'new');
+			const ragResultKey = 'customs_hs_rag_result:' + (frm.doc.name || 'new');
+			const existingResult = window.__lwCustomsRagResults && window.__lwCustomsRagResults[ragResultKey];
 
-			const promptDlg = new frappe.ui.Dialog({
-				title: __('AI/RAG Tra cứu & Đề xuất Mã HS (TT31/AHTN)'),
-				fields: [
-					{
-						fieldname: 'item_selector',
-						fieldtype: 'Select',
-						label: __('Dòng hàng cần phân loại'),
-						options: itemOptions.join('\n'),
-						default: itemOptions[0],
-						reqd: 1,
-						onchange: function() {
-							const idx = _lw_parse_item_idx(promptDlg.get_value('item_selector'));
-							const r = (frm.doc.items || [])[idx - 1];
-							if (r) {
-								promptDlg.set_value(
-									'item_description',
-									[r.item_name, r.description].filter(Boolean).join(' - ')
-								);
+			const openPromptDlg = () => {
+				const row0 = frm.doc.items[0];
+				const defaultDesc = [row0.item_name, row0.description].filter(Boolean).join(' - ');
+				const promptDlg = new frappe.ui.Dialog({
+					title: __('AI/RAG Tra cứu & Đề xuất Mã HS (TT31/AHTN)'),
+					static: true,
+					fields: [
+						{
+							fieldname: 'item_selector',
+							fieldtype: 'Select',
+							label: __('Dòng hàng cần phân loại'),
+							options: itemOptions.join('\n'),
+							default: itemOptions[0],
+							reqd: 1,
+							onchange: function() {
+								const idx = _lw_parse_item_idx(promptDlg.get_value('item_selector'));
+								const r = (frm.doc.items || [])[idx - 1];
+								if (r) {
+									promptDlg.set_value(
+										'item_description',
+										[r.item_name, r.description].filter(Boolean).join(' - ')
+									);
+								}
 							}
-						}
-					},
-					{
-						fieldname: 'item_description',
-						fieldtype: 'Small Text',
-						label: __('Tên & Mô tả kỹ thuật hàng hóa'),
-						default: defaultDesc,
-						reqd: 1
-					},
-					{
-						fieldname: 'material',
-						fieldtype: 'Data',
-						label: __('Chất liệu cấu thành (Tùy chọn)')
-					},
-					{
-						fieldname: 'function',
-						fieldtype: 'Data',
-						label: __('Công dụng / Nguyên lý hoạt động (Tùy chọn)')
-					},
-					{
-						fieldname: 'use_llm',
-						fieldtype: 'Check',
-						label: __('Kích hoạt phân tích sâu GIR bằng LLM (CLIProxyAPI)'),
-						default: 0
-					}
-				],
-				primary_action_label: __('Tra cứu & Đề xuất HS'),
-				primary_action: function(vals) {
-					const idx = _lw_parse_item_idx(vals.item_selector);
-					frappe.call({
-						method: 'logistics_wizard.customs_engine.api.suggest_hs_code_with_rag',
-						args: {
-							declaration_name: frm.doc.name,
-							item_idx: idx,
-							item_description: vals.item_description,
-							material: vals.material || undefined,
-							function: vals.function || undefined,
-							auto_propose: true,
-							use_llm: Boolean(vals.use_llm)
 						},
-						freeze: true,
-						freeze_message: __('Đang truy xuất Biểu thuế & Đồ thị tri thức Pháp lý Hải quan (AI/RAG)...'),
-						callback: function(r) {
-							const res = (r && r.message) || {};
-							if (!res.success) {
-								frappe.msgprint({
-									title: __('Không tìm thấy mã HS phù hợp'),
-									indicator: 'orange',
-									message: res.error || __('Vui lòng bổ sung mô tả chi tiết hơn.')
-								});
-								return;
-							}
-							promptDlg.hide();
-							const resDlg = new frappe.ui.Dialog({
+						{
+							fieldname: 'item_description',
+							fieldtype: 'Small Text',
+							label: __('Tên & Mô tả kỹ thuật hàng hóa'),
+							default: defaultDesc,
+							reqd: 1
+						},
+						{
+							fieldname: 'material',
+							fieldtype: 'Data',
+							label: __('Chất liệu cấu thành (Tùy chọn)')
+						},
+						{
+							fieldname: 'function',
+							fieldtype: 'Data',
+							label: __('Công dụng / Nguyên lý hoạt động (Tùy chọn)')
+						},
+						{
+							fieldname: 'use_llm',
+							fieldtype: 'Check',
+							label: __('Kích hoạt phân tích sâu GIR bằng LLM (CLIProxyAPI)'),
+							default: 0
+						}
+					],
+					primary_action_label: __('Tra cứu & Đề xuất HS'),
+					primary_action: function(vals) {
+						const idx = _lw_parse_item_idx(vals.item_selector);
+						promptDlg.hide();
+						const showResult = (forceRefresh = false) => {
+							if (!mgr) return;
+							mgr.runOrReopen({
+								key: ragResultKey + ':' + idx,
 								title: __(`Kết quả AI/RAG HS — Dòng #${idx} (Trạng thái: Proposed)`),
+								shortTitle: `Gợi ý HS #${idx}`,
 								size: 'large',
-								fields: [
-									{
-										fieldname: 'results_html',
-										fieldtype: 'HTML',
-										options: _lw_render_rag_candidates_html(res, frm.doc.name, idx)
-									}
-								],
-								primary_action_label: __('Chuyển sang Phê duyệt Chuyên viên'),
-								primary_action: function() {
-									resDlg.hide();
-									frm.reload_doc().then(() => _lw_open_hs_approval_dialog(frm, idx));
+								headerBadge: 'AI/RAG Phân loại HS',
+								subtitle: frm.doc.name || '',
+								loadingMessage: __('Đang truy xuất Biểu thuế & Đồ thị tri thức Pháp lý Hải quan (AI/RAG)...'),
+								forceRefresh,
+								fetchFn: () => new Promise((resolve, reject) => {
+									frappe.call({
+										method: 'logistics_wizard.customs_engine.api.suggest_hs_code_with_rag',
+										args: {
+											declaration_name: frm.doc.name,
+											item_idx: idx,
+											item_description: vals.item_description,
+											material: vals.material || undefined,
+											function: vals.function || undefined,
+											auto_propose: true,
+											use_llm: Boolean(vals.use_llm)
+										},
+										callback: function(r) {
+											const res = (r && r.message) || {};
+											if (!res.success) {
+												reject(new Error(res.error || __('Không tìm thấy mã HS phù hợp. Vui lòng bổ sung mô tả chi tiết hơn.')));
+												return;
+											}
+											resolve(res);
+										},
+										error: () => reject(new Error(__('Lỗi kết nối khi tra cứu mã HS.')))
+									});
+								}),
+								renderFn: (resDlg, $wrap, res) => {
+									window.__lwCustomsRagResults = window.__lwCustomsRagResults || {};
+									window.__lwCustomsRagResults[ragResultKey] = {idx, key: ragResultKey + ':' + idx};
+									$wrap.html(
+										`<div class="m46-ai-modal-head"><div><span class="m46-ai-badge">AI/RAG Phân loại HS</span> <strong style="margin-left:6px">${frappe.utils.escape_html(frm.doc.name || '')} · Dòng #${idx}</strong></div><span class="tc-badge-soft">Proposed</span></div>` +
+										_lw_render_rag_candidates_html(res, frm.doc.name, idx) +
+										`<div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px;">` +
+											`<button type="button" class="btn btn-xs btn-default lw-hs-back-prompt"><i class="fa fa-sliders"></i> Đổi mô tả / dòng hàng</button>` +
+											`<button type="button" class="btn btn-sm btn-primary lw-hs-goto-approve">${__('Chuyển sang Phê duyệt Chuyên viên')}</button>` +
+										`</div>`
+									);
+									$wrap.off('click.lwHsBack').on('click.lwHsBack', '.lw-hs-back-prompt', () => {
+										resDlg.hide();
+										if (mgr) mgr.keepDialogSession(ragSessionKey, openPromptDlg);
+									});
+									$wrap.off('click.lwHsApprove').on('click.lwHsApprove', '.lw-hs-goto-approve', () => {
+										resDlg.hide();
+										frm.reload_doc().then(() => _lw_open_hs_approval_dialog(frm, idx));
+									});
+									$wrap.off('click.lwHsPick').on('click.lwHsPick', '.lw-pick-hs-candidate', function() {
+										const $btn = $(this);
+										frappe.call({
+											method: 'logistics_wizard.customs_engine.api.propose_hs_code',
+											args: {
+												declaration_name: frm.doc.name,
+												item_idx: idx,
+												suggested_hs_code: $btn.data('hs'),
+												confidence_score: $btn.data('conf'),
+												legal_basis: $btn.data('basis'),
+												source: 'AI/RAG Suggestion'
+											},
+											callback: function(pr) {
+												if (pr && pr.message && pr.message.success) {
+													frappe.show_alert({
+														message: __(`Đã chọn mã ${pr.message.suggested_hs_code} làm Đề xuất (Proposed) cho dòng #${idx}`),
+														indicator: 'blue'
+													});
+													frm.reload_doc();
+												}
+											}
+										});
+									});
+									frm.reload_doc();
 								}
 							});
-							resDlg.show();
+						};
+						showResult(true);
+					}
+				});
+				if (typeof promptDlg.get_close_btn === 'function') promptDlg.get_close_btn().show();
+				return promptDlg;
+			};
 
-							// Bind candidate override selection button
-							resDlg.$wrapper.on('click', '.lw-pick-hs-candidate', function() {
-								const $btn = $(this);
-								frappe.call({
-									method: 'logistics_wizard.customs_engine.api.propose_hs_code',
-									args: {
-										declaration_name: frm.doc.name,
-										item_idx: idx,
-										suggested_hs_code: $btn.data('hs'),
-										confidence_score: $btn.data('conf'),
-										legal_basis: $btn.data('basis'),
-										source: 'AI/RAG Suggestion'
-									},
-									callback: function(pr) {
-										if (pr && pr.message && pr.message.success) {
-											frappe.show_alert({
-												message: __(`Đã chọn mã ${pr.message.suggested_hs_code} làm Đề xuất (Proposed) cho dòng #${idx}`),
-												indicator: 'blue'
-											});
-											frm.reload_doc();
-										}
-									}
-								});
-							});
-
-							frm.reload_doc();
-						}
-					});
-				}
-			});
-			promptDlg.show();
+			if (mgr && existingResult && mgr.getState(existingResult.key) !== 'idle') {
+				mgr.runOrReopen({key: existingResult.key});
+				return;
+			}
+			if (mgr) {
+				mgr.keepDialogSession(ragSessionKey, openPromptDlg);
+			} else {
+				openPromptDlg().show();
+			}
 		}, __('AI & Tuân thủ HS'));
 
 		// 2. Specialist Human Approval Gate Button
@@ -364,74 +394,104 @@ frappe.ui.form.on('Customs Declaration', {
 				frappe.msgprint(__('Tờ khai chưa có dòng hàng nào để chuẩn hóa mô tả.'));
 				return;
 			}
+			const mgr = window.LogisticsAIModalManager;
+			const renderDraft = (d, $wrap, res) => {
+				const esc = frappe.utils.escape_html;
+				const canApply = !frm.is_new() && frm.doc.docstatus === 0 && ['Preparing', 'Ready'].includes(frm.doc.workflow_status || 'Preparing');
+				const cards = res.items.map((it, idx) => {
+					const vi = String(it.standardized_description_vi || '');
+					const orig = String(it.original_description || ((frm.doc.items || [])[idx] || {}).description || '');
+					const missing = (it.missing_attributes || []).length
+						? `<div style="color:#b45309;font-size:11px;margin-top:4px;"><b>Thông số cần bổ sung:</b> ${esc(it.missing_attributes.join(', '))}</div>`
+						: '';
+					const flags = (it.specialized_inspection_flags || []).length
+						? `<div style="color:#0369a1;font-size:11px;margin-top:4px;"><b>Gợi ý kiểm tra chuyên ngành:</b> ${esc(it.specialized_inspection_flags.join('; '))}</div>`
+						: '';
+					return `<div style="padding:10px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:8px;background:#f8fafc;">
+						<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+							<label style="margin:0;font-weight:700;color:#0f172a;cursor:pointer;">
+								${canApply ? `<input type="checkbox" class="cd-vnaccs-chk" data-idx="${idx}" checked style="margin-right:6px;">` : ''}
+								${esc(it.commercial_name || it.item_code)}
+							</label>
+							<span style="font-size:11px;font-weight:600;color:${vi.length > 200 ? '#dc2626' : '#0f766e'};">${vi.length}/200 ký tự</span>
+						</div>
+						${orig ? `<div style="font-size:11.5px;color:#64748b;margin-top:4px;"><b>Mô tả cũ:</b> ${esc(orig)}</div>` : ''}
+						<div style="margin-top:4px;padding:6px 8px;background:#ffffff;border-left:3px solid #0284c7;font-family:monospace;font-size:12px;"><b>Mô tả VNACCS mới:</b> ${esc(vi)}</div>
+						${it.standardized_description_en ? `<div style="color:#475569;font-size:12px;margin-top:2px;"><b>EN:</b> ${esc(it.standardized_description_en)}</div>` : ''}
+						${missing}${flags}
+					</div>`;
+				}).join('');
+				const applyBtnHtml = canApply
+					? `<div style="margin-top:10px;display:flex;justify-content:flex-end;"><button type="button" class="btn btn-sm btn-primary cd-apply-vnaccs-btn">${__('Áp dụng vào bảng mặt hàng (Chưa lưu)')}</button></div>`
+					: '';
+				$wrap.html(
+					`<div class="m46-ai-modal-head"><div><span class="m46-ai-badge">VNACCS Drafter</span> <strong style="margin-left:6px">${esc(frm.doc.name || '')}</strong></div><span class="tc-badge-soft">${canApply ? 'Preparing/Ready' : 'Chỉ tham khảo'}</span></div>` +
+					`<p style="color:#0f766e;"><b>Chế độ chuẩn bị tờ khai:</b> ${canApply ? 'Chọn mặt hàng để điền mô tả chuẩn vào bảng (chưa tự động Lưu).' : 'Tờ khai đã rời giai đoạn Preparing/Ready — chỉ xem tham khảo.'}</p>${cards}${applyBtnHtml}`
+				);
+				$wrap.off('click.cdApply').on('click.cdApply', '.cd-apply-vnaccs-btn', function() {
+					let applied = 0;
+					$wrap.find('.cd-vnaccs-chk:checked').each(function() {
+						const idx = Number($(this).attr('data-idx'));
+						const it = res.items[idx];
+						if (!it || !it.standardized_description_vi) return;
+						const row = (frm.doc.items || []).find(r => it.item_code && r.item_code === it.item_code) || (frm.doc.items || [])[idx];
+						if (row) {
+							frappe.model.set_value(row.doctype, row.name, 'description', String(it.standardized_description_vi).slice(0, 200));
+							applied += 1;
+						}
+					});
+					frm.refresh_field('items');
+					d.hide();
+					frappe.show_alert({ message: __('Đã áp dụng mô tả VNACCS cho {0} dòng hàng (Chưa lưu).', [applied]), indicator: 'green' });
+				});
+			};
+
+			if (mgr) {
+				mgr.runOrReopen({
+					key: 'customs_form_draft:' + (frm.doc.name || 'new'),
+					title: __('AI Chuẩn hóa Mô tả Khai báo VNACCS'),
+					shortTitle: 'Chuẩn hóa VNACCS',
+					size: 'large',
+					headerBadge: 'VNACCS Drafter',
+					subtitle: frm.doc.name || '',
+					loadingMessage: __('Đang soạn bản nháp mô tả khai báo hải quan...'),
+					fetchFn: () => new Promise((resolve, reject) => {
+						frappe.call({
+							method: 'logistics_wizard.customs_engine.api.draft_customs_item_description_ai',
+							args: {
+								declaration_name: frm.doc.name,
+								items: items,
+								trade_type: frm.doc.trade_type || 'Import'
+							},
+							callback: function(r) {
+								const res = (r && r.message) || {};
+								if (!res.ok || !(res.items || []).length) {
+									reject(new Error(res.error || __('Không tạo được bản nháp mô tả.')));
+									return;
+								}
+								resolve(res);
+							},
+							error: () => reject(new Error(__('Lỗi kết nối khi chuẩn hóa mô tả.')))
+						});
+					}),
+					renderFn: renderDraft
+				});
+				return;
+			}
 			frappe.call({
 				method: 'logistics_wizard.customs_engine.api.draft_customs_item_description_ai',
-				args: {
-					declaration_name: frm.doc.name,
-					items: items,
-					trade_type: frm.doc.trade_type || 'Import'
-				},
+				args: { declaration_name: frm.doc.name, items: items, trade_type: frm.doc.trade_type || 'Import' },
 				freeze: true,
-				freeze_message: __('Đang soạn bản nháp mô tả khai báo hải quan...'),
 				callback: function(r) {
 					const res = (r && r.message) || {};
 					if (!res.ok || !(res.items || []).length) {
 						frappe.msgprint(frappe.utils.escape_html(res.error || __('Không tạo được bản nháp mô tả.')));
 						return;
 					}
-					const esc = frappe.utils.escape_html;
-					const canApply = !frm.is_new() && frm.doc.docstatus === 0 && ['Preparing', 'Ready'].includes(frm.doc.workflow_status || 'Preparing');
-					const cards = res.items.map((it, idx) => {
-						const vi = String(it.standardized_description_vi || '');
-						const orig = String(it.original_description || ((frm.doc.items || [])[idx] || {}).description || '');
-						const missing = (it.missing_attributes || []).length
-							? `<div style="color:#b45309;font-size:11px;margin-top:4px;"><b>Thông số cần bổ sung:</b> ${esc(it.missing_attributes.join(', '))}</div>`
-							: '';
-						const flags = (it.specialized_inspection_flags || []).length
-							? `<div style="color:#0369a1;font-size:11px;margin-top:4px;"><b>Gợi ý kiểm tra chuyên ngành:</b> ${esc(it.specialized_inspection_flags.join('; '))}</div>`
-							: '';
-						return `<div style="padding:10px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:8px;background:#f8fafc;">
-							<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-								<label style="margin:0;font-weight:700;color:#0f172a;cursor:pointer;">
-									${canApply ? `<input type="checkbox" class="cd-vnaccs-chk" data-idx="${idx}" checked style="margin-right:6px;">` : ''}
-									${esc(it.commercial_name || it.item_code)}
-								</label>
-								<span style="font-size:11px;font-weight:600;color:${vi.length > 200 ? '#dc2626' : '#0f766e'};">${vi.length}/200 ký tự</span>
-							</div>
-							${orig ? `<div style="font-size:11.5px;color:#64748b;margin-top:4px;"><b>Mô tả cũ:</b> ${esc(orig)}</div>` : ''}
-							<div style="margin-top:4px;padding:6px 8px;background:#ffffff;border-left:3px solid #0284c7;font-family:monospace;font-size:12px;"><b>Mô tả VNACCS mới:</b> ${esc(vi)}</div>
-							${it.standardized_description_en ? `<div style="color:#475569;font-size:12px;margin-top:2px;"><b>EN:</b> ${esc(it.standardized_description_en)}</div>` : ''}
-							${missing}${flags}
-						</div>`;
-					}).join('');
-					const d = new frappe.ui.Dialog({
-						title: __('AI Chuẩn hóa Mô tả Khai báo VNACCS'),
-						size: 'large',
-						fields: [{
-							fieldname: 'draft_cards',
-							fieldtype: 'HTML',
-							options: `<p style="color:#0f766e;"><b>Chế độ chuẩn bị tờ khai:</b> ${canApply ? 'Chọn mặt hàng để điền mô tả chuẩn vào bảng (chưa tự động Lưu).' : 'Tờ khai đã rời giai đoạn Preparing/Ready — chỉ xem tham khảo.'}</p>${cards}`
-						}],
-						primary_action_label: canApply ? __('Áp dụng vào bảng mặt hàng (Chưa lưu)') : __('Đóng'),
-						primary_action() {
-							if (!canApply) { d.hide(); return; }
-							let applied = 0;
-							d.fields_dict.draft_cards.$wrapper.find('.cd-vnaccs-chk:checked').each(function() {
-								const idx = Number($(this).attr('data-idx'));
-								const it = res.items[idx];
-								if (!it || !it.standardized_description_vi) return;
-								const row = (frm.doc.items || []).find(r => it.item_code && r.item_code === it.item_code) || (frm.doc.items || [])[idx];
-								if (row) {
-									frappe.model.set_value(row.doctype, row.name, 'description', String(it.standardized_description_vi).slice(0, 200));
-									applied += 1;
-								}
-							});
-							frm.refresh_field('items');
-							d.hide();
-							frappe.show_alert({ message: __('Đã áp dụng mô tả VNACCS cho {0} dòng hàng (Chưa lưu).', [applied]), indicator: 'green' });
-						}
-					});
+					const d = new frappe.ui.Dialog({ title: __('AI Chuẩn hóa Mô tả Khai báo VNACCS'), size: 'large', static: true, fields: [{ fieldname: 'ai_body', fieldtype: 'HTML' }] });
 					d.show();
+					if (typeof d.get_close_btn === 'function') d.get_close_btn().show();
+					renderDraft(d, d.fields_dict.ai_body.$wrapper, res);
 				}
 			});
 		}, __('AI & Tuân thủ HS'));

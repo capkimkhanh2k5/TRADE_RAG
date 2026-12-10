@@ -5475,3 +5475,174 @@ body[data-route="logistics-wizard/logistics-ai-copilot"] #logistics-ai-drawer {
     background: #f1f5f9;
     text-decoration: none;
 }
+
+/* =========================================================================
+   EXECUTIVE BOTTLENECKS STRIP, PRIORITY WATCHLIST & RESILIENT AI STATES
+   ========================================================================= */
+.exec-bottlenecks-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 10px;
+    margin: 14px 0 18px 0;
+}
+
+.exec-bottleneck-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 4px;
+    padding: 10px 13px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.exec-bottleneck-pill:hover {
+    border-color: #0284c7;
+    background: #f0f9ff;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.1);
+}
+
+.exec-bottleneck-pill.is-warn {
+    border-color: #fde68a;
+    background: #fffbeb;
+}
+
+.exec-bottleneck-pill.is-warn:hover {
+    border-color: #f59e0b;
+    background: #fef3c7;
+}
+
+.exec-bn-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 8px;
+}
+
+.exec-bn-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.exec-bn-label .fa {
+    color: #0284c7;
+}
+
+.exec-bottleneck-pill.is-warn .exec-bn-label .fa {
+    color: #d97706;
+}
+
+.exec-bn-count {
+    font-size: 17px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1;
+}
+
+.exec-bn-sub {
+    font-size: 11px;
+    color: #64748b;
+}
+
+.exec-priority-card {
+    margin: 16px 0;
+}
+
+.exec-priority-table-wrap {
+    overflow-x: auto;
+}
+
+.exec-priority-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.exec-priority-table th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: #64748b;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.exec-priority-table td {
+    padding: 10px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #1e293b;
+    vertical-align: middle;
+}
+
+.exec-priority-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+.exec-priority-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.exec-legend-item[data-health] {
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background 0.15s ease;
+}
+
+.exec-legend-item[data-health]:hover {
+    background: #f1f5f9;
+}
+
+.logistics-page-container .btn-lw-ai.lw-ai-running,
+.logistics-page-container .btn-m46-ai.lw-ai-running,
+.btn-lw-ai.lw-ai-running {
+    border-color: #0284c7 !important;
+    background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%) !important;
+    color: #0369a1 !important;
+    animation: lwAiPulse 1.6s ease-in-out infinite;
+}
+
+.logistics-page-container .btn-lw-ai.lw-ai-has-result,
+.logistics-page-container .btn-m46-ai.lw-ai-has-result,
+.btn-lw-ai.lw-ai-has-result {
+    border-color: #10b981 !important;
+    background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+    color: #047857 !important;
+}
+
+.logistics-page-container .btn-lw-ai.lw-ai-has-result::after,
+.logistics-page-container .btn-m46-ai.lw-ai-has-result::after,
+.btn-lw-ai.lw-ai-has-result::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #10b981;
+    display: inline-block;
+    margin-left: 2px;
+}
+
+.lw-ai-rerun-btn {
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+}
+
+@keyframes lwAiPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.35); }
+    50% { box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12); }
+}

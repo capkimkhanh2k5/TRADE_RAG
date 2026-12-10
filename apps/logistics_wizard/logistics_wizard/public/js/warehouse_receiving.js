@@ -390,7 +390,11 @@
     }
 
     async function loadOverview(caseId, target) {
+        const $whHdr = target.$el
+            ? target.$el('#tc-warehouse-card .tc-card-header')
+            : (target.wrapper ? root.jQuery(target.wrapper).find('#tc-warehouse-card .tc-card-header') : root.jQuery('#tc-warehouse-card .tc-card-header'));
         if (target.isExport) {
+            if ($whHdr && $whHdr.length) $whHdr.find('[data-business-ai]').remove();
             target.render('<p class="text-muted" style="margin:4px 0;">Không áp dụng cho hồ sơ xuất khẩu (chỉ áp dụng cho lô nhập khẩu).</p>', 'Không áp dụng');
             return;
         }
@@ -398,13 +402,14 @@
             const s = validateSummary(await request(API + 'get_case_warehouse_status', {case_id: caseId}), caseId);
             if (!target.isCurrent()) return;
             if (String(s.trade_type || '').toLowerCase() === 'export' && !s.has_receipt) {
+                if ($whHdr && $whHdr.length) $whHdr.find('[data-business-ai]').remove();
                 target.render('<p class="text-muted" style="margin:4px 0;">Không áp dụng cho hồ sơ xuất khẩu (chỉ áp dụng cho lô nhập khẩu).</p>', 'Không áp dụng');
                 return;
             }
             const toolbar = root.LogisticsBusinessAI ? root.LogisticsBusinessAI.controls('warehouse', caseId, s.receipt_name || '', target.steps || [], {closed: Boolean(target.closed), hideAi: true}) : '';
             if (root.LogisticsBusinessAI && root.LogisticsBusinessAI.mountHeaderButton) {
                 root.LogisticsBusinessAI.mountHeaderButton(
-                    root.jQuery('#tc-warehouse-card .tc-card-header'),
+                    $whHdr,
                     root.LogisticsBusinessAI.button('warehouse', caseId, s.receipt_name || '', 'AI', {closed: Boolean(target.closed), title: 'AI hỗ trợ tiếp nhận & xử lý chênh lệch kho'})
                 );
             }
