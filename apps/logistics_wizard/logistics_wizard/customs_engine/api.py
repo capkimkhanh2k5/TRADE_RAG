@@ -788,14 +788,20 @@ def scheduled_check_overdue_customs(as_of_date: Optional[str] = None) -> Dict[st
 @_frappe_whitelist()
 def draft_customs_item_description_ai(
     declaration_name: Optional[str] = None,
-    items: Optional[List[Dict[str, Any]]] = None,
+    items: Any = None,
     trade_type: str = "Import",
     case_id: Optional[str] = None,
     *,
     client_fn: Optional[Callable[[List[Dict[str, Any]], str], Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Draft standardized VN customs item descriptions for specialist review (read-only advisory)."""
-    target_items = list(items) if items is not None else []
+    parsed_items = items
+    if isinstance(parsed_items, str):
+        try:
+            parsed_items = json.loads(parsed_items)
+        except Exception:
+            parsed_items = []
+    target_items = list(parsed_items) if isinstance(parsed_items, list) else []
     eff_trade_type = trade_type or "Import"
     resolved_decl = declaration_name
 

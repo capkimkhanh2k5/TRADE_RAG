@@ -6220,7 +6220,11 @@ if (typeof global !== 'undefined') {
 
         function syncFabVisibility() {
             const path = (window.location.pathname || '').toLowerCase();
-            const route = (typeof frappe !== 'undefined' && frappe.get_route_str) ? String(frappe.get_route_str() || '').toLowerCase() : '';
+            let route = '';
+            try {
+                const rawRoute = (typeof frappe !== 'undefined' && frappe.get_route) ? frappe.get_route() : null;
+                if (Array.isArray(rawRoute)) route = rawRoute.join('/').toLowerCase();
+            } catch (_) {}
             const onCopilot = path.includes('logistics-ai-copilot') || route.includes('logistics-ai-copilot');
             $('#logistics-ai-fab-container').toggle(!onCopilot);
             if (onCopilot) $('#logistics-ai-drawer').hide();
