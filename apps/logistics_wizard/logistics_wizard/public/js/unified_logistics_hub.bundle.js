@@ -1,4 +1,4 @@
-window.UNIFIED_LOGISTICS_HUB_HTML = "<div class=\"logistics-page-container\">\n    <!-- LEFT VERTICAL SIDEBAR TAB NAVIGATION (Hidden - replaced by top horizontal tab bar to remove redundancy with Frappe system sidebar) -->\n    <aside class=\"logistics-tabs-nav\" id=\"logistics-sidebar-nav\" style=\"display: none !important;\">\n    </aside>\n\n    <!-- RIGHT MAIN CONTENT AREA (Takes 100% full width) -->\n    <div class=\"logistics-main-content\" style=\"width: 100%; flex: 1;\">\n        <!-- TOP HORIZONTAL TAB BAR (Sleek Modern SaaS Style) -->\n        <!-- HORIZONTAL TAB BAR REMOVED -->\n        <!-- TAB 1: EXECUTIVE DASHBOARD (GLOBAL OPERATIONS COMMAND CENTER) -->\n        <div class=\"logistics-tab-pane\" id=\"tab-pane-executive\">\n            <!-- Header bar with filter and refresh -->\n            <div class=\"exec-header-bar\">\n                <div class=\"exec-title-block\">\n                    <h2 class=\"exec-title\">\n                        <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                            <rect x=\"3\" y=\"3\" width=\"7\" height=\"9\"></rect>\n                            <rect x=\"14\" y=\"3\" width=\"7\" height=\"5\"></rect>\n                            <rect x=\"14\" y=\"12\" width=\"7\" height=\"9\"></rect>\n                            <rect x=\"3\" y=\"16\" width=\"7\" height=\"5\"></rect>\n                        </svg>\n                        Executive Logistics Command Center\n                    </h2>\n                    \n                </div>\n                <div class=\"exec-header-actions\">\n                    <div class=\"exec-filter-group\">\n                        <label for=\"exec-time-range\" class=\"exec-filter-label\"><i class=\"fa fa-calendar\"></i> Chu k\u1ef3:</label>\n                        <select id=\"exec-time-range\" class=\"form-control exec-time-select\">\n                            <option value=\"today\">H\u00f4m nay</option>\n                            <option value=\"7d\">7 ng\u00e0y g\u1ea7n \u0111\u00e2y</option>\n                            <option value=\"30d\" selected>30 ng\u00e0y g\u1ea7n \u0111\u00e2y</option>\n                            <option value=\"90d\">Qu\u00fd hi\u1ec7n t\u1ea1i (90d)</option>\n                            <option value=\"ytd\">N\u0103m nay (YTD)</option>\n                            <option value=\"all\">T\u1ea5t c\u1ea3</option>\n                        </select>\n                    </div>\n                    <button class=\"btn btn-default btn-sm\" id=\"exec-btn-refresh\" title=\"L\u00e0m m\u1edbi s\u1ed1 li\u1ec7u\">\n                        <i class=\"fa fa-refresh\"></i> L\u00e0m m\u1edbi\n                    </button>\n                </div>\n            </div>\n\n            <!-- SECTION 1: 4 VISUAL METRIC TILES C\u00d3 MINI PROGRESS BAR -->\n            <div class=\"exec-kpi-grid\">\n                <!-- KPI 1: Active Cases -->\n                <div class=\"exec-kpi-card\">\n                    <div class=\"exec-kpi-top\">\n                        <div class=\"exec-kpi-info\">\n                            <span class=\"exec-kpi-label\">T\u1ed5ng \u0110\u01a1n H\u00e0ng \u0110ang Ch\u1ea1y</span>\n                            <div class=\"exec-kpi-val-row\">\n                                <span class=\"exec-kpi-value\" id=\"exec-val-total-cases\">--</span>\n                                <span class=\"exec-badge exec-badge-success\" id=\"exec-badge-growth\">Live</span>\n                            </div>\n                        </div>\n                        <div class=\"exec-kpi-icon-wrap icon-blue\">\n                            <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z\"></path></svg>\n                        </div>\n                    </div>\n                    <div class=\"exec-kpi-progress\">\n                        <div class=\"exec-progress-bar bg-blue\" id=\"exec-bar-import\" style=\"width: 71%;\" title=\"Nh\u1eadp kh\u1ea9u: 20\"></div>\n                        <div class=\"exec-progress-bar bg-emerald\" id=\"exec-bar-export\" style=\"width: 29%;\" title=\"Xu\u1ea5t kh\u1ea9u: 8\"></div>\n                    </div>\n                    <div class=\"exec-kpi-footer\">\n                        <span><i class=\"fa fa-arrow-circle-down text-blue\"></i> Nh\u1eadp kh\u1ea9u: <strong id=\"exec-sub-import\">20</strong> (71%)</span>\n                        <span><i class=\"fa fa-arrow-circle-up text-emerald\"></i> Xu\u1ea5t kh\u1ea9u: <strong id=\"exec-sub-export\">8</strong> (29%)</span>\n                    </div>\n                </div>\n\n                <!-- KPI 2: In-Transit Shipments -->\n                <div class=\"exec-kpi-card\">\n                    <div class=\"exec-kpi-top\">\n                        <div class=\"exec-kpi-info\">\n                            <span class=\"exec-kpi-label\">L\u00f4 H\u00e0ng \u0110ang Di Chuy\u1ec3n</span>\n                            <div class=\"exec-kpi-val-row\">\n                                <span class=\"exec-kpi-value\" id=\"exec-val-in-transit\">18</span>\n                                <span class=\"exec-badge exec-badge-info\">64% Lu\u1ed3ng h\u00e0ng</span>\n                            </div>\n                        </div>\n                        <div class=\"exec-kpi-icon-wrap icon-cyan\">\n                            <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"></polygon></svg>\n                        </div>\n                    </div>\n                    <div class=\"exec-kpi-progress\">\n                        <div class=\"exec-progress-bar bg-cyan\" id=\"exec-bar-transit\" style=\"width: 78%;\"></div>\n                    </div>\n                    <div class=\"exec-kpi-footer\">\n                        <span><i class=\"fa fa-ship text-cyan\"></i> 14 \u0110\u01b0\u1eddng bi\u1ec3n</span>\n                        <span><i class=\"fa fa-plane text-blue\"></i> 4 H\u00e0ng kh\u00f4ng</span>\n                    </div>\n                </div>\n\n                <!-- KPI 3: Actionable Alerts -->\n                <div class=\"exec-kpi-card\">\n                    <div class=\"exec-kpi-top\">\n                        <div class=\"exec-kpi-info\">\n                            <span class=\"exec-kpi-label\">C\u1ea3nh B\u00e1o & R\u1ee7i Ro Ch\u1eadm Tr\u1ec5</span>\n                            <div class=\"exec-kpi-val-row\">\n                                <span class=\"exec-kpi-value text-amber\" id=\"exec-val-alerts\">3</span>\n                                <span class=\"exec-badge exec-badge-amber\">C\u1ea7n ch\u00fa \u00fd</span>\n                            </div>\n                        </div>\n                        <div class=\"exec-kpi-icon-wrap icon-amber\">\n                            <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"></path><line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"></line><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"></line></svg>\n                        </div>\n                    </div>\n                    <div class=\"exec-kpi-progress\">\n                        <div class=\"exec-progress-bar bg-amber\" style=\"width: 10%;\"></div>\n                    </div>\n                    <div class=\"exec-kpi-footer\">\n                        <span><i class=\"fa fa-exclamation-triangle text-amber\"></i> 1 Tr\u1ec5 l\u1ecbch ETA</span>\n                        <span><i class=\"fa fa-clock-o text-amber\"></i> 2 H\u1ea1n h\u1ea3i quan</span>\n                    </div>\n                </div>\n\n                <!-- KPI 4: Total Spend & Budget -->\n                <div class=\"exec-kpi-card\">\n                    <div class=\"exec-kpi-top\">\n                        <div class=\"exec-kpi-info\">\n                            <span class=\"exec-kpi-label\">T\u1ed5ng Chi Ph\u00ed & Ng\u00e2n S\u00e1ch</span>\n                            <div class=\"exec-kpi-val-row\">\n                                <span class=\"exec-kpi-value text-emerald\" id=\"exec-val-spend\">$1,245,500</span>\n                                <span class=\"exec-badge exec-badge-success\">-2.7% Ti\u1ebft ki\u1ec7m</span>\n                            </div>\n                        </div>\n                        <div class=\"exec-kpi-icon-wrap icon-emerald\">\n                            <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><line x1=\"12\" y1=\"1\" x2=\"12\" y2=\"23\"></line><path d=\"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6\"></path></svg>\n                        </div>\n                    </div>\n                    <div class=\"exec-kpi-progress\">\n                        <div class=\"exec-progress-bar bg-emerald\" style=\"width: 97.3%;\"></div>\n                    </div>\n                    <div class=\"exec-kpi-footer\">\n                        <span>D\u1ef1 to\u00e1n: <strong>$1,280,000</strong></span>\n                        <span>Ch\u00eanh l\u1ec7ch: <strong class=\"text-emerald\">-$34,500</strong></span>\n                    </div>\n                </div>\n            </div>\n\n            <!-- SECTION 2: END-TO-END OPERATIONAL PIPELINE FUNNEL -->\n            <div class=\"exec-pipeline-section\">\n                <div class=\"exec-section-header\">\n                    <div class=\"exec-section-title-wrap\">\n                        <h3 class=\"exec-section-title\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\"><polygon points=\"22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3\"></polygon></svg>\n                            D\u00f2ng Ch\u1ea3y H\u00e0ng H\u00f3a To\u00e0n H\u1ec7 Th\u1ed1ng (End-to-End Pipeline Funnel)\n                        </h3>\n                        \n                    </div>\n                </div>\n                <div class=\"exec-pipeline-flow\" id=\"exec-pipeline-container\">\n                    <!-- Populated dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- SECTION 3: 2-COLUMN GRID (RADAR S\u1ee8C KH\u1eceE + C\u01a0 C\u1ea4U CHI PH\u00cd) -->\n            <div class=\"exec-grid-two-col\">\n                <!-- LEFT: OPERATIONAL HEALTH & MODALITY -->\n                <div class=\"exec-card\">\n                    <div class=\"exec-card-header\">\n                        <h4 class=\"exec-card-title\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\"><path d=\"M22 12h-4l-3 9L9 3l-3 9H2\"></path></svg>\n                            S\u1ee9c Kh\u1ecfe V\u1eadn H\u00e0nh & Ph\u01b0\u01a1ng Th\u1ee9c V\u1eadn Chuy\u1ec3n\n                        </h4>\n                    </div>\n                    <div class=\"exec-card-body\">\n                        <div class=\"exec-health-wrap\">\n                            <!-- SVG Donut Chart -->\n                            <div class=\"exec-donut-box\">\n                                <svg class=\"exec-donut-svg\" viewBox=\"0 0 36 36\">\n                                    <path class=\"donut-ring\" d=\"M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831\" fill=\"none\" stroke=\"#f1f5f9\" stroke-width=\"3.8\"/>\n                                    <path class=\"donut-segment segment-ontime\" id=\"donut-segment-ontime\" d=\"M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831\" fill=\"none\" stroke=\"#10b981\" stroke-width=\"3.8\" stroke-dasharray=\"81, 100\" stroke-dashoffset=\"0\"/>\n                                    <path class=\"donut-segment segment-atrisk\" id=\"donut-segment-atrisk\" d=\"M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831\" fill=\"none\" stroke=\"#f59e0b\" stroke-width=\"3.8\" stroke-dasharray=\"13, 100\" stroke-dashoffset=\"-81\"/>\n                                    <path class=\"donut-segment segment-critical\" id=\"donut-segment-critical\" d=\"M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831\" fill=\"none\" stroke=\"#ef4444\" stroke-width=\"3.8\" stroke-dasharray=\"6, 100\" stroke-dashoffset=\"-94\"/>\n                                </svg>\n                                <div class=\"exec-donut-center\">\n                                    <span class=\"donut-score\" id=\"exec-health-score\">94.2%</span>\n                                    <span class=\"donut-label\">\u1ed4n \u0110\u1ecbnh</span>\n                                </div>\n                            </div>\n                            <div class=\"exec-health-legend\" id=\"exec-health-legend\">\n                                <div class=\"legend-item\">\n                                    <span class=\"legend-dot bg-emerald\"></span>\n                                    <span class=\"legend-text\">\u0110\u00fang Ti\u1ebfn \u0110\u1ed9 (On-Time)</span>\n                                    <strong class=\"legend-val\" id=\"legend-ontime-val\">26 \u0111\u01a1n (81%)</strong>\n                                </div>\n                                <div class=\"legend-item\">\n                                    <span class=\"legend-dot bg-amber\"></span>\n                                    <span class=\"legend-text\">C\u1ea7n Theo D\u00f5i (At Risk)</span>\n                                    <strong class=\"legend-val\" id=\"legend-atrisk-val\">4 \u0111\u01a1n (13%)</strong>\n                                </div>\n                                <div class=\"legend-item\">\n                                    <span class=\"legend-dot bg-coral\"></span>\n                                    <span class=\"legend-text\">S\u1ef1 C\u1ed1 / Ch\u1eadm Tr\u1ec5</span>\n                                    <strong class=\"legend-val\" id=\"legend-critical-val\">2 \u0111\u01a1n (6%)</strong>\n                                </div>\n                            </div>\n                        </div>\n\n                        <div class=\"exec-divider\"></div>\n\n                        <!-- Modality Split Progress Bars -->\n                        <div class=\"exec-modality-block\">\n                            <span class=\"exec-subhead\">T\u1ef7 Tr\u1ecdng Ph\u01b0\u01a1ng Th\u1ee9c V\u1eadn Chuy\u1ec3n:</span>\n                            <div class=\"modality-row\">\n                                <span class=\"modality-title\"><i class=\"fa fa-ship text-cyan\"></i> \u0110\u01b0\u1eddng bi\u1ec3n (FCL/LCL)</span>\n                                <div class=\"modality-bar-wrap\">\n                                    <div class=\"modality-bar bg-cyan\" style=\"width: 70%;\"></div>\n                                </div>\n                                <span class=\"modality-pct\">70% (22 l\u00f4)</span>\n                            </div>\n                            <div class=\"modality-row\">\n                                <span class=\"modality-title\"><i class=\"fa fa-plane text-blue\"></i> H\u00e0ng kh\u00f4ng (Air Cargo)</span>\n                                <div class=\"modality-bar-wrap\">\n                                    <div class=\"modality-bar bg-blue\" style=\"width: 20%;\"></div>\n                                </div>\n                                <span class=\"modality-pct\">20% (6 l\u00f4)</span>\n                            </div>\n                            <div class=\"modality-row\">\n                                <span class=\"modality-title\"><i class=\"fa fa-truck text-emerald\"></i> V\u1eadn t\u1ea3i b\u1ed9 (Trucking)</span>\n                                <div class=\"modality-bar-wrap\">\n                                    <div class=\"modality-bar bg-emerald\" style=\"width: 10%;\"></div>\n                                </div>\n                                <span class=\"modality-pct\">10% (3 l\u00f4)</span>\n                            </div>\n                        </div>\n                    </div>\n                </div>\n\n                <!-- RIGHT: FINANCIAL COST BREAKDOWN & BUDGET CONTROL -->\n                <div class=\"exec-card\">\n                    <div class=\"exec-card-header\">\n                        <h4 class=\"exec-card-title\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\"><line x1=\"18\" y1=\"20\" x2=\"18\" y2=\"10\"></line><line x1=\"12\" y1=\"20\" x2=\"12\" y2=\"4\"></line><line x1=\"6\" y1=\"20\" x2=\"6\" y2=\"14\"></line></svg>\n                            C\u01a1 C\u1ea5u Chi Ph\u00ed Logistics Theo Nh\u00f3m Nghi\u1ec7p V\u1ee5\n                        </h4>\n                        <span class=\"exec-badge exec-badge-success\">Ti\u1ebft ki\u1ec7m +$34,500</span>\n                    </div>\n                    <div class=\"exec-card-body\">\n                        <div class=\"exec-cost-bars-list\" id=\"exec-cost-breakdown-list\">\n                            <!-- Populated dynamically via JS -->\n                        </div>\n                    </div>\n                </div>\n            </div>\n\n            <!-- SECTION 4: 2-COLUMN GRID (H\u00c0NH LANG V\u1eacN T\u1ea2I + TH\u1eba C\u1ea2NH B\u00c1O H\u00c0NH \u0110\u1ed8NG NHANH) -->\n            <div class=\"exec-grid-two-col\">\n                <!-- LEFT: KEY TRADE CORRIDORS -->\n                <div class=\"exec-card\">\n                    <div class=\"exec-card-header\">\n                        <h4 class=\"exec-card-title\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"></line><path d=\"M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z\"></path></svg>\n                            H\u00e0nh Lang V\u1eadn T\u1ea3i Tr\u1ecdng \u0110i\u1ec3m & T\u1ea7n Su\u1ea5t\n                        </h4>\n                    </div>\n                    <div class=\"exec-card-body\" id=\"exec-corridors-container\">\n                        <!-- Populated dynamically via JS -->\n                    </div>\n                </div>\n\n                <!-- RIGHT: ACTIONABLE RADAR ALERTS -->\n                <div class=\"exec-card\">\n                    <div class=\"exec-card-header\">\n                        <h4 class=\"exec-card-title\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ef4444\" stroke-width=\"2\"><path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"></path><line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"></line><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"></line></svg>\n                            S\u1ef1 C\u1ed1 C\u1ea7n Can Thi\u1ec7p Ngay (Action Radar)\n                        </h4>\n                        <span class=\"exec-subhead-badge text-amber\">3 V\u1ea5n \u0111\u1ec1</span>\n                    </div>\n                    <div class=\"exec-card-body\" id=\"exec-alerts-container\">\n                        <!-- Populated dynamically via JS with action button linking to Tab 2 -->\n                    </div>\n                </div>\n            </div>\n        </div>\n\n        <!-- TAB 2: TRADE CASE DOSSIER -->\n        <div class=\"logistics-tab-pane active\" id=\"tab-pane-trade-case\">\n        <!-- N\u00daT CH\u1eccN H\u1ed2 S\u01a0 N\u1eb0M NGAY TRONG TAB N\u00c0Y -->\n        <div class=\"tc-tab-control-bar\">\n            <div class=\"tc-select-case-group\">\n                <label for=\"tc-case-selector\" class=\"tc-select-label\">\n                    <i class=\"fa fa-folder-open\" style=\"color: #0284c7;\"></i> Ch\u1ecdn h\u1ed3 s\u01a1 Trade Case:\n                </label>\n                <div class=\"tc-select-wrapper\">\n                    <select id=\"tc-case-selector\" class=\"form-control tc-case-select-dropdown\">\n                        <!-- Populated dynamically via API -->\n                    </select>\n                </div>\n            </div>\n            <div class=\"tc-tab-control-actions\">\n                <button class=\"btn btn-default btn-sm\" id=\"tc-btn-refresh-case\" title=\"L\u00e0m m\u1edbi t\u1ed5ng quan\">\n                    <i class=\"fa fa-refresh\"></i> L\u00e0m m\u1edbi\n                </button>\n                <button class=\"btn btn-default btn-sm\" id=\"tc-btn-edit-case\" title=\"Ch\u1ec9nh s\u1eeda h\u1ed3 s\u01a1 DocType\">\n                    <i class=\"fa fa-pencil\"></i> Ch\u1ec9nh s\u1eeda Case\n                </button>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 1: HEADER IDENTIFICATION -->\n        <div class=\"tc-card\" id=\"tc-header-card\">\n            <div class=\"tc-header-top\">\n                <div class=\"tc-id-badges\">\n                    <span class=\"tc-badge-id\" id=\"tc-id-text\"><span id=\"tc-header-id\">--</span></span>\n                    <span class=\"tc-badge-status\" id=\"tc-status-badge\"><span id=\"tc-header-status\">\u0110ANG T\u1ea2I</span></span>\n                    <span class=\"tc-badge-health neutral\" id=\"tc-health-badge\"><span id=\"tc-header-health\">Health: --</span></span>\n                    <span class=\"tc-badge-priority\" id=\"tc-priority-badge\"><span id=\"tc-header-priority\">--</span></span>\n                </div>\n                <div class=\"tc-header-actions\">\n                    <button class=\"btn btn-xs btn-default\" id=\"tc-btn-refresh\" title=\"L\u00e0m m\u1edbi\"><i class=\"fa fa-refresh\"></i> L\u00e0m m\u1edbi</button>\n                </div>\n            </div>\n            <div class=\"tc-master-grid\" id=\"tc-master-details\">\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">Lo\u1ea1i h\u00ecnh / \u0110\u1ed1i t\u00e1c:</div>\n                    <div class=\"tc-detail-val\" id=\"tc-party-text\"><span id=\"tc-meta-party\">\u0110ang t\u1ea3i h\u1ed3 s\u01a1\u2026</span></div>\n                </div>\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">\u0110\u01a1n mua h\u00e0ng (PO/SO):</div>\n                    <div class=\"tc-detail-val\" id=\"tc-docref-text\"><span id=\"tc-meta-po\">--</span></div>\n                </div>\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">Ph\u01b0\u01a1ng th\u1ee9c & Incoterm:</div>\n                    <div class=\"tc-detail-val\" id=\"tc-mode-incoterm\"><span id=\"tc-meta-mode-incoterm\">--</span></div>\n                </div>\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">Tuy\u1ebfn \u0111\u01b0\u1eddng (Origin \u2794 Dest):</div>\n                    <div class=\"tc-detail-val\" id=\"tc-route-text\"><span id=\"tc-meta-route\">--</span></div>\n                </div>\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">Ng\u01b0\u1eddi ph\u1ee5 tr\u00e1ch ch\u00ednh:</div>\n                    <div class=\"tc-detail-val\" id=\"tc-owner-text\"><span id=\"tc-meta-owner\">--</span></div>\n                </div>\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">Th\u1eddi h\u1ea1n d\u1ef1 ki\u1ebfn \u0111\u00f3ng:</div>\n                    <div class=\"tc-detail-val\" id=\"tc-expected-close\"><span id=\"tc-meta-expected-close\">--</span></div>\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 2: LIFECYCLE STEPPER -->\n        <div class=\"tc-card\" id=\"tc-lifecycle-card\">\n            <div class=\"tc-card-header\">\n                <div class=\"tc-card-title\">\n                    <i class=\"fa fa-map-signs\" style=\"color: #0284c7;\"></i> Ti\u1ebfn Tr\u00ecnh Nghi\u1ec7p V\u1ee5 To\u00e0n V\u00f2ng \u0110\u1eddi (Trade Case Lifecycle)\n                </div>\n                <div class=\"tc-current-stage-callout\" id=\"tc-current-stage-callout\">\n                    <span id=\"tc-lifecycle-current-label\">Giai \u0111o\u1ea1n hi\u1ec7n t\u1ea1i: <strong>\u0110ang t\u1ea3i\u2026</strong></span>\n                </div>\n            </div>\n            <div class=\"tc-lifecycle-stepper\" id=\"tc-lifecycle-stepper\">\n                <!-- Rendered dynamically via JS -->\n            </div>\n            <div class=\"tc-milestone-subgrid\">\n                <div class=\"tc-milestone-box prev\">\n                    <div class=\"tc-ms-tag\">M\u1ed0C V\u1eeaA QUA (PREVIOUS)</div>\n                    <div class=\"tc-ms-title\" id=\"tc-prev-ms-title\"><span id=\"tc-ms-prev-title\">--</span></div>\n                    <div class=\"tc-ms-date\" id=\"tc-prev-ms-date\"><span id=\"tc-ms-prev-date\">--</span></div>\n                </div>\n                <div class=\"tc-milestone-box next\">\n                    <div class=\"tc-ms-tag\">M\u1ed0C K\u1ebe TI\u1ebeP (NEXT)</div>\n                    <div class=\"tc-ms-title\" id=\"tc-next-ms-title\"><span id=\"tc-ms-next-title\">--</span></div>\n                    <div class=\"tc-ms-date\" id=\"tc-next-ms-date\"><span id=\"tc-ms-next-date\">--</span></div>\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 3: OVERALL HEALTH & READINESS GRID -->\n        <div class=\"tc-health-grid\" id=\"tc-health-grid\">\n            <!-- 6 th\u1ebb tr\u1ea1ng th\u00e1i Rendered dynamically via JS -->\n        </div>\n\n        <!-- KH\u1ed0I 4 & 5: SHIPMENT SUMMARY & DOCUMENT READINESS -->\n        <div class=\"tc-two-col-grid\">\n            <!-- KH\u1ed0I 4: SHIPMENT SUMMARY -->\n            <div class=\"tc-card\" id=\"tc-shipment-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-ship\" style=\"color: #0284c7;\"></i> V\u1eadn \u0111\u01a1n & h\u00e0nh tr\u00ecnh\n                    </div>\n                    <button class=\"btn btn-xs btn-primary font-weight-bold tc-btn-goto-shipment tc-drill-down-shipment\" id=\"tc-btn-goto-shipment\" name=\"tc-btn-goto-shipment\">\n                        Xem Shipment Tracking <i class=\"fa fa-arrow-right\"></i>\n                    </button>\n                </div>\n                <div class=\"tc-shipment-summary-content\" id=\"tc-shipment-body\">\n                    <div id=\"tc-shipment-summary-body\"></div>\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 5: DOCUMENT READINESS -->\n            <div class=\"tc-card\" id=\"tc-documents-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-file-text-o\" style=\"color: #0284c7;\"></i> H\u1ed3 s\u01a1 & ch\u1ee9ng t\u1eeb\n                    </div>\n                    <span class=\"tc-badge-soft\" id=\"tc-docs-pct-badge\"><span id=\"tc-doc-readiness-badge\">\u0110ang t\u1ea3i\u2026</span></span>\n                </div>\n                <div class=\"tc-docs-content\" id=\"tc-docs-body\"><div id=\"tc-doc-readiness-body\"></div>\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 6 & 7: CUSTOMS & LANDED COST -->\n        <div class=\"tc-two-col-grid\">\n            <!-- KH\u1ed0I 6: CUSTOMS & COMPLIANCE -->\n            <div class=\"tc-card\" id=\"tc-customs-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-gavel\" style=\"color: #0284c7;\"></i> H\u1ea3i quan & tu\u00e2n th\u1ee7\n                    </div>\n                    <span class=\"tc-badge-soft\" id=\"tc-customs-status-badge\"><span id=\"tc-customs-badge\">\u0110ang t\u1ea3i\u2026</span></span>\n                </div>\n                <div class=\"tc-customs-content\" id=\"tc-customs-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 7: COST SUMMARY (LANDED COST) -->\n            <div class=\"tc-card\" id=\"tc-cost-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-calculator\" style=\"color: #0284c7;\"></i> Chi ph\u00ed & gi\u00e1 v\u1ed1n\n                    </div>\n                    <span class=\"tc-badge-soft\" id=\"tc-cost-status-badge\">\u0110ang t\u1ea3i\u2026</span>\n                </div>\n                <div class=\"tc-cost-content\" id=\"tc-cost-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 8 & 9: WAREHOUSE & OPEN EXCEPTIONS -->\n        <div class=\"tc-two-col-grid\">\n            <!-- KH\u1ed0I 8: WAREHOUSE READINESS -->\n            <div class=\"tc-card\" id=\"tc-warehouse-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-building-o\" style=\"color: #0284c7;\"></i> Kho h\u00e0ng & giao nh\u1eadn\n                    </div>\n                    <span class=\"tc-badge-soft\" id=\"tc-warehouse-status-badge\"><span id=\"tc-wh-badge\">\u0110ang t\u1ea3i\u2026</span></span>\n                </div>\n                <div class=\"tc-warehouse-content\" id=\"tc-warehouse-body\"><div id=\"tc-wh-body\"></div>\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 9: OPEN EXCEPTIONS -->\n            <div class=\"tc-card\" id=\"tc-exceptions-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-exclamation-triangle\" style=\"color: #d97706;\"></i> S\u1ef1 c\u1ed1 & ngo\u1ea1i l\u1ec7 \u0111ang m\u1edf\n                    </div>\n                    <span class=\"tc-badge-soft danger\" id=\"tc-open-exceptions-badge\"><span id=\"tc-exceptions-badge\">--</span></span>\n                </div>\n                <div class=\"tc-exceptions-content\" id=\"tc-exceptions-body\"><div id=\"tc-exceptions-body-inner\"></div>\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 10 & 11: UPCOMING ACTIONS & ERP DOCUMENTS -->\n        <div class=\"tc-two-col-grid\">\n            <!-- KH\u1ed0I 10: UPCOMING ACTIONS & DEADLINES -->\n            <div class=\"tc-card\" id=\"tc-actions-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-calendar-check-o\" style=\"color: #0284c7;\"></i> C\u00f4ng vi\u1ec7c & h\u1ea1n x\u1eed l\u00fd\n                    </div>\n                    <span class=\"tc-subtitle-tag\">B\u00e2y gi\u1edd c\u1ea7n l\u00e0m g\u00ec ti\u1ebfp theo?</span>\n                </div>\n                <div class=\"tc-actions-content\" id=\"tc-actions-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 11: RELATED ERP DOCUMENTS -->\n            <div class=\"tc-card\" id=\"tc-erp-docs-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-link\" style=\"color: #0284c7;\"></i> Ch\u1ee9ng T\u1eeb ERPNext Li\u00ean K\u1ebft (Related ERP Documents)\n                    </div>\n                </div>\n                <div class=\"tc-erp-docs-content\" id=\"tc-related-erp-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 12 & 13: RESPONSIBILITY MATRIX & ACTIVITY TIMELINE -->\n        <div class=\"tc-two-col-grid\">\n            <!-- KH\u1ed0I 12: RESPONSIBILITY MATRIX -->\n            <div class=\"tc-card\" id=\"tc-responsibility-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-users\" style=\"color: #0284c7;\"></i> Ph\u00e2n C\u00f4ng Tr\u00e1ch Nhi\u1ec7m (Responsibility Matrix)\n                    </div>\n                </div>\n                <div class=\"tc-responsibility-content\" id=\"tc-responsibility-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 13: ACTIVITY TIMELINE -->\n            <div class=\"tc-card\" id=\"tc-timeline-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-history\" style=\"color: #0284c7;\"></i> Nh\u1eadt K\u00fd Ho\u1ea1t \u0110\u1ed9ng & L\u1ecbch S\u1eed (Activity Audit Timeline)\n                    </div>\n                </div>\n                <div class=\"tc-timeline-content\" id=\"tc-activity-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 14: QUICK ACTIONS & STAGE GATE -->\n        <div class=\"tc-card\" id=\"tc-stage-gate-card\">\n            <div class=\"tc-card-header\">\n                <div class=\"tc-card-title\">\n                    <i class=\"fa fa-bolt\" style=\"color: #0284c7;\"></i> Thao T\u00e1c Nhanh & Ch\u1ed1t Ch\u1eb7n H\u1ed3 S\u01a1 (Quick Actions & Stage Gate)\n                </div>\n            </div>\n            <div class=\"tc-stage-gate-content\" id=\"tc-stage-gate-body\">\n                <!-- Rendered dynamically via JS -->\n            </div>\n        </div>\n    </div>\n\n    <!-- TAB 2: SHIPMENT TRACKING HUB (100% NGUY\u00caN B\u1ea2N C\u1ee6A 7d1ef41) -->\n    <div class=\"logistics-tab-pane\" id=\"tab-pane-shipment-tracking\">\n        <div class=\"shipment-tracking-hub-container\">\n            <!-- Top Action Header -->\n            <div class=\"hub-header-bar\">\n                <div class=\"hub-title-block\">\n                    <h2 class=\"hub-title\">\n                        <span class=\"hub-title-icon\">\n                            <svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                <polygon points=\"3 11 22 2 13 21 11 13 3 11\"/>\n                            </svg>\n                        </span>\n                        <span class=\"hub-title-text\">Trung T\u00e2m Qu\u1ea3n Tr\u1ecb V\u1eadn Chuy\u1ec3n To\u00e0n C\u1ea7u</span>\n                    </h2>\n                    \n                </div>\n                <div class=\"hub-header-actions\">\n                    <button class=\"btn btn-default btn-sm hub-btn-refresh\" id=\"hub-btn-refresh\" title=\"L\u00e0m m\u1edbi d\u1eef li\u1ec7u\">\n                        <i class=\"fa fa-refresh\"></i> L\u00e0m m\u1edbi\n                    </button>\n                    <button class=\"btn btn-primary btn-sm hub-btn-sync\" id=\"hub-btn-sync-now\" title=\"\u0110\u1ed3ng b\u1ed9 d\u1eef li\u1ec7u t\u1ee9c th\u00ec t\u1eeb h\u00e3ng v\u1eadn t\u1ea3i\">\n                        <i class=\"fa fa-cloud-download\"></i> \u0110\u1ed3ng b\u1ed9 t\u1ee9c th\u00ec (Sync Now)\n                    </button>\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 1: 4 Th\u1ebb KPI Metrics (Icon Vector SVG Monoline) -->\n            <div class=\"hub-kpi-grid\">\n                <div class=\"hub-kpi-card kpi-total\" data-filter=\"all\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                            <line x1=\"16.5\" y1=\"9.4\" x2=\"7.5\" y2=\"4.21\"/>\n                            <path d=\"M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z\"/>\n                            <polyline points=\"3.27 6.96 12 12.01 20.73 6.96\"/>\n                            <line x1=\"12\" y1=\"22.08\" x2=\"12\" y2=\"12\"/>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">T\u1ed5ng s\u1ed1 l\u00f4 h\u00e0ng</div>\n                        <div class=\"kpi-value\" id=\"kpi-val-total\">0</div>\n                        <div class=\"kpi-desc\">T\u1ea5t c\u1ea3 v\u1eadn \u0111\u01a1n trong h\u1ec7 th\u1ed1ng</div>\n                    </div>\n                </div>\n                <div class=\"hub-kpi-card kpi-transit active\" data-filter=\"In Transit\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                            <polygon points=\"12 2 19 21 12 17 5 21 12 2\"/>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">\u0110ang v\u1eadn chuy\u1ec3n</div>\n                        <div class=\"kpi-value\" id=\"kpi-val-transit\">0</div>\n                        <div class=\"kpi-desc\">T\u00e0u bi\u1ec3n & m\u00e1y bay \u0111ang h\u00e0nh tr\u00ecnh</div>\n                    </div>\n                </div>\n                <div class=\"hub-kpi-card kpi-delayed\" data-filter=\"Delayed\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#DC2626\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                            <path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"/>\n                            <line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"/>\n                            <line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"/>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">Ch\u1eadm ti\u1ebfn \u0111\u1ed9</div>\n                        <div class=\"kpi-value\" id=\"kpi-val-delayed\">0</div>\n                        <div class=\"kpi-desc\">H\u00e0nh tr\u00ecnh b\u1ecb l\u1ec7ch ETA > 1 ng\u00e0y</div>\n                    </div>\n                </div>\n                <div class=\"hub-kpi-card kpi-stale\" data-filter=\"Stale\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#D97706\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                            <circle cx=\"12\" cy=\"12\" r=\"10\"/>\n                            <polyline points=\"12 6 12 12 16 14\"/>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">C\u1ea3nh b\u00e1o ngo\u1ea1i l\u1ec7</div>\n                        <div class=\"kpi-value\" id=\"kpi-val-stale\">0</div>\n                        <div class=\"kpi-desc\">Ch\u01b0a c\u00f3 t\u00edn hi\u1ec7u m\u1edbi t\u1eeb carrier</div>\n                    </div>\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 2: B\u1ea3n \u0111\u1ed3 Gi\u00e1m s\u00e1t To\u00e0n c\u1ea7u T\u01b0\u01a1ng t\u00e1c -->\n            <div class=\"hub-map-card\">\n                <div class=\"hub-card-header\">\n                    <div class=\"card-header-title\">\n                        <span class=\"header-icon\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                <circle cx=\"12\" cy=\"12\" r=\"10\"/>\n                                <line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"/>\n                                <path d=\"M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z\"/>\n                            </svg>\n                        </span>\n                        <span class=\"header-text\" id=\"hub-map-title\">B\u1ea3n \u0111\u1ed3 Gi\u00e1m s\u00e1t To\u00e0n c\u1ea7u (Fleet Overview)</span>\n                    </div>\n                    <div class=\"card-header-controls\">\n                        <span class=\"badge badge-info\" id=\"hub-selected-shipment-badge\" style=\"display:none;\"></span>\n                        <button class=\"btn btn-xs btn-default\" id=\"hub-map-reset-btn\" title=\"Tr\u1edf v\u1ec1 g\u00f3c nh\u00ecn to\u00e0n c\u1ea7u\">\n                            <i class=\"fa fa-globe\"></i> To\u00e0n c\u1ea3nh\n                        </button>\n                    </div>\n                </div>\n                <div class=\"hub-map-wrapper\">\n                    <div id=\"lw-hub-map\" class=\"lw-hub-map-canvas\"></div>\n                    <div id=\"hub-map-loading\" class=\"hub-map-loading-overlay\" style=\"display:none;\">\n                        <div class=\"spinner-border text-primary\" role=\"status\"></div>\n                        <span>\u0110ang t\u1ea3i l\u1ed9 tr\u00ecnh & \u0111\u1ecbnh v\u1ecb ph\u01b0\u01a1ng ti\u1ec7n...</span>\n                    </div>\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 4: Visual Milestones Timeline Stepper (9 M\u1ed1c DCSA) -->\n            <div class=\"hub-timeline-card\" id=\"hub-stepper-card\">\n                <div class=\"hub-card-header\">\n                    <div class=\"card-header-title\">\n                        <span class=\"header-icon\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                <circle cx=\"12\" cy=\"12\" r=\"4\"/>\n                                <line x1=\"1.05\" y1=\"12\" x2=\"8\" y2=\"12\"/>\n                                <line x1=\"16\" y1=\"12\" x2=\"22.95\" y2=\"12\"/>\n                            </svg>\n                        </span>\n                        <span class=\"header-text\">Ti\u1ebfn Tr\u00ecnh 9 M\u1ed1c S\u1ef1 Ki\u1ec7n Qu\u1ed1c T\u1ebf DCSA (Milestones Stepper)</span>\n                    </div>\n                    <div class=\"card-header-actions\">\n                        <span class=\"hub-stepper-shipment-name\" id=\"stepper-shipment-name\">Ch\u01b0a ch\u1ecdn l\u00f4 h\u00e0ng</span>\n                    </div>\n                </div>\n                <div class=\"hub-stepper-container\">\n                    <div class=\"hub-stepper-track\" id=\"hub-stepper-track\">\n                        <!-- S\u1ebd \u0111\u01b0\u1ee3c render \u0111\u1ed9ng qua JS (9 m\u1ed1c: BOOKED, GATE_IN, LOADED, DEPARTED, TRANSSHIPMENT, ARRIVED, DISCHARGED, GATE_OUT, DELIVERED) -->\n                    </div>\n                </div>\n            </div>\n\n            <!-- T\u1ea6NG D\u01af\u1edaI: Chia 2 C\u1ed9t (B\u1ea3ng l\u00f4 h\u00e0ng chi ti\u1ebft 65% + Trung t\u00e2m C\u1ea3nh b\u00e1o 35%) -->\n            <div class=\"hub-split-section\">\n                <!-- KH\u1ed0I 3: B\u1ea3ng Qu\u1ea3n tr\u1ecb L\u00f4 h\u00e0ng Chi ti\u1ebft (65%) -->\n                <div class=\"hub-table-panel\">\n                    <div class=\"hub-card-header\">\n                        <div class=\"card-header-title\">\n                            <span class=\"header-icon\">\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                    <line x1=\"8\" y1=\"6\" x2=\"21\" y2=\"6\"/>\n                                    <line x1=\"8\" y1=\"12\" x2=\"21\" y2=\"12\"/>\n                                    <line x1=\"8\" y1=\"18\" x2=\"21\" y2=\"18\"/>\n                                    <line x1=\"3\" y1=\"6\" x2=\"3.01\" y2=\"6\"/>\n                                    <line x1=\"3\" y1=\"12\" x2=\"3.01\" y2=\"12\"/>\n                                    <line x1=\"3\" y1=\"18\" x2=\"3.01\" y2=\"18\"/>\n                                </svg>\n                            </span>\n                            <span class=\"header-text\">Danh S\u00e1ch L\u00f4 H\u00e0ng Qu\u1ed1c T\u1ebf</span>\n                        </div>\n                        <div class=\"hub-search-box\">\n                            <i class=\"fa fa-search hub-search-icon\"></i>\n                            <input type=\"text\" id=\"hub-search-input\" class=\"form-control input-sm\" placeholder=\"T\u00ecm m\u00e3 v\u1eadn \u0111\u01a1n, container, B/L, PO, h\u00e3ng t\u00e0u...\">\n                        </div>\n                    </div>\n\n                    <!-- Filter Tabs -->\n                    <div class=\"hub-filter-tabs\">\n                        <button class=\"hub-tab-btn active\" data-tab=\"all\">T\u1ea5t c\u1ea3 (<span id=\"tab-cnt-all\">0</span>)</button>\n                        <button class=\"hub-tab-btn\" data-tab=\"In Transit\">\u0110ang v\u1eadn chuy\u1ec3n (<span id=\"tab-cnt-transit\">0</span>)</button>\n                        <button class=\"hub-tab-btn\" data-tab=\"Delayed\">Tr\u1ec5 h\u1ea1n (<span id=\"tab-cnt-delayed\">0</span>)</button>\n                        <button class=\"hub-tab-btn\" data-tab=\"Stale\">M\u1ea5t t\u00edn hi\u1ec7u (<span id=\"tab-cnt-stale\">0</span>)</button>\n                        <button class=\"hub-tab-btn\" data-tab=\"Delivered\">\u0110\u00e3 giao h\u00e0ng (<span id=\"tab-cnt-delivered\">0</span>)</button>\n                    </div>\n\n                    <!-- Shipment Data Table -->\n                    <div class=\"hub-table-wrapper\">\n                        <table class=\"table table-hover hub-data-table\" id=\"hub-shipments-table\">\n                            <thead>\n                                <tr>\n                                    <th style=\"width: 22%;\">V\u1eadn \u0111\u01a1n / Container</th>\n                                    <th style=\"width: 18%;\">H\u00e3ng t\u00e0u & Ph\u01b0\u01a1ng ti\u1ec7n</th>\n                                    <th style=\"width: 20%;\">C\u1ea3ng \u0110i \u2794 \u0110\u1ebfn</th>\n                                    <th style=\"width: 15%;\">L\u1ecbch tr\u00ecnh (ETD / ETA)</th>\n                                    <th style=\"width: 13%;\">\u0110\u1ed9 tr\u1ec5</th>\n                                    <th style=\"width: 12%; text-align: center;\">Thao t\u00e1c</th>\n                                </tr>\n                            </thead>\n                            <tbody id=\"hub-shipments-tbody\">\n                                <tr>\n                                    <td colspan=\"6\" class=\"text-center text-muted\" style=\"padding: 30px;\">\n                                        <i class=\"fa fa-spinner fa-spin\"></i> \u0110ang t\u1ea3i d\u1eef li\u1ec7u v\u1eadn chuy\u1ec3n...\n                                    </td>\n                                </tr>\n                            </tbody>\n                        </table>\n                    </div>\n                </div>\n\n                <!-- KH\u1ed0I 5: Trung T\u00e2m C\u1ea3nh B\u00e1o Ngo\u1ea1i L\u1ec7 & Bi\u1ebfn \u0110\u1ed9ng ETA (35%) -->\n                <div class=\"hub-exceptions-panel\">\n                    <div class=\"hub-card-header\">\n                        <div class=\"card-header-title\">\n                            <span class=\"header-icon\">\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#DC2626\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                    <path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/>\n                                    <line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/>\n                                    <line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/>\n                                </svg>\n                            </span>\n                            <span class=\"header-text\">Trung T\u00e2m Ngo\u1ea1i L\u1ec7 & C\u1ea3nh B\u00e1o (Exception Center)</span>\n                        </div>\n                        <span class=\"badge badge-warning\" id=\"hub-exception-count-badge\">0 s\u1ef1 c\u1ed1</span>\n                    </div>\n                    <div class=\"hub-exceptions-list\" id=\"hub-exceptions-list\">\n                        <!-- S\u1ebd \u0111\u01b0\u1ee3c render \u0111\u1ed9ng qua JS -->\n                        <div class=\"text-center text-muted\" style=\"padding: 35px 15px;\">\n                            <i class=\"fa fa-check-circle text-success\" style=\"font-size: 28px; margin-bottom: 8px;\"></i>\n                            <p style=\"margin: 0; font-size: 13px;\">Kh\u00f4ng c\u00f3 s\u1ef1 c\u1ed1 ho\u1eb7c c\u1ea3nh b\u00e1o ngo\u1ea1i l\u1ec7 \u0111ang m\u1edf.</p>\n                        </div>\n                    </div>\n                </div>\n            </div>\n        </div>\n    </div>\n\n    <!-- TAB 3: TRADE COST & LANDED COST MANAGEMENT DASHBOARD -->\n    <div class=\"logistics-tab-pane\" id=\"tab-pane-trade-cost\">\n            <!-- 1. Top Control Bar (matching tc-tab-control-bar) -->\n            <div class=\"tc-tab-control-bar\">\n                <div class=\"tc-select-case-group\">\n                    <label for=\"tcd-case-selector\" class=\"tc-select-label\">\n                        <i class=\"fa fa-calculator\" style=\"color: #0284c7;\"></i> Ch\u1ecdn h\u1ed3 s\u01a1 Trade Case:\n                    </label>\n                    <div class=\"tc-select-wrapper\">\n                        <select id=\"tcd-case-selector\" class=\"form-control tc-case-select-dropdown\">\n                            <!-- Populated dynamically via API -->\n                        </select>\n                    </div>\n                </div>\n                <div class=\"tc-tab-control-actions\">\n                    <div class=\"hub-filter-tabs\" style=\"border: 1px solid #e2e8f0; border-radius: 6px; background: #ffffff; padding: 2px;\">\n                        <button class=\"hub-tab-btn active tcd-type-btn\" data-type=\"all\" title=\"Hi\u1ec3n th\u1ecb t\u1ea5t c\u1ea3 h\u1ed3 s\u01a1\">T\u1ea5t c\u1ea3</button>\n                        <button class=\"hub-tab-btn tcd-type-btn\" data-type=\"import\" title=\"Nh\u1eadp kh\u1ea9u (Landed Cost)\">Nh\u1eadp kh\u1ea9u</button>\n                        <button class=\"hub-tab-btn tcd-type-btn\" data-type=\"export\" title=\"Xu\u1ea5t kh\u1ea9u (Export Margin)\">Xu\u1ea5t kh\u1ea9u</button>\n                    </div>\n                    <button class=\"btn btn-default btn-sm\" id=\"tcd-btn-refresh\" title=\"L\u00e0m m\u1edbi\"><i class=\"fa fa-refresh\"></i> L\u00e0m m\u1edbi</button>\n                    <button class=\"btn btn-primary btn-sm hub-btn-sync\" id=\"tcd-btn-new-sheet\"><i class=\"fa fa-plus\"></i> L\u1eadp Cost Sheet</button>\n                </div>\n            </div>\n\n            <!-- 2. KPI Summary Grid (4 Cards matching Hub style) -->\n            <div class=\"hub-kpi-grid\">\n                <div class=\"hub-kpi-card kpi-total\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#475569\" stroke-width=\"2\">\n                            <rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"></rect>\n                            <line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"16\"></line>\n                            <line x1=\"8\" y1=\"12\" x2=\"16\" y2=\"12\"></line>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">Tr\u1ecb gi\u00e1 h\u00e0ng mua</div>\n                        <div class=\"kpi-value\" id=\"tcd-kpi-po-val\">$125,000.00</div>\n                        <div class=\"kpi-desc\">Tr\u1ecb gi\u00e1 tr\u00ean h\u1ee3p \u0111\u1ed3ng ngo\u1ea1i th\u01b0\u01a1ng</div>\n                    </div>\n                </div>\n\n                <div class=\"hub-kpi-card kpi-transit\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\">\n                            <path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"></path>\n                            <polyline points=\"14 2 14 8 20 8\"></polyline>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">Chi ph\u00ed d\u1ef1 to\u00e1n</div>\n                        <div class=\"kpi-value\" id=\"tcd-kpi-est-val\" style=\"color: #0284c7;\">$16,800.00</div>\n                        <div class=\"kpi-desc\">\u0110\u1ecbnh m\u1ee9c chi ph\u00ed logistics d\u1ef1 ki\u1ebfn</div>\n                    </div>\n                </div>\n\n                <div class=\"hub-kpi-card\">\n                    <div class=\"kpi-icon-wrap\" style=\"background-color: #ecfdf5;\">\n                        <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#059669\" stroke-width=\"2\">\n                            <line x1=\"12\" y1=\"1\" x2=\"12\" y2=\"23\"></line>\n                            <path d=\"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6\"></path>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">Chi ph\u00ed th\u1ef1c t\u1ebf</div>\n                        <div class=\"kpi-value\" id=\"tcd-kpi-act-val\" style=\"color: #059669;\">$18,350.00</div>\n                        <div class=\"kpi-desc\">T\u1ed5ng chi ph\u00ed theo h\u00f3a \u0111\u01a1n nh\u00e0 cung c\u1ea5p</div>\n                    </div>\n                </div>\n\n                <div class=\"hub-kpi-card kpi-delayed\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#dc2626\" stroke-width=\"2\">\n                            <polyline points=\"23 6 13.5 15.5 8.5 10.5 1 18\"></polyline>\n                            <polyline points=\"17 6 23 6 23 12\"></polyline>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">Ch\u00eanh l\u1ec7ch chi ph\u00ed</div>\n                        <div class=\"kpi-value\" id=\"tcd-kpi-var-val\" style=\"color: #dc2626;\">+$1,550.00 (+9.2%)</div>\n                        <div class=\"kpi-desc\" id=\"tcd-variance-caption\">So s\u00e1nh chi ph\u00ed th\u1ef1c t\u1ebf v\u1edbi d\u1ef1 to\u00e1n</div>\n                    </div>\n                </div>\n            </div>\n\n            <!-- 3. Split Section (65% / 35%) -->\n            <div class=\"hub-split-section\">\n                <!-- C\u1ed8T TR\u00c1I (65%): B\u1ea3ng K\u00ea Chi Ti\u1ebft 11 Kho\u1ea3n Chi Ph\u00ed & Custom Allocation Engine -->\n                <div class=\"hub-table-panel\">\n                    <div class=\"hub-card-header\">\n                        <div class=\"card-header-title\">\n                            <span class=\"header-icon\">\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\">\n                                    <rect x=\"2\" y=\"3\" width=\"20\" height=\"14\" rx=\"2\" ry=\"2\"></rect>\n                                    <line x1=\"8\" y1=\"21\" x2=\"16\" y2=\"21\"></line>\n                                    <line x1=\"12\" y1=\"17\" x2=\"12\" y2=\"21\"></line>\n                                </svg>\n                            </span>\n                            <span class=\"header-text\">B\u1ea3ng k\u00ea chi ti\u1ebft c\u00e1c kho\u1ea3n chi ph\u00ed logistics</span>\n                        </div>\n                        <div class=\"card-header-controls\">\n                            <span class=\"badge-status badge-in-transit\" id=\"tcd-status-badge\">\u0110ang \u0110\u1ed1i So\u00e1t</span>\n                        </div>\n                    </div>\n\n                    <div class=\"hub-table-wrapper\" style=\"max-height: 380px;\">\n                        <table class=\"table hub-data-table\">\n                            <thead>\n                                <tr>\n                                    <th>Lo\u1ea1i chi ph\u00ed</th>\n                                    <th>Nh\u00e0 Cung C\u1ea5p</th>\n                                    <th>S\u1ed1 H\u00f3a \u0110\u01a1n</th>\n                                    <th class=\"text-right\">D\u1ef1 To\u00e1n</th>\n                                    <th class=\"text-right\">Th\u1ef1c T\u1ebf</th>\n                                    <th class=\"text-right\">Ch\u00eanh L\u1ec7ch</th>\n                                    <th class=\"text-center\">Tr\u1ea1ng Th\u00e1i</th>\n                                </tr>\n                            </thead>\n                            <tbody id=\"tcd-cost-items-tbody\">\n                                <!-- Rendered dynamically -->\n                            </tbody>\n                        </table>\n                    </div>\n\n                    <!-- Custom Landed Cost Allocation Engine Card inside Panel -->\n                    <div style=\"border-top: 1px solid #e2e8f0; padding: 16px 18px; background: #ffffff;\">\n                        <div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;\">\n                            <div>\n                                <h4 style=\"margin: 0; font-size: 13.5px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px;\">\n                                    <i class=\"fa fa-sliders\" style=\"color: #0d9488;\"></i>\n                                    Ph\u00e2n b\u1ed5 chi ph\u00ed gi\u00e1 v\u1ed1n nh\u1eadp kho LCV\n                                </h4>\n                                <span style=\"font-size: 11.5px; color: #64748b;\">T\u1ef1 \u0111\u1ed9ng ph\u00e2n b\u1ed5 chi ph\u00ed v\u00e0o t\u1eebng m\u1eb7t h\u00e0ng trong Purchase Receipt theo chu\u1ea9n k\u1ebf to\u00e1n ERPNext</span>\n                            </div>\n                            <div style=\"display: flex; gap: 6px;\">\n                                <button class=\"btn btn-xs btn-default tcd-alloc-btn active\" data-rule=\"weight\"><i class=\"fa fa-balance-scale\"></i> Theo tr\u1ecdng l\u01b0\u1ee3ng</button>\n                                <button class=\"btn btn-xs btn-default tcd-alloc-btn\" data-rule=\"value\"><i class=\"fa fa-dollar\"></i> Theo tr\u1ecb gi\u00e1</button>\n                                <button class=\"btn btn-xs btn-default tcd-alloc-btn\" data-rule=\"qty\"><i class=\"fa fa-cubes\"></i> Theo s\u1ed1 l\u01b0\u1ee3ng</button>\n                                <button class=\"btn btn-xs btn-default tcd-alloc-btn\" data-rule=\"volume\"><i class=\"fa fa-cube\"></i> Theo th\u1ec3 t\u00edch CBM</button>\n                            </div>\n                        </div>\n\n                        <div class=\"table-responsive\" style=\"overflow-x: auto;\">\n                            <table class=\"table table-bordered hub-data-table\" style=\"font-size: 12px;\">\n                                <thead>\n                                    <tr style=\"background: #f8fafc;\">\n                                        <th>M\u1eb7t h\u00e0ng</th>\n                                        <th>Ch\u1ee9ng t\u1eeb PR</th>\n                                        <th class=\"text-right\">S\u1ed1 l\u01b0\u1ee3ng</th>\n                                        <th class=\"text-right\">\u0110\u01a1n gi\u00e1 g\u1ed1c</th>\n                                        <th class=\"text-right\">Ph\u00ed ph\u00e2n b\u1ed5</th>\n                                        <th class=\"text-right\">Gi\u00e1 v\u1ed1n sau PB</th>\n                                        <th class=\"text-right\">% t\u0103ng</th>\n                                    </tr>\n                                </thead>\n                                <tbody id=\"tcd-allocation-tbody\">\n                                    <!-- Rendered dynamically -->\n                                </tbody>\n                            </table>\n                        </div>\n\n                        <div style=\"display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e2e8f0; font-size: 12px; flex-wrap: wrap; gap: 8px;\">\n                            <span id=\"tcd-allocation-status\" role=\"status\" style=\"color: #475569; font-weight: 600;\">\u0110ang ki\u1ec3m tra \u0111i\u1ec1u ki\u1ec7n ph\u00e2n b\u1ed5\u2026</span>\n                            <button class=\"btn btn-xs btn-primary hub-btn-sync\" id=\"tcd-btn-apply-lcv\"><i class=\"fa fa-check\"></i> T\u1ea1o / c\u1eadp nh\u1eadt LCV nh\u00e1p</button>\n                        </div>\n                    </div>\n                </div>\n\n                <!-- C\u1ed8T PH\u1ea2I (35%): Audit, LCV Sync, Export Margin -->\n                <div class=\"hub-exceptions-panel\">\n                    <!-- 1. Audit & Anomaly Detection -->\n                    <div class=\"hub-card-header\">\n                        <div class=\"card-header-title\">\n                            <span class=\"header-icon\">\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#d97706\" stroke-width=\"2\">\n                                    <path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"></path>\n                                    <line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"></line>\n                                    <line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"></line>\n                                </svg>\n                            </span>\n                            <span class=\"header-text\">Ki\u1ec3m to\u00e1n & r\u1ee7i ro chi ph\u00ed</span>\n                        </div>\n                        <span class=\"badge-status badge-stale\" id=\"tcd-audit-badge\">1 L\u01b0u \u00fd</span>\n                    </div>\n                    <div class=\"hub-exceptions-list\" id=\"tcd-audit-list\">\n                        <!-- Duplicate Check -->\n                        <div class=\"hub-exception-card\" style=\"border-left: 4px solid #10b981;\">\n                            <div class=\"exception-card-header\">\n                                <span class=\"exception-title\" style=\"color: #047857;\"><i class=\"fa fa-check\"></i> Ki\u1ec3m tra tr\u00f9ng l\u1eb7p h\u00f3a \u0111\u01a1n</span>\n                                <span class=\"delay-tag-ontime\">H\u1ee3p l\u1ec7</span>\n                            </div>\n                            <div class=\"exception-card-body\">Kh\u00f4ng ph\u00e1t hi\u1ec7n h\u00f3a \u0111\u01a1n tr\u00f9ng l\u1eb7p s\u1ed1 ch\u1ee9ng t\u1eeb ho\u1eb7c nh\u00e0 cung c\u1ea5p.</div>\n                        </div>\n\n                        <!-- Missing Critical Cost Check -->\n                        <div class=\"hub-exception-card warning\">\n                            <div class=\"exception-card-header\">\n                                <span class=\"exception-title\" style=\"color: #b45309;\"><i class=\"fa fa-exclamation-triangle\"></i> Ki\u1ec3m tra thi\u1ebfu chi ph\u00ed tr\u1ecdng y\u1ebfu</span>\n                                <span class=\"delay-tag-positive\">C\u1ea7n r\u00e0 so\u00e1t</span>\n                            </div>\n                            <div class=\"exception-card-body\">Ch\u01b0a nh\u1eadn h\u00f3a \u0111\u01a1n n\u00e2ng h\u1ea1 c\u1ea3ng \u0111\u00edch (Port Handling D/O). C\u1ea7n li\u00ean h\u1ec7 \u0111\u1ea1i l\u00fd h\u00e3ng t\u00e0u tr\u01b0\u1edbc ng\u00e0y 14/10.</div>\n                        </div>\n\n                        <!-- Wrong-case Check -->\n                        <div class=\"hub-exception-card\" style=\"border-left: 4px solid #10b981;\">\n                            <div class=\"exception-card-header\">\n                                <span class=\"exception-title\" style=\"color: #047857;\"><i class=\"fa fa-check\"></i> Ki\u1ec3m tra g\u1eafn \u0111\u00fang Trade Case</span>\n                                <span class=\"delay-tag-ontime\">Kh\u1edbp 100%</span>\n                            </div>\n                            <div class=\"exception-card-body\">T\u1ea5t c\u1ea3 6 h\u00f3a \u0111\u01a1n d\u1ecbch v\u1ee5 \u0111\u1ec1u tham chi\u1ebfu ch\u00ednh x\u00e1c s\u1ed1 PO-2026-0042 v\u00e0 Trade Case IMP-2026-001.</div>\n                        </div>\n                    </div>\n\n                    <!-- 2. ERPNext Landed Cost Voucher Status Card -->\n                    <div id=\"tcd-lcv-card\" style=\"border-top: 1px solid #e2e8f0; padding: 14px 16px; background: #ffffff;\">\n                        <div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;\">\n                            <span style=\"font-size: 12.5px; font-weight: 700; color: #0f172a;\"><i class=\"fa fa-link\" style=\"color: #0284c7;\"></i> ERPNext Landed Cost Voucher</span>\n                            <span class=\"tc-badge-erp submitted\" id=\"tcd-lcv-badge\">LCV-2026-0004</span>\n                        </div>\n                        <div style=\"font-size: 11.5px; color: #64748b; line-height: 1.45; margin-bottom: 10px;\">\n                            D\u1eef li\u1ec7u ph\u00e2n b\u1ed5 \u0111\u01b0\u1ee3c ghi nh\u1eadn t\u1ef1 \u0111\u1ed9ng v\u00e0o ch\u1ee9ng t\u1eeb ti\u00eau chu\u1ea9n c\u1ee7a ERPNext, c\u1eadp nh\u1eadt tr\u1ef1c ti\u1ebfp v\u00e0o \u0111\u1ecbnh gi\u00e1 t\u1ed3n kho v\u00e0 gi\u00e1 v\u1ed1n h\u00e0ng b\u00e1n.\n                        </div>\n                        <div style=\"display: flex; gap: 8px;\">\n                            <a href=\"/app/landed-cost-voucher\" class=\"btn btn-default btn-xs\" style=\"flex: 1; text-align: center;\"><i class=\"fa fa-external-link\"></i> M\u1edf LCV ERPNext</a>\n                        </div>\n                    </div>\n\n                    <!-- 3. Export Profitability Card -->\n                    <div id=\"tcd-export-profitability-box\" style=\"border-top: 1px solid #e2e8f0; padding: 14px 16px; background: #ffffff;\">\n                        <div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;\">\n                            <span style=\"font-size: 12.5px; font-weight: 700; color: #0f172a;\"><i class=\"fa fa-bar-chart\" style=\"color: #059669;\"></i> Hi\u1ec7u qu\u1ea3 l\u00f4 xu\u1ea5t kh\u1ea9u</span>\n                            <span class=\"delay-tag-ontime\">+24.3% Bi\u00ean L\u1ee3i Nhu\u1eadn</span>\n                        </div>\n                        <table class=\"table tc-table\" style=\"margin-bottom: 0;\">\n                            <tr>\n                                <td class=\"label-col\">Doanh thu xu\u1ea5t kh\u1ea9u:</td>\n                                <td class=\"val-col text-right\">$65,000.00</td>\n                            </tr>\n                            <tr>\n                                <td class=\"label-col\">Gi\u00e1 v\u1ed1n h\u00e0ng b\u00e1n:</td>\n                                <td class=\"val-col text-right\">$45,000.00</td>\n                            </tr>\n                            <tr>\n                                <td class=\"label-col\">Chi ph\u00ed logistics xu\u1ea5t kh\u1ea9u:</td>\n                                <td class=\"val-col text-right\">$4,200.00</td>\n                            </tr>\n                            <tr style=\"border-top: 1px solid #e2e8f0; font-weight: 700;\">\n                                <td class=\"label-col\" style=\"color: #059669;\">L\u1ee3i nhu\u1eadn g\u1ed9p th\u1ef1c t\u1ebf:</td>\n                                <td class=\"val-col text-right\" style=\"color: #059669; font-size: 13.5px;\">$15,800.00</td>\n                            </tr>\n                        </table>\n                    </div>\n                </div>\n            </div>\n        </div>\n\n                <!-- TAB 4: LOGISTICS AI COPILOT WORKSPACE (MODERN GEMINI/CLAUDE/CHATGPT STYLE) -->\n        <div class=\"logistics-tab-pane\" id=\"tab-pane-ai-copilot\">\n            <div class=\"lw-copilot-container\">\n                <!-- Left: Modern Chat Sessions Sidebar (Collapsible) -->\n                <aside class=\"lw-copilot-sessions-panel\">\n                    <div class=\"lw-copilot-sessions-header\">\n                        <button id=\"copilot-btn-new-chat\" class=\"lw-btn-new-chat\" title=\"T\u1ea1o cu\u1ed9c h\u1ed9i tho\u1ea1i m\u1edbi\">\n                            <svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                <line x1=\"12\" y1=\"5\" x2=\"12\" y2=\"19\"></line>\n                                <line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line>\n                            </svg>\n                            <span>Cu\u1ed9c h\u1ed9i tho\u1ea1i m\u1edbi</span>\n                        </button>\n                    </div>\n                    <div class=\"lw-copilot-search-wrap\">\n                        <svg class=\"lw-copilot-search-icon\" width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#94a3b8\" stroke-width=\"2\">\n                            <circle cx=\"11\" cy=\"11\" r=\"8\"></circle>\n                            <line x1=\"21\" y1=\"21\" x2=\"16.65\" y2=\"16.65\"></line>\n                        </svg>\n                        <input type=\"text\" id=\"copilot-session-search\" class=\"form-control lw-copilot-search-input\" placeholder=\"T\u00ecm ki\u1ebfm h\u1ed9i tho\u1ea1i...\">\n                    </div>\n                    <div class=\"lw-copilot-sessions-list\" id=\"copilot-sessions-list\">\n                        <div class=\"lw-session-group-title\">G\u1ea7n \u0111\u00e2y</div>\n                        <div class=\"lw-session-item active\" data-prompt=\"Ph\u00e2n t\u00edch chi ti\u1ebft nguy\u00ean nh\u00e2n sai l\u1ec7ch chi ph\u00ed th\u1ef1c t\u1ebf so v\u1edbi ng\u00e2n s\u00e1ch d\u1ef1 to\u00e1n c\u1ee7a h\u1ed3 s\u01a1 IMP-2026-001\">\n                            <svg class=\"lw-session-icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\n                                <path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>\n                            </svg>\n                            <div class=\"lw-session-info\">\n                                <span class=\"lw-session-title\">Ph\u00e2n t\u00edch sai l\u1ec7ch chi ph\u00ed IMP-2026-001</span>\n                                <span class=\"lw-session-time\">10:45 AM</span>\n                            </div>\n                        </div>\n                        <div class=\"lw-session-item\" data-prompt=\"Cho bi\u1ebft t\u1ecda \u0111\u1ed9 AIS hi\u1ec7n t\u1ea1i, v\u1eadn t\u1ed1c h\u1ea3i l\u00fd v\u00e0 d\u1ef1 b\u00e1o th\u1eddi gian c\u1eadp c\u1ea3ng \u0110\u00e0 N\u1eb5ng c\u1ee7a t\u00e0u Maersk Mc-Kinney Moller\">\n                            <svg class=\"lw-session-icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\n                                <path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>\n                            </svg>\n                            <div class=\"lw-session-info\">\n                                <span class=\"lw-session-title\">Tra c\u1ee9u l\u1ecbch t\u00e0u Maersk Mc-Kinney</span>\n                                <span class=\"lw-session-time\">09:12 AM</span>\n                            </div>\n                        </div>\n                        <div class=\"lw-session-item\" data-prompt=\"Theo Th\u00f4ng t\u01b0 85/2026/TT-BTC, m\u00e1y m\u00f3c thi\u1ebft b\u1ecb th\u00e1o r\u1eddi ho\u1eb7c ch\u01b0a l\u1eafp r\u00e1p \u0111\u01b0\u1ee3c ph\u00e2n lo\u1ea1i theo quy t\u1eafc n\u00e0o v\u00e0 th\u1ee7 t\u1ee5c tr\u1eeb l\u00f9i ra sao?\">\n                            <svg class=\"lw-session-icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\n                                <path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>\n                            </svg>\n                            <div class=\"lw-session-info\">\n                                <span class=\"lw-session-title\">Th\u00f4ng t\u01b0 85/2026 m\u00e1y m\u00f3c th\u00e1o r\u1eddi</span>\n                                <span class=\"lw-session-time\">14 Oct</span>\n                            </div>\n                        </div>\n                    </div>\n                    <!-- Bottom Knowledge Corpus Badge -->\n                    <div class=\"lw-copilot-sidebar-footer\">\n                        <a href=\"/app/rag-knowledge-base#knowledge\" class=\"lw-kb-status-link\" title=\"Xem Kho tri th\u1ee9c RAG\">\n                            <span class=\"lw-status-indicator-dot\"></span>\n                            <span class=\"lw-status-text\" id=\"copilot-rag-status-text\"><strong>RAG Corpus:</strong> \u0110ang k\u1ebft n\u1ed1i...</span>\n                        </a>\n                    </div>\n                </aside>\n\n                <!-- Right: Modern Chat Conversation Canvas -->\n                <main class=\"lw-copilot-chat-workspace\">\n                    <!-- Modern Clean Header Bar -->\n                    <div class=\"lw-copilot-chat-header\">\n                        <div class=\"lw-copilot-title-group\">\n                            <div class=\"lw-copilot-avatar\">\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                    <polygon points=\"13 2 3 14 12 14 11 22 21 10 12 10 13 2\"></polygon>\n                                </svg>\n                            </div>\n                            <div>\n                                <div class=\"lw-model-badge\">\n                                    <span class=\"lw-model-name\">Logistics AI Copilot</span>\n                                    <span class=\"lw-model-tag\">v2.4 \u2022 Hybrid RAG</span>\n                                </div>\n                            </div>\n                        </div>\n                        <div class=\"lw-copilot-actions\">\n                            <div class=\"tc-select-case-group\" style=\"margin: 0; display: flex; align-items: center; gap: 6px;\">\n                                <span style=\"font-size: 12px; font-weight: 600; color: #64748b;\">H\u1ed3 s\u01a1:</span>\n                                <select id=\"copilot-context-case\" class=\"form-control tc-case-select-dropdown\" style=\"height: 32px; font-size: 12px; min-width: 160px; border-radius: 6px;\">\n                                    <!-- Populated dynamically via API -->\n                                </select>\n                            </div>\n                            <button class=\"btn btn-default btn-xs\" id=\"copilot-btn-clear\" title=\"X\u00f3a m\u00e0n h\u00ecnh tr\u00f2 chuy\u1ec7n\" style=\"border-radius: 6px; padding: 5px 10px;\">\n                                <i class=\"fa fa-trash-o\"></i> X\u00f3a\n                            </button>\n                        </div>\n                    </div>\n\n                    <!-- Messages stream thread -->\n                    <div class=\"lw-copilot-messages-thread\" id=\"copilot-messages-thread\">\n                        <!-- Welcome hero banner with ChatGPT/Claude style prompt cards -->\n                        <div class=\"lw-copilot-welcome-box\">\n                            <div class=\"lw-welcome-hero-badge\">\n                                <svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                    <path d=\"M12 2L2 7l10 5 10-5-10-5z\"></path>\n                                    <path d=\"M2 17l10 5 10-5\"></path>\n                                    <path d=\"M2 12l10 5 10-5\"></path>\n                                </svg>\n                            </div>\n                            <h3 class=\"lw-welcome-title\">Tr\u1ee3 L\u00fd AI Nghi\u1ec7p V\u1ee5 Logistics & Ngo\u1ea1i Th\u01b0\u01a1ng</h3>\n                            <p class=\"lw-welcome-sub\">\n                                K\u1ebft n\u1ed1i d\u1eef li\u1ec7u th\u1eddi gian th\u1ef1c t\u1eeb Bi\u1ec3u thu\u1ebf XNK, Th\u00f4ng t\u01b0 85/2026/TT-BTC, V\u1eadn \u0111\u01a1n DCSA v\u00e0 Ph\u00e2n b\u1ed5 Landed Cost ERPNext.\n                            </p>\n                            <div class=\"lw-starter-cards-grid\">\n                                <div class=\"lw-starter-card\" data-prompt=\"Theo Th\u00f4ng t\u01b0 85/2026/TT-BTC, m\u00e1y m\u00f3c thi\u1ebft b\u1ecb th\u00e1o r\u1eddi ho\u1eb7c ch\u01b0a l\u1eafp r\u00e1p \u0111\u01b0\u1ee3c ph\u00e2n lo\u1ea1i theo quy t\u1eafc n\u00e0o v\u00e0 th\u1ee7 t\u1ee5c tr\u1eeb l\u00f9i ra sao?\">\n                                    <div class=\"lw-card-icon icon-blue\">\n                                        <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"></path><polyline points=\"14 2 14 8 20 8\"></polyline><line x1=\"16\" y1=\"13\" x2=\"8\" y2=\"13\"></line><line x1=\"16\" y1=\"17\" x2=\"8\" y2=\"17\"></line><polyline points=\"10 9 9 9 8 9\"></polyline></svg>\n                                    </div>\n                                    <div class=\"lw-card-title\">Th\u00f4ng t\u01b0 85/2026/TT-BTC & GIR 2(a)</div>\n                                    <div class=\"lw-card-desc\">Quy t\u1eafc ph\u00e2n lo\u1ea1i m\u00e1y m\u00f3c th\u00e1o r\u1eddi v\u00e0 th\u1ee7 t\u1ee5c phi\u1ebfu tr\u1eeb l\u00f9i linh ki\u1ec7n.</div>\n                                </div>\n\n                                <div class=\"lw-starter-card\" data-prompt=\"Ph\u00e2n t\u00edch chi ti\u1ebft nguy\u00ean nh\u00e2n sai l\u1ec7ch chi ph\u00ed th\u1ef1c t\u1ebf so v\u1edbi ng\u00e2n s\u00e1ch d\u1ef1 to\u00e1n c\u1ee7a h\u1ed3 s\u01a1 IMP-2026-001\">\n                                    <div class=\"lw-card-icon icon-emerald\">\n                                        <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><line x1=\"12\" y1=\"1\" x2=\"12\" y2=\"23\"></line><path d=\"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6\"></path></svg>\n                                    </div>\n                                    <div class=\"lw-card-title\">Ph\u00e2n t\u00edch sai l\u1ec7ch Landed Cost</div>\n                                    <div class=\"lw-card-desc\">Ki\u1ec3m tra ch\u00eanh l\u1ec7ch chi ph\u00ed th\u1ef1c t\u1ebf vs d\u1ef1 to\u00e1n l\u00f4 h\u00e0ng IMP-2026-001 (+9.2%).</div>\n                                </div>\n\n                                <div class=\"lw-starter-card\" data-prompt=\"Cho bi\u1ebft t\u1ecda \u0111\u1ed9 AIS hi\u1ec7n t\u1ea1i, v\u1eadn t\u1ed1c h\u1ea3i l\u00fd v\u00e0 d\u1ef1 b\u00e1o th\u1eddi gian c\u1eadp c\u1ea3ng \u0110\u00e0 N\u1eb5ng c\u1ee7a t\u00e0u Maersk Mc-Kinney Moller\">\n                                    <div class=\"lw-card-icon icon-cyan\">\n                                        <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"></polygon></svg>\n                                    </div>\n                                    <div class=\"lw-card-title\">Theo d\u00f5i t\u00e0u Maersk v\u1ec1 \u0110\u00e0 N\u1eb5ng</div>\n                                    <div class=\"lw-card-desc\">T\u1ecda \u0111\u1ed9 AIS th\u1ef1c t\u1ebf, v\u1eadn t\u1ed1c h\u1ea3i l\u00fd v\u00e0 d\u1ef1 b\u00e1o th\u1eddi gian c\u1eadp c\u1ea3ng Ti\u00ean Sa.</div>\n                                </div>\n\n                                <div class=\"lw-starter-card\" data-prompt=\"Gi\u1ea3i th\u00edch Ch\u00fa gi\u1ea3i 4 v\u00e0 5 Ph\u1ea7n XVI v\u1ec1 ph\u00e2n lo\u1ea1i t\u1ed5 h\u1ee3p thi\u1ebft b\u1ecb m\u00e1y m\u00f3c li\u00ean k\u1ebft ch\u1ee9c n\u0103ng\">\n                                    <div class=\"lw-card-icon icon-amber\">\n                                        <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"></path><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"></path></svg>\n                                    </div>\n                                    <div class=\"lw-card-title\">Ch\u00fa gi\u1ea3i Ph\u1ea7n XVI & Bi\u1ec3u thu\u1ebf</div>\n                                    <div class=\"lw-card-desc\">Ch\u00fa gi\u1ea3i 4 & 5 Ph\u1ea7n XVI v\u1ec1 t\u1ed5 h\u1ee3p thi\u1ebft b\u1ecb v\u00e0 quy tr\u00ecnh tr\u1eeb l\u00f9i h\u1ea3i quan.</div>\n                                </div>\n                            </div>\n                        </div>\n\n                        <!-- Chat Messages List -->\n                        <div id=\"copilot-chat-history\"></div>\n                    </div>\n\n                    <!-- Modern Claude/ChatGPT style bottom floating input box -->\n                    <div class=\"lw-copilot-input-area\">\n                        <div class=\"lw-copilot-input-box\">\n                            <textarea id=\"copilot-input-textarea\" class=\"lw-copilot-textarea\" placeholder=\"H\u1ecfi AI Copilot v\u1ec1 Th\u00f4ng t\u01b0 85, ph\u00e2n b\u1ed5 gi\u00e1 v\u1ed1n, h\u00e0nh tr\u00ecnh t\u00e0u... (Enter g\u1eedi, Shift+Enter xu\u1ed1ng d\u00f2ng)\" rows=\"1\"></textarea>\n                            <button id=\"copilot-btn-send\" class=\"lw-copilot-send-btn\" title=\"G\u1eedi c\u00e2u h\u1ecfi\" disabled>\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                    <line x1=\"12\" y1=\"19\" x2=\"12\" y2=\"5\"></line>\n                                    <polyline points=\"5 12 12 5 19 12\"></polyline>\n                                </svg>\n                            </button>\n                        </div>\n                    </div>\n                </main>\n            </div>\n        </div>\n    </div>\n</div>";
+window.UNIFIED_LOGISTICS_HUB_HTML = "<div class=\"logistics-page-container\">\n    <!-- LEFT VERTICAL SIDEBAR TAB NAVIGATION (Hidden - replaced by top horizontal tab bar to remove redundancy with Frappe system sidebar) -->\n    <aside class=\"logistics-tabs-nav\" id=\"logistics-sidebar-nav\" style=\"display: none !important;\">\n    </aside>\n\n    <!-- RIGHT MAIN CONTENT AREA (Takes 100% full width) -->\n    <div class=\"logistics-main-content\" style=\"width: 100%; flex: 1;\">\n        <!-- TOP HORIZONTAL TAB BAR (Sleek Modern SaaS Style) -->\n        <!-- HORIZONTAL TAB BAR REMOVED -->\n        <!-- TAB 1: EXECUTIVE DASHBOARD (GLOBAL OPERATIONS COMMAND CENTER) -->\n        <div class=\"logistics-tab-pane\" id=\"tab-pane-executive\">\n            <!-- Header bar with filter and refresh -->\n            <div class=\"exec-header-bar\">\n                <div class=\"exec-title-block\">\n                    <h2 class=\"exec-title\">\n                        <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                            <rect x=\"3\" y=\"3\" width=\"7\" height=\"9\"></rect>\n                            <rect x=\"14\" y=\"3\" width=\"7\" height=\"5\"></rect>\n                            <rect x=\"14\" y=\"12\" width=\"7\" height=\"9\"></rect>\n                            <rect x=\"3\" y=\"16\" width=\"7\" height=\"5\"></rect>\n                        </svg>\n                        Executive Logistics Command Center\n                    </h2>\n                    \n                </div>\n                <div class=\"exec-header-actions\">\n                    <div class=\"exec-filter-group\">\n                        <label for=\"exec-time-range\" class=\"exec-filter-label\"><i class=\"fa fa-calendar\"></i> Chu k\u1ef3:</label>\n                        <select id=\"exec-time-range\" class=\"form-control exec-time-select\">\n                            <option value=\"today\">H\u00f4m nay</option>\n                            <option value=\"7d\">7 ng\u00e0y g\u1ea7n \u0111\u00e2y</option>\n                            <option value=\"30d\">30 ng\u00e0y g\u1ea7n \u0111\u00e2y</option>\n                            <option value=\"90d\">Qu\u00fd hi\u1ec7n t\u1ea1i (90d)</option>\n                            <option value=\"ytd\">N\u0103m nay (YTD)</option>\n                            <option value=\"all\" selected>T\u1ea5t c\u1ea3</option>\n                        </select>\n                    </div>\n                    <button class=\"btn btn-default btn-sm\" id=\"exec-btn-workload-sla\" style=\"display:none;\" title=\"Xem t\u1ea3i c\u00f4ng vi\u1ec7c v\u00e0 qu\u00e1 h\u1ea1n SLA theo nh\u00e2n s\u1ef1\"><i class=\"fa fa-users\"></i> Workload &amp; SLA nh\u00e2n s\u1ef1</button>\n                    <button class=\"btn btn-default btn-sm\" id=\"exec-btn-refresh\" title=\"L\u00e0m m\u1edbi s\u1ed1 li\u1ec7u\">\n                        <i class=\"fa fa-refresh\"></i> L\u00e0m m\u1edbi\n                    </button>\n                </div>\n            </div>\n\n            <!-- SECTION 1: 4 VISUAL METRIC TILES C\u00d3 MINI PROGRESS BAR -->\n            <div class=\"exec-kpi-grid\">\n                <!-- KPI 1: Active Cases -->\n                <div class=\"exec-kpi-card\">\n                    <div class=\"exec-kpi-top\">\n                        <div class=\"exec-kpi-info\">\n                            <span class=\"exec-kpi-label\">T\u1ed5ng \u0110\u01a1n H\u00e0ng \u0110ang Ch\u1ea1y</span>\n                            <div class=\"exec-kpi-val-row\">\n                                <span class=\"exec-kpi-value\" id=\"exec-val-total-cases\">--</span>\n                                <span class=\"exec-badge exec-badge-success\" id=\"exec-badge-growth\">Live</span>\n                            </div>\n                        </div>\n                        <div class=\"exec-kpi-icon-wrap icon-blue\">\n                            <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z\"></path></svg>\n                        </div>\n                    </div>\n                    <div class=\"exec-kpi-progress\">\n                        <div class=\"exec-progress-bar bg-blue\" id=\"exec-bar-import\" style=\"width: 71%;\" title=\"Nh\u1eadp kh\u1ea9u: 20\"></div>\n                        <div class=\"exec-progress-bar bg-emerald\" id=\"exec-bar-export\" style=\"width: 29%;\" title=\"Xu\u1ea5t kh\u1ea9u: 8\"></div>\n                    </div>\n                    <div class=\"exec-kpi-footer\">\n                        <span><i class=\"fa fa-arrow-circle-down text-blue\"></i> Nh\u1eadp kh\u1ea9u: <strong id=\"exec-sub-import\">20</strong> (71%)</span>\n                        <span><i class=\"fa fa-arrow-circle-up text-emerald\"></i> Xu\u1ea5t kh\u1ea9u: <strong id=\"exec-sub-export\">8</strong> (29%)</span>\n                    </div>\n                </div>\n\n                <!-- KPI 2: In-Transit Shipments -->\n                <div class=\"exec-kpi-card\">\n                    <div class=\"exec-kpi-top\">\n                        <div class=\"exec-kpi-info\">\n                            <span class=\"exec-kpi-label\">L\u00f4 H\u00e0ng \u0110ang Di Chuy\u1ec3n</span>\n                            <div class=\"exec-kpi-val-row\">\n                                <span class=\"exec-kpi-value\" id=\"exec-val-in-transit\">18</span>\n                                <span class=\"exec-badge exec-badge-info\">64% Lu\u1ed3ng h\u00e0ng</span>\n                            </div>\n                        </div>\n                        <div class=\"exec-kpi-icon-wrap icon-cyan\">\n                            <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"></polygon></svg>\n                        </div>\n                    </div>\n                    <div class=\"exec-kpi-progress\">\n                        <div class=\"exec-progress-bar bg-cyan\" id=\"exec-bar-transit\" style=\"width: 78%;\"></div>\n                    </div>\n                    <div class=\"exec-kpi-footer\">\n                        <span><i class=\"fa fa-ship text-cyan\"></i> 14 \u0110\u01b0\u1eddng bi\u1ec3n</span>\n                        <span><i class=\"fa fa-plane text-blue\"></i> 4 H\u00e0ng kh\u00f4ng</span>\n                    </div>\n                </div>\n\n                <!-- KPI 3: Actionable Alerts -->\n                <div class=\"exec-kpi-card\">\n                    <div class=\"exec-kpi-top\">\n                        <div class=\"exec-kpi-info\">\n                            <span class=\"exec-kpi-label\">C\u1ea3nh B\u00e1o & R\u1ee7i Ro Ch\u1eadm Tr\u1ec5</span>\n                            <div class=\"exec-kpi-val-row\">\n                                <span class=\"exec-kpi-value text-amber\" id=\"exec-val-alerts\">3</span>\n                                <span class=\"exec-badge exec-badge-amber\">C\u1ea7n ch\u00fa \u00fd</span>\n                            </div>\n                        </div>\n                        <div class=\"exec-kpi-icon-wrap icon-amber\">\n                            <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"></path><line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"></line><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"></line></svg>\n                        </div>\n                    </div>\n                    <div class=\"exec-kpi-progress\">\n                        <div class=\"exec-progress-bar bg-amber\" style=\"width: 10%;\"></div>\n                    </div>\n                    <div class=\"exec-kpi-footer\">\n                        <span><i class=\"fa fa-exclamation-triangle text-amber\"></i> 1 Tr\u1ec5 l\u1ecbch ETA</span>\n                        <span><i class=\"fa fa-clock-o text-amber\"></i> 2 H\u1ea1n h\u1ea3i quan</span>\n                    </div>\n                </div>\n\n                <!-- KPI 4: Total Spend & Budget -->\n                <div class=\"exec-kpi-card\">\n                    <div class=\"exec-kpi-top\">\n                        <div class=\"exec-kpi-info\">\n                            <span class=\"exec-kpi-label\">T\u1ed5ng Chi Ph\u00ed & Ng\u00e2n S\u00e1ch</span>\n                            <div class=\"exec-kpi-val-row\">\n                                <span class=\"exec-kpi-value text-emerald\" id=\"exec-val-spend\">$1,245,500</span>\n                                <span class=\"exec-badge exec-badge-success\">-2.7% Ti\u1ebft ki\u1ec7m</span>\n                            </div>\n                        </div>\n                        <div class=\"exec-kpi-icon-wrap icon-emerald\">\n                            <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><line x1=\"12\" y1=\"1\" x2=\"12\" y2=\"23\"></line><path d=\"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6\"></path></svg>\n                        </div>\n                    </div>\n                    <div class=\"exec-kpi-progress\">\n                        <div class=\"exec-progress-bar bg-emerald\" style=\"width: 97.3%;\"></div>\n                    </div>\n                    <div class=\"exec-kpi-footer\">\n                        <span>D\u1ef1 to\u00e1n: <strong>$1,280,000</strong></span>\n                        <span>Ch\u00eanh l\u1ec7ch: <strong class=\"text-emerald\">-$34,500</strong></span>\n                    </div>\n                </div>\n            </div>\n\n            <div class=\"exec-bottlenecks-strip\" id=\"exec-bottlenecks-strip\"></div>\n\n            <!-- SECTION 2: END-TO-END OPERATIONAL PIPELINE FUNNEL -->\n            <div class=\"exec-pipeline-section\">\n                <div class=\"exec-section-header\">\n                    <div class=\"exec-section-title-wrap\">\n                        <h3 class=\"exec-section-title\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\"><polygon points=\"22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3\"></polygon></svg>\n                            D\u00f2ng Ch\u1ea3y H\u00e0ng H\u00f3a To\u00e0n H\u1ec7 Th\u1ed1ng (End-to-End Pipeline Funnel)\n                        </h3>\n                        \n                    </div>\n                </div>\n                <div class=\"exec-pipeline-flow\" id=\"exec-pipeline-container\">\n                    <!-- Populated dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- SECTION 3: 2-COLUMN GRID (RADAR S\u1ee8C KH\u1eceE + C\u01a0 C\u1ea4U CHI PH\u00cd) -->\n            <div class=\"exec-grid-two-col\">\n                <!-- LEFT: OPERATIONAL HEALTH & MODALITY -->\n                <div class=\"exec-card\">\n                    <div class=\"exec-card-header\">\n                        <h4 class=\"exec-card-title\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\"><path d=\"M22 12h-4l-3 9L9 3l-3 9H2\"></path></svg>\n                            S\u1ee9c Kh\u1ecfe V\u1eadn H\u00e0nh & Ph\u01b0\u01a1ng Th\u1ee9c V\u1eadn Chuy\u1ec3n\n                        </h4>\n                    </div>\n                    <div class=\"exec-card-body\">\n                        <div class=\"exec-health-wrap\">\n                            <!-- SVG Donut Chart -->\n                            <div class=\"exec-donut-box\">\n                                <svg class=\"exec-donut-svg\" viewBox=\"0 0 36 36\">\n                                    <path class=\"donut-ring\" d=\"M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831\" fill=\"none\" stroke=\"#f1f5f9\" stroke-width=\"3.8\"/>\n                                    <path class=\"donut-segment segment-ontime\" id=\"donut-segment-ontime\" d=\"M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831\" fill=\"none\" stroke=\"#10b981\" stroke-width=\"3.8\" stroke-dasharray=\"81, 100\" stroke-dashoffset=\"0\"/>\n                                    <path class=\"donut-segment segment-atrisk\" id=\"donut-segment-atrisk\" d=\"M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831\" fill=\"none\" stroke=\"#f59e0b\" stroke-width=\"3.8\" stroke-dasharray=\"13, 100\" stroke-dashoffset=\"-81\"/>\n                                    <path class=\"donut-segment segment-critical\" id=\"donut-segment-critical\" d=\"M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831\" fill=\"none\" stroke=\"#ef4444\" stroke-width=\"3.8\" stroke-dasharray=\"6, 100\" stroke-dashoffset=\"-94\"/>\n                                </svg>\n                                <div class=\"exec-donut-center\">\n                                    <span class=\"donut-score\" id=\"exec-health-score\">94.2%</span>\n                                    <span class=\"donut-label\">\u1ed4n \u0110\u1ecbnh</span>\n                                </div>\n                            </div>\n                            <div class=\"exec-health-legend\" id=\"exec-health-legend\">\n                                <div class=\"legend-item exec-legend-filter\" data-health=\"Healthy\" style=\"cursor:pointer;\" title=\"B\u1ea5m \u0111\u1ec3 l\u1ecdc Trade Case \u1ed5n \u0111\u1ecbnh\">\n                                    <span class=\"legend-dot bg-emerald\"></span>\n                                    <span class=\"legend-text\">\u0110\u00fang Ti\u1ebfn \u0110\u1ed9 (On-Time)</span>\n                                    <strong class=\"legend-val\" id=\"legend-ontime-val\">26 \u0111\u01a1n (81%)</strong>\n                                </div>\n                                <div class=\"legend-item exec-legend-filter\" data-health=\"Attention\" style=\"cursor:pointer;\" title=\"B\u1ea5m \u0111\u1ec3 l\u1ecdc Trade Case c\u1ea7n theo d\u00f5i\">\n                                    <span class=\"legend-dot bg-amber\"></span>\n                                    <span class=\"legend-text\">C\u1ea7n Theo D\u00f5i (At Risk)</span>\n                                    <strong class=\"legend-val\" id=\"legend-atrisk-val\">4 \u0111\u01a1n (13%)</strong>\n                                </div>\n                                <div class=\"legend-item exec-legend-filter\" data-health=\"Critical\" style=\"cursor:pointer;\" title=\"B\u1ea5m \u0111\u1ec3 l\u1ecdc Trade Case nghi\u00eam tr\u1ecdng\">\n                                    <span class=\"legend-dot bg-coral\"></span>\n                                    <span class=\"legend-text\">S\u1ef1 C\u1ed1 / Ch\u1eadm Tr\u1ec5</span>\n                                    <strong class=\"legend-val\" id=\"legend-critical-val\">2 \u0111\u01a1n (6%)</strong>\n                                </div>\n                            </div>\n                        </div>\n\n                        <div class=\"exec-divider\"></div>\n\n                        <!-- Modality Split Progress Bars -->\n                        <div class=\"exec-modality-block\">\n                            <span class=\"exec-subhead\">T\u1ef7 Tr\u1ecdng Ph\u01b0\u01a1ng Th\u1ee9c V\u1eadn Chuy\u1ec3n:</span>\n                            <div class=\"modality-row\">\n                                <span class=\"modality-title\"><i class=\"fa fa-ship text-cyan\"></i> \u0110\u01b0\u1eddng bi\u1ec3n (FCL/LCL)</span>\n                                <div class=\"modality-bar-wrap\">\n                                    <div class=\"modality-bar bg-cyan\" style=\"width: 70%;\"></div>\n                                </div>\n                                <span class=\"modality-pct\">70% (22 l\u00f4)</span>\n                            </div>\n                            <div class=\"modality-row\">\n                                <span class=\"modality-title\"><i class=\"fa fa-plane text-blue\"></i> H\u00e0ng kh\u00f4ng (Air Cargo)</span>\n                                <div class=\"modality-bar-wrap\">\n                                    <div class=\"modality-bar bg-blue\" style=\"width: 20%;\"></div>\n                                </div>\n                                <span class=\"modality-pct\">20% (6 l\u00f4)</span>\n                            </div>\n                            <div class=\"modality-row\">\n                                <span class=\"modality-title\"><i class=\"fa fa-truck text-emerald\"></i> V\u1eadn t\u1ea3i b\u1ed9 (Trucking)</span>\n                                <div class=\"modality-bar-wrap\">\n                                    <div class=\"modality-bar bg-emerald\" style=\"width: 10%;\"></div>\n                                </div>\n                                <span class=\"modality-pct\">10% (3 l\u00f4)</span>\n                            </div>\n                        </div>\n                    </div>\n                </div>\n\n                <!-- RIGHT: FINANCIAL COST BREAKDOWN & BUDGET CONTROL -->\n                <div class=\"exec-card\">\n                    <div class=\"exec-card-header\">\n                        <h4 class=\"exec-card-title\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\"><line x1=\"18\" y1=\"20\" x2=\"18\" y2=\"10\"></line><line x1=\"12\" y1=\"20\" x2=\"12\" y2=\"4\"></line><line x1=\"6\" y1=\"20\" x2=\"6\" y2=\"14\"></line></svg>\n                            C\u01a1 C\u1ea5u Chi Ph\u00ed Logistics Theo Nh\u00f3m Nghi\u1ec7p V\u1ee5\n                        </h4>\n                        <span class=\"exec-badge exec-badge-success\">Ti\u1ebft ki\u1ec7m +$34,500</span>\n                    </div>\n                    <div class=\"exec-card-body\">\n                        <div class=\"exec-cost-bars-list\" id=\"exec-cost-breakdown-list\">\n                            <!-- Populated dynamically via JS -->\n                        </div>\n                    </div>\n                </div>\n            </div>\n\n            <!-- SECTION 3B: PRIORITY WATCHLIST -->\n            <div class=\"exec-card exec-priority-card\" id=\"exec-priority-cases-card\">\n                <div class=\"exec-card-header\">\n                    <h4 class=\"exec-card-title\">\n                        <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\"><path d=\"M9 11l3 3L22 4\"></path><path d=\"M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"></path></svg>\n                        H\u1ed3 S\u01a1 C\u1ea7n Ch\u00fa \u00dd &amp; \u0110i\u1ec1u H\u00e0nh Ngay (Priority Watchlist)\n                    </h4>\n                    <span class=\"exec-badge exec-badge-info\" id=\"exec-priority-count-badge\">Top 6</span>\n                </div>\n                <div class=\"exec-card-body\" style=\"padding: 0;\">\n                    <div class=\"table-responsive\">\n                        <table class=\"table exec-priority-table\" id=\"exec-priority-cases-table\">\n                            <thead>\n                                <tr>\n                                    <th>H\u1ed3 s\u01a1</th>\n                                    <th>Lo\u1ea1i h\u00ecnh &amp; \u0110\u1ed1i t\u00e1c</th>\n                                    <th>Ch\u1eb7ng hi\u1ec7n t\u1ea1i</th>\n                                    <th>S\u1ee9c kh\u1ecfe</th>\n                                    <th>S\u1ef1 c\u1ed1 m\u1edf</th>\n                                    <th>Ch\u1ee9ng t\u1eeb</th>\n                                    <th style=\"text-align:right;\">Thao t\u00e1c</th>\n                                </tr>\n                            </thead>\n                            <tbody id=\"exec-priority-cases-tbody\">\n                                <tr><td colspan=\"7\" class=\"text-muted text-center\" style=\"padding:14px;\">\u0110ang t\u1ea3i danh s\u00e1ch h\u1ed3 s\u01a1\u2026</td></tr>\n                            </tbody>\n                        </table>\n                    </div>\n                </div>\n            </div>\n\n            <!-- SECTION 4: 2-COLUMN GRID (H\u00c0NH LANG V\u1eacN T\u1ea2I + TH\u1eba C\u1ea2NH B\u00c1O H\u00c0NH \u0110\u1ed8NG NHANH) -->\n            <div class=\"exec-grid-two-col\">\n                <!-- LEFT: KEY TRADE CORRIDORS -->\n                <div class=\"exec-card\">\n                    <div class=\"exec-card-header\">\n                        <h4 class=\"exec-card-title\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"></line><path d=\"M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z\"></path></svg>\n                            H\u00e0nh Lang V\u1eadn T\u1ea3i Tr\u1ecdng \u0110i\u1ec3m & T\u1ea7n Su\u1ea5t\n                        </h4>\n                    </div>\n                    <div class=\"exec-card-body\" id=\"exec-corridors-container\">\n                        <!-- Populated dynamically via JS -->\n                    </div>\n                </div>\n\n                <!-- RIGHT: ACTIONABLE RADAR ALERTS -->\n                <div class=\"exec-card\">\n                    <div class=\"exec-card-header\">\n                        <h4 class=\"exec-card-title\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ef4444\" stroke-width=\"2\"><path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"></path><line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"></line><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"></line></svg>\n                            S\u1ef1 C\u1ed1 C\u1ea7n Can Thi\u1ec7p Ngay (Action Radar)\n                        </h4>\n                        <span class=\"exec-subhead-badge text-amber\">3 V\u1ea5n \u0111\u1ec1</span>\n                    </div>\n                    <div class=\"exec-card-body\" id=\"exec-alerts-container\">\n                        <!-- Populated dynamically via JS with action button linking to Tab 2 -->\n                    </div>\n                </div>\n            </div>\n        </div>\n\n        <!-- TAB 2: TRADE CASE DOSSIER -->\n        <div class=\"logistics-tab-pane active\" id=\"tab-pane-trade-case\">\n        <!-- N\u00daT CH\u1eccN H\u1ed2 S\u01a0 N\u1eb0M NGAY TRONG TAB N\u00c0Y -->\n        <div class=\"tc-tab-control-bar\">\n            <div class=\"tc-select-case-group\">\n                <label for=\"tc-case-selector\" class=\"tc-select-label\">\n                    <i class=\"fa fa-folder-open\" style=\"color: #0284c7;\"></i> Ch\u1ecdn h\u1ed3 s\u01a1 Trade Case:\n                </label>\n                <div class=\"tc-select-wrapper\">\n                    <select id=\"tc-case-selector\" class=\"form-control tc-case-select-dropdown\">\n                        <!-- Populated dynamically via API -->\n                    </select>\n                </div>\n            </div>\n            <div class=\"tc-tab-control-actions\">\n                <button class=\"btn btn-default btn-sm\" id=\"tc-btn-refresh-case\" title=\"L\u00e0m m\u1edbi t\u1ed5ng quan\">\n                    <i class=\"fa fa-refresh\"></i> L\u00e0m m\u1edbi\n                </button>\n                <button class=\"btn btn-default btn-sm\" id=\"tc-btn-edit-case\" title=\"Ch\u1ec9nh s\u1eeda h\u1ed3 s\u01a1 DocType\">\n                    <i class=\"fa fa-pencil\"></i> Ch\u1ec9nh s\u1eeda Case\n                </button>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 1: HEADER IDENTIFICATION -->\n        <div class=\"tc-card\" id=\"tc-header-card\">\n            <div class=\"tc-header-top\">\n                <div class=\"tc-id-badges\">\n                    <span class=\"tc-badge-id\" id=\"tc-id-text\"><span id=\"tc-header-id\">--</span></span>\n                    <span class=\"tc-badge-status\" id=\"tc-status-badge\"><span id=\"tc-header-status\">\u0110ANG T\u1ea2I</span></span>\n                    <span class=\"tc-badge-health neutral\" id=\"tc-health-badge\"><span id=\"tc-header-health\">Health: --</span></span>\n                    <span class=\"tc-badge-priority\" id=\"tc-priority-badge\"><span id=\"tc-header-priority\">--</span></span>\n                </div>\n                <div class=\"tc-header-actions\">\n                    <button class=\"btn btn-xs btn-default\" id=\"tc-btn-refresh\" title=\"L\u00e0m m\u1edbi\"><i class=\"fa fa-refresh\"></i> L\u00e0m m\u1edbi</button>\n                </div>\n            </div>\n            <div class=\"tc-master-grid\" id=\"tc-master-details\">\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">Lo\u1ea1i h\u00ecnh / \u0110\u1ed1i t\u00e1c:</div>\n                    <div class=\"tc-detail-val\" id=\"tc-party-text\"><span id=\"tc-meta-party\">\u0110ang t\u1ea3i h\u1ed3 s\u01a1\u2026</span></div>\n                </div>\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">\u0110\u01a1n mua h\u00e0ng (PO/SO):</div>\n                    <div class=\"tc-detail-val\" id=\"tc-docref-text\"><span id=\"tc-meta-po\">--</span></div>\n                </div>\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">Ph\u01b0\u01a1ng th\u1ee9c & Incoterm:</div>\n                    <div class=\"tc-detail-val\" id=\"tc-mode-incoterm\"><span id=\"tc-meta-mode-incoterm\">--</span></div>\n                </div>\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">Tuy\u1ebfn \u0111\u01b0\u1eddng (Origin \u2794 Dest):</div>\n                    <div class=\"tc-detail-val\" id=\"tc-route-text\"><span id=\"tc-meta-route\">--</span></div>\n                </div>\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">Ng\u01b0\u1eddi ph\u1ee5 tr\u00e1ch ch\u00ednh:</div>\n                    <div class=\"tc-detail-val\" id=\"tc-owner-text\"><span id=\"tc-meta-owner\">--</span></div>\n                </div>\n                <div class=\"tc-detail-col\">\n                    <div class=\"tc-detail-label\">Th\u1eddi h\u1ea1n d\u1ef1 ki\u1ebfn \u0111\u00f3ng:</div>\n                    <div class=\"tc-detail-val\" id=\"tc-expected-close\"><span id=\"tc-meta-expected-close\">--</span></div>\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 2: LIFECYCLE STEPPER -->\n        <div class=\"tc-card\" id=\"tc-lifecycle-card\">\n            <div class=\"tc-card-header\">\n                <div class=\"tc-card-title\">\n                    <i class=\"fa fa-map-signs\" style=\"color: #0284c7;\"></i> Ti\u1ebfn Tr\u00ecnh Nghi\u1ec7p V\u1ee5 To\u00e0n V\u00f2ng \u0110\u1eddi (Trade Case Lifecycle)\n                </div>\n                <div class=\"tc-current-stage-callout\" id=\"tc-current-stage-callout\">\n                    <span id=\"tc-lifecycle-current-label\">Giai \u0111o\u1ea1n hi\u1ec7n t\u1ea1i: <strong>\u0110ang t\u1ea3i\u2026</strong></span>\n                </div>\n            </div>\n            <div class=\"tc-lifecycle-stepper\" id=\"tc-lifecycle-stepper\">\n                <!-- Rendered dynamically via JS -->\n            </div>\n            <div class=\"tc-milestone-subgrid\">\n                <div class=\"tc-milestone-box prev\">\n                    <div class=\"tc-ms-tag\">M\u1ed0C V\u1eeaA QUA (PREVIOUS)</div>\n                    <div class=\"tc-ms-title\" id=\"tc-prev-ms-title\"><span id=\"tc-ms-prev-title\">--</span></div>\n                    <div class=\"tc-ms-date\" id=\"tc-prev-ms-date\"><span id=\"tc-ms-prev-date\">--</span></div>\n                </div>\n                <div class=\"tc-milestone-box next\">\n                    <div class=\"tc-ms-tag\">M\u1ed0C K\u1ebe TI\u1ebeP (NEXT)</div>\n                    <div class=\"tc-ms-title\" id=\"tc-next-ms-title\"><span id=\"tc-ms-next-title\">--</span></div>\n                    <div class=\"tc-ms-date\" id=\"tc-next-ms-date\"><span id=\"tc-ms-next-date\">--</span></div>\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 3: OVERALL HEALTH & READINESS GRID -->\n        <div class=\"tc-health-grid\" id=\"tc-health-grid\">\n            <!-- 6 th\u1ebb tr\u1ea1ng th\u00e1i Rendered dynamically via JS -->\n        </div>\n\n        <!-- KH\u1ed0I 4 & 5: SHIPMENT SUMMARY & DOCUMENT READINESS -->\n        <div class=\"tc-two-col-grid\">\n            <!-- KH\u1ed0I 4: SHIPMENT SUMMARY -->\n            <div class=\"tc-card\" id=\"tc-shipment-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-ship\" style=\"color: #0284c7;\"></i> V\u1eadn \u0111\u01a1n & h\u00e0nh tr\u00ecnh\n                    </div>\n                    <button class=\"btn btn-xs btn-primary font-weight-bold tc-btn-goto-shipment tc-drill-down-shipment\" id=\"tc-btn-goto-shipment\" name=\"tc-btn-goto-shipment\">\n                        Xem Shipment Tracking <i class=\"fa fa-arrow-right\"></i>\n                    </button>\n                </div>\n                <div class=\"tc-shipment-summary-content\" id=\"tc-shipment-body\">\n                    <div id=\"tc-shipment-summary-body\"></div>\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 5: DOCUMENT READINESS -->\n            <div class=\"tc-card\" id=\"tc-documents-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-file-text-o\" style=\"color: #0284c7;\"></i> H\u1ed3 s\u01a1 & ch\u1ee9ng t\u1eeb\n                    </div>\n                    <span class=\"tc-badge-soft\" id=\"tc-docs-pct-badge\"><span id=\"tc-doc-readiness-badge\">\u0110ang t\u1ea3i\u2026</span></span>\n                </div>\n                <div class=\"tc-docs-content\" id=\"tc-docs-body\"><div id=\"tc-doc-readiness-body\"></div>\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 6 & 7: CUSTOMS & LANDED COST -->\n        <div class=\"tc-two-col-grid\">\n            <!-- KH\u1ed0I 6: CUSTOMS & COMPLIANCE -->\n            <div class=\"tc-card\" id=\"tc-customs-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-gavel\" style=\"color: #0284c7;\"></i> H\u1ea3i quan & tu\u00e2n th\u1ee7\n                    </div>\n                    <span class=\"tc-badge-soft\" id=\"tc-customs-status-badge\"><span id=\"tc-customs-badge\">\u0110ang t\u1ea3i\u2026</span></span>\n                </div>\n                <div class=\"tc-customs-content\" id=\"tc-customs-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 7: COST SUMMARY (LANDED COST) -->\n            <div class=\"tc-card\" id=\"tc-cost-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-calculator\" style=\"color: #0284c7;\"></i> Chi ph\u00ed & gi\u00e1 v\u1ed1n\n                    </div>\n                    <span class=\"tc-badge-soft\" id=\"tc-cost-status-badge\">\u0110ang t\u1ea3i\u2026</span>\n                </div>\n                <div class=\"tc-cost-content\" id=\"tc-cost-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 8 & 9: WAREHOUSE & OPEN EXCEPTIONS -->\n        <div class=\"tc-two-col-grid\">\n            <!-- KH\u1ed0I 8: WAREHOUSE READINESS -->\n            <div class=\"tc-card\" id=\"tc-warehouse-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-building-o\" style=\"color: #0284c7;\"></i> Kho h\u00e0ng & giao nh\u1eadn\n                    </div>\n                    <span class=\"tc-badge-soft\" id=\"tc-warehouse-status-badge\"><span id=\"tc-wh-badge\">\u0110ang t\u1ea3i\u2026</span></span>\n                </div>\n                <div class=\"tc-warehouse-content\" id=\"tc-warehouse-body\"><div id=\"tc-wh-body\"></div>\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 9: OPEN EXCEPTIONS -->\n            <div class=\"tc-card\" id=\"tc-exceptions-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-exclamation-triangle\" style=\"color: #d97706;\"></i> S\u1ef1 c\u1ed1 & ngo\u1ea1i l\u1ec7 \u0111ang m\u1edf\n                    </div>\n                    <span class=\"tc-badge-soft danger\" id=\"tc-open-exceptions-badge\"><span id=\"tc-exceptions-badge\">--</span></span>\n                </div>\n                <div class=\"tc-exceptions-content\" id=\"tc-exceptions-body\"><div id=\"tc-exceptions-body-inner\"></div>\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 10 & 11: UPCOMING ACTIONS & ERP DOCUMENTS -->\n        <div class=\"tc-two-col-grid\">\n            <!-- KH\u1ed0I 10: UPCOMING ACTIONS & DEADLINES -->\n            <div class=\"tc-card\" id=\"tc-actions-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-calendar-check-o\" style=\"color: #0284c7;\"></i> C\u00f4ng vi\u1ec7c & h\u1ea1n x\u1eed l\u00fd\n                    </div>\n                    <span class=\"tc-subtitle-tag\">B\u00e2y gi\u1edd c\u1ea7n l\u00e0m g\u00ec ti\u1ebfp theo?</span>\n                </div>\n                <div class=\"tc-actions-content\" id=\"tc-actions-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 11: RELATED ERP DOCUMENTS -->\n            <div class=\"tc-card\" id=\"tc-erp-docs-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-link\" style=\"color: #0284c7;\"></i> Ch\u1ee9ng T\u1eeb ERPNext Li\u00ean K\u1ebft (Related ERP Documents)\n                    </div>\n                </div>\n                <div class=\"tc-erp-docs-content\" id=\"tc-related-erp-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 12 & 13: RESPONSIBILITY MATRIX & ACTIVITY TIMELINE -->\n        <div class=\"tc-two-col-grid\">\n            <!-- KH\u1ed0I 12: RESPONSIBILITY MATRIX -->\n            <div class=\"tc-card\" id=\"tc-responsibility-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-users\" style=\"color: #0284c7;\"></i> Ph\u00e2n C\u00f4ng Tr\u00e1ch Nhi\u1ec7m (Responsibility Matrix)\n                    </div>\n                </div>\n                <div class=\"tc-responsibility-content\" id=\"tc-responsibility-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 13: ACTIVITY TIMELINE -->\n            <div class=\"tc-card\" id=\"tc-timeline-card\">\n                <div class=\"tc-card-header\">\n                    <div class=\"tc-card-title\">\n                        <i class=\"fa fa-history\" style=\"color: #0284c7;\"></i> Nh\u1eadt K\u00fd Ho\u1ea1t \u0110\u1ed9ng & L\u1ecbch S\u1eed (Activity Audit Timeline)\n                    </div>\n                </div>\n                <div class=\"tc-timeline-content\" id=\"tc-activity-body\">\n                    <!-- Rendered dynamically via JS -->\n                </div>\n            </div>\n        </div>\n\n        <!-- KH\u1ed0I 14: QUICK ACTIONS & STAGE GATE -->\n        <div class=\"tc-card\" id=\"tc-stage-gate-card\">\n            <div class=\"tc-card-header\">\n                <div class=\"tc-card-title\">\n                    <i class=\"fa fa-bolt\" style=\"color: #0284c7;\"></i> Thao T\u00e1c Nhanh & Ch\u1ed1t Ch\u1eb7n H\u1ed3 S\u01a1 (Quick Actions & Stage Gate)\n                </div>\n            </div>\n            <div class=\"tc-stage-gate-content\" id=\"tc-stage-gate-body\">\n                <!-- Rendered dynamically via JS -->\n            </div>\n        </div>\n    </div>\n\n    <!-- TAB 2: SHIPMENT TRACKING HUB (100% NGUY\u00caN B\u1ea2N C\u1ee6A 7d1ef41) -->\n    <div class=\"logistics-tab-pane\" id=\"tab-pane-shipment-tracking\">\n        <div class=\"shipment-tracking-hub-container\">\n            <!-- Top Action Header -->\n            <div class=\"hub-header-bar\">\n                <div class=\"hub-title-block\">\n                    <h2 class=\"hub-title\">\n                        <span class=\"hub-title-icon\">\n                            <svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                <polygon points=\"3 11 22 2 13 21 11 13 3 11\"/>\n                            </svg>\n                        </span>\n                        <span class=\"hub-title-text\">Trung T\u00e2m Qu\u1ea3n Tr\u1ecb V\u1eadn Chuy\u1ec3n To\u00e0n C\u1ea7u</span>\n                    </h2>\n                    \n                </div>\n                <div class=\"hub-header-actions\">\n                    <button class=\"btn btn-default btn-sm hub-btn-refresh\" id=\"hub-btn-refresh\" title=\"L\u00e0m m\u1edbi d\u1eef li\u1ec7u\">\n                        <i class=\"fa fa-refresh\"></i> L\u00e0m m\u1edbi\n                    </button>\n                    <button class=\"btn btn-primary btn-sm hub-btn-sync\" id=\"hub-btn-sync-now\" title=\"\u0110\u1ed3ng b\u1ed9 d\u1eef li\u1ec7u t\u1ee9c th\u00ec t\u1eeb h\u00e3ng v\u1eadn t\u1ea3i\">\n                        <i class=\"fa fa-cloud-download\"></i> \u0110\u1ed3ng b\u1ed9 t\u1ee9c th\u00ec (Sync Now)\n                    </button>\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 1: 4 Th\u1ebb KPI Metrics (Icon Vector SVG Monoline) -->\n            <div class=\"hub-kpi-grid\">\n                <div class=\"hub-kpi-card kpi-total\" data-filter=\"all\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                            <line x1=\"16.5\" y1=\"9.4\" x2=\"7.5\" y2=\"4.21\"/>\n                            <path d=\"M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z\"/>\n                            <polyline points=\"3.27 6.96 12 12.01 20.73 6.96\"/>\n                            <line x1=\"12\" y1=\"22.08\" x2=\"12\" y2=\"12\"/>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">T\u1ed5ng s\u1ed1 l\u00f4 h\u00e0ng</div>\n                        <div class=\"kpi-value\" id=\"kpi-val-total\">0</div>\n                        <div class=\"kpi-desc\">T\u1ea5t c\u1ea3 v\u1eadn \u0111\u01a1n trong h\u1ec7 th\u1ed1ng</div>\n                    </div>\n                </div>\n                <div class=\"hub-kpi-card kpi-transit active\" data-filter=\"In Transit\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                            <polygon points=\"12 2 19 21 12 17 5 21 12 2\"/>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">\u0110ang v\u1eadn chuy\u1ec3n</div>\n                        <div class=\"kpi-value\" id=\"kpi-val-transit\">0</div>\n                        <div class=\"kpi-desc\">T\u00e0u bi\u1ec3n & m\u00e1y bay \u0111ang h\u00e0nh tr\u00ecnh</div>\n                    </div>\n                </div>\n                <div class=\"hub-kpi-card kpi-delayed\" data-filter=\"Delayed\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#DC2626\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                            <path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"/>\n                            <line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"/>\n                            <line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"/>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">Ch\u1eadm ti\u1ebfn \u0111\u1ed9</div>\n                        <div class=\"kpi-value\" id=\"kpi-val-delayed\">0</div>\n                        <div class=\"kpi-desc\">H\u00e0nh tr\u00ecnh b\u1ecb l\u1ec7ch ETA > 1 ng\u00e0y</div>\n                    </div>\n                </div>\n                <div class=\"hub-kpi-card kpi-stale\" data-filter=\"Stale\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#D97706\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                            <circle cx=\"12\" cy=\"12\" r=\"10\"/>\n                            <polyline points=\"12 6 12 12 16 14\"/>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">C\u1ea3nh b\u00e1o ngo\u1ea1i l\u1ec7</div>\n                        <div class=\"kpi-value\" id=\"kpi-val-stale\">0</div>\n                        <div class=\"kpi-desc\">Ch\u01b0a c\u00f3 t\u00edn hi\u1ec7u m\u1edbi t\u1eeb carrier</div>\n                    </div>\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 2: B\u1ea3n \u0111\u1ed3 Gi\u00e1m s\u00e1t To\u00e0n c\u1ea7u T\u01b0\u01a1ng t\u00e1c -->\n            <div class=\"hub-map-card\">\n                <div class=\"hub-card-header\">\n                    <div class=\"card-header-title\">\n                        <span class=\"header-icon\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                <circle cx=\"12\" cy=\"12\" r=\"10\"/>\n                                <line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"/>\n                                <path d=\"M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z\"/>\n                            </svg>\n                        </span>\n                        <span class=\"header-text\" id=\"hub-map-title\">B\u1ea3n \u0111\u1ed3 Gi\u00e1m s\u00e1t To\u00e0n c\u1ea7u (Fleet Overview)</span>\n                    </div>\n                    <div class=\"card-header-controls\">\n                        <span class=\"badge badge-info\" id=\"hub-selected-shipment-badge\" style=\"display:none;\"></span>\n                        <button class=\"btn btn-xs btn-default\" id=\"hub-map-reset-btn\" title=\"Tr\u1edf v\u1ec1 g\u00f3c nh\u00ecn to\u00e0n c\u1ea7u\">\n                            <i class=\"fa fa-globe\"></i> To\u00e0n c\u1ea3nh\n                        </button>\n                    </div>\n                </div>\n                <div class=\"hub-map-wrapper\">\n                    <div id=\"lw-hub-map\" class=\"lw-hub-map-canvas\"></div>\n                    <div id=\"hub-map-loading\" class=\"hub-map-loading-overlay\" style=\"display:none;\">\n                        <div class=\"spinner-border text-primary\" role=\"status\"></div>\n                        <span>\u0110ang t\u1ea3i l\u1ed9 tr\u00ecnh & \u0111\u1ecbnh v\u1ecb ph\u01b0\u01a1ng ti\u1ec7n...</span>\n                    </div>\n                </div>\n            </div>\n\n            <!-- KH\u1ed0I 4: Visual Milestones Timeline Stepper (9 M\u1ed1c DCSA) -->\n            <div class=\"hub-timeline-card\" id=\"hub-stepper-card\">\n                <div class=\"hub-card-header\">\n                    <div class=\"card-header-title\">\n                        <span class=\"header-icon\">\n                            <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                <circle cx=\"12\" cy=\"12\" r=\"4\"/>\n                                <line x1=\"1.05\" y1=\"12\" x2=\"8\" y2=\"12\"/>\n                                <line x1=\"16\" y1=\"12\" x2=\"22.95\" y2=\"12\"/>\n                            </svg>\n                        </span>\n                        <span class=\"header-text\">Ti\u1ebfn Tr\u00ecnh 9 M\u1ed1c S\u1ef1 Ki\u1ec7n Qu\u1ed1c T\u1ebf DCSA (Milestones Stepper)</span>\n                    </div>\n                    <div class=\"card-header-actions\">\n                        <span class=\"hub-stepper-shipment-name\" id=\"stepper-shipment-name\">Ch\u01b0a ch\u1ecdn l\u00f4 h\u00e0ng</span>\n                    </div>\n                </div>\n                <div class=\"hub-stepper-container\">\n                    <div class=\"hub-stepper-track\" id=\"hub-stepper-track\">\n                        <!-- S\u1ebd \u0111\u01b0\u1ee3c render \u0111\u1ed9ng qua JS (9 m\u1ed1c: BOOKED, GATE_IN, LOADED, DEPARTED, TRANSSHIPMENT, ARRIVED, DISCHARGED, GATE_OUT, DELIVERED) -->\n                    </div>\n                </div>\n            </div>\n\n            <!-- T\u1ea6NG D\u01af\u1edaI: Chia 2 C\u1ed9t (B\u1ea3ng l\u00f4 h\u00e0ng chi ti\u1ebft 65% + Trung t\u00e2m C\u1ea3nh b\u00e1o 35%) -->\n            <div class=\"hub-split-section\">\n                <!-- KH\u1ed0I 3: B\u1ea3ng Qu\u1ea3n tr\u1ecb L\u00f4 h\u00e0ng Chi ti\u1ebft (65%) -->\n                <div class=\"hub-table-panel\">\n                    <div class=\"hub-card-header\">\n                        <div class=\"card-header-title\">\n                            <span class=\"header-icon\">\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0071E3\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                    <line x1=\"8\" y1=\"6\" x2=\"21\" y2=\"6\"/>\n                                    <line x1=\"8\" y1=\"12\" x2=\"21\" y2=\"12\"/>\n                                    <line x1=\"8\" y1=\"18\" x2=\"21\" y2=\"18\"/>\n                                    <line x1=\"3\" y1=\"6\" x2=\"3.01\" y2=\"6\"/>\n                                    <line x1=\"3\" y1=\"12\" x2=\"3.01\" y2=\"12\"/>\n                                    <line x1=\"3\" y1=\"18\" x2=\"3.01\" y2=\"18\"/>\n                                </svg>\n                            </span>\n                            <span class=\"header-text\">Danh S\u00e1ch L\u00f4 H\u00e0ng Qu\u1ed1c T\u1ebf</span>\n                        </div>\n                        <div class=\"hub-search-box\">\n                            <i class=\"fa fa-search hub-search-icon\"></i>\n                            <input type=\"text\" id=\"hub-search-input\" class=\"form-control input-sm\" placeholder=\"T\u00ecm m\u00e3 v\u1eadn \u0111\u01a1n, container, B/L, PO, h\u00e3ng t\u00e0u...\">\n                        </div>\n                    </div>\n\n                    <!-- Filter Tabs -->\n                    <div class=\"hub-filter-tabs\">\n                        <button class=\"hub-tab-btn active\" data-tab=\"all\">T\u1ea5t c\u1ea3 (<span id=\"tab-cnt-all\">0</span>)</button>\n                        <button class=\"hub-tab-btn\" data-tab=\"In Transit\">\u0110ang v\u1eadn chuy\u1ec3n (<span id=\"tab-cnt-transit\">0</span>)</button>\n                        <button class=\"hub-tab-btn\" data-tab=\"Delayed\">Tr\u1ec5 h\u1ea1n (<span id=\"tab-cnt-delayed\">0</span>)</button>\n                        <button class=\"hub-tab-btn\" data-tab=\"Stale\">M\u1ea5t t\u00edn hi\u1ec7u (<span id=\"tab-cnt-stale\">0</span>)</button>\n                        <button class=\"hub-tab-btn\" data-tab=\"Delivered\">\u0110\u00e3 giao h\u00e0ng (<span id=\"tab-cnt-delivered\">0</span>)</button>\n                    </div>\n\n                    <!-- Shipment Data Table -->\n                    <div class=\"hub-table-wrapper\">\n                        <table class=\"table table-hover hub-data-table\" id=\"hub-shipments-table\">\n                            <thead>\n                                <tr>\n                                    <th style=\"width: 22%;\">V\u1eadn \u0111\u01a1n / Container</th>\n                                    <th style=\"width: 18%;\">H\u00e3ng t\u00e0u & Ph\u01b0\u01a1ng ti\u1ec7n</th>\n                                    <th style=\"width: 20%;\">C\u1ea3ng \u0110i \u2794 \u0110\u1ebfn</th>\n                                    <th style=\"width: 15%;\">L\u1ecbch tr\u00ecnh (ETD / ETA)</th>\n                                    <th style=\"width: 13%;\">\u0110\u1ed9 tr\u1ec5</th>\n                                    <th style=\"width: 12%; text-align: center;\">Thao t\u00e1c</th>\n                                </tr>\n                            </thead>\n                            <tbody id=\"hub-shipments-tbody\">\n                                <tr>\n                                    <td colspan=\"6\" class=\"text-center text-muted\" style=\"padding: 30px;\">\n                                        <i class=\"fa fa-spinner fa-spin\"></i> \u0110ang t\u1ea3i d\u1eef li\u1ec7u v\u1eadn chuy\u1ec3n...\n                                    </td>\n                                </tr>\n                            </tbody>\n                        </table>\n                    </div>\n                </div>\n\n                <!-- KH\u1ed0I 5: Trung T\u00e2m C\u1ea3nh B\u00e1o Ngo\u1ea1i L\u1ec7 & Bi\u1ebfn \u0110\u1ed9ng ETA (35%) -->\n                <div class=\"hub-exceptions-panel\">\n                    <div class=\"hub-card-header\">\n                        <div class=\"card-header-title\">\n                            <span class=\"header-icon\">\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#DC2626\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                    <path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/>\n                                    <line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/>\n                                    <line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/>\n                                </svg>\n                            </span>\n                            <span class=\"header-text\">Trung T\u00e2m Ngo\u1ea1i L\u1ec7 & C\u1ea3nh B\u00e1o (Exception Center)</span>\n                        </div>\n                        <span class=\"badge badge-warning\" id=\"hub-exception-count-badge\">0 s\u1ef1 c\u1ed1</span>\n                    </div>\n                    <div class=\"hub-exceptions-list\" id=\"hub-exceptions-list\">\n                        <!-- S\u1ebd \u0111\u01b0\u1ee3c render \u0111\u1ed9ng qua JS -->\n                        <div class=\"text-center text-muted\" style=\"padding: 35px 15px;\">\n                            <i class=\"fa fa-check-circle text-success\" style=\"font-size: 28px; margin-bottom: 8px;\"></i>\n                            <p style=\"margin: 0; font-size: 13px;\">Kh\u00f4ng c\u00f3 s\u1ef1 c\u1ed1 ho\u1eb7c c\u1ea3nh b\u00e1o ngo\u1ea1i l\u1ec7 \u0111ang m\u1edf.</p>\n                        </div>\n                    </div>\n                </div>\n            </div>\n        </div>\n    </div>\n\n    <!-- TAB 3: TRADE COST & LANDED COST MANAGEMENT DASHBOARD -->\n    <div class=\"logistics-tab-pane\" id=\"tab-pane-trade-cost\">\n            <!-- 1. Top Control Bar (matching tc-tab-control-bar) -->\n            <div class=\"tc-tab-control-bar\">\n                <div class=\"tc-select-case-group\">\n                    <label for=\"tcd-case-selector\" class=\"tc-select-label\">\n                        <i class=\"fa fa-calculator\" style=\"color: #0284c7;\"></i> Ch\u1ecdn h\u1ed3 s\u01a1 Trade Case:\n                    </label>\n                    <div class=\"tc-select-wrapper\">\n                        <select id=\"tcd-case-selector\" class=\"form-control tc-case-select-dropdown\">\n                            <!-- Populated dynamically via API -->\n                        </select>\n                    </div>\n                </div>\n                <div class=\"tc-tab-control-actions\">\n                    <div class=\"hub-filter-tabs\" style=\"border: 1px solid #e2e8f0; border-radius: 6px; background: #ffffff; padding: 2px;\">\n                        <button class=\"hub-tab-btn active tcd-type-btn\" data-type=\"all\" title=\"Hi\u1ec3n th\u1ecb t\u1ea5t c\u1ea3 h\u1ed3 s\u01a1\">T\u1ea5t c\u1ea3</button>\n                        <button class=\"hub-tab-btn tcd-type-btn\" data-type=\"import\" title=\"Nh\u1eadp kh\u1ea9u (Landed Cost)\">Nh\u1eadp kh\u1ea9u</button>\n                        <button class=\"hub-tab-btn tcd-type-btn\" data-type=\"export\" title=\"Xu\u1ea5t kh\u1ea9u (Export Margin)\">Xu\u1ea5t kh\u1ea9u</button>\n                    </div>\n                    <button class=\"btn btn-default btn-sm\" id=\"tcd-btn-refresh\" title=\"L\u00e0m m\u1edbi\"><i class=\"fa fa-refresh\"></i> L\u00e0m m\u1edbi</button>\n                    <button class=\"btn btn-primary btn-sm hub-btn-sync\" id=\"tcd-btn-new-sheet\"><i class=\"fa fa-plus\"></i> L\u1eadp Cost Sheet</button>\n                </div>\n            </div>\n\n            <!-- 2. KPI Summary Grid (4 Cards matching Hub style) -->\n            <div class=\"hub-kpi-grid\">\n                <div class=\"hub-kpi-card kpi-total\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#475569\" stroke-width=\"2\">\n                            <rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"></rect>\n                            <line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"16\"></line>\n                            <line x1=\"8\" y1=\"12\" x2=\"16\" y2=\"12\"></line>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">Tr\u1ecb gi\u00e1 h\u00e0ng mua</div>\n                        <div class=\"kpi-value\" id=\"tcd-kpi-po-val\">$125,000.00</div>\n                        <div class=\"kpi-desc\">Tr\u1ecb gi\u00e1 tr\u00ean h\u1ee3p \u0111\u1ed3ng ngo\u1ea1i th\u01b0\u01a1ng</div>\n                    </div>\n                </div>\n\n                <div class=\"hub-kpi-card kpi-transit\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\">\n                            <path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"></path>\n                            <polyline points=\"14 2 14 8 20 8\"></polyline>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">Chi ph\u00ed d\u1ef1 to\u00e1n</div>\n                        <div class=\"kpi-value\" id=\"tcd-kpi-est-val\" style=\"color: #0284c7;\">$16,800.00</div>\n                        <div class=\"kpi-desc\">\u0110\u1ecbnh m\u1ee9c chi ph\u00ed logistics d\u1ef1 ki\u1ebfn</div>\n                    </div>\n                </div>\n\n                <div class=\"hub-kpi-card\">\n                    <div class=\"kpi-icon-wrap\" style=\"background-color: #ecfdf5;\">\n                        <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#059669\" stroke-width=\"2\">\n                            <line x1=\"12\" y1=\"1\" x2=\"12\" y2=\"23\"></line>\n                            <path d=\"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6\"></path>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">Chi ph\u00ed th\u1ef1c t\u1ebf</div>\n                        <div class=\"kpi-value\" id=\"tcd-kpi-act-val\" style=\"color: #059669;\">$18,350.00</div>\n                        <div class=\"kpi-desc\">T\u1ed5ng chi ph\u00ed theo h\u00f3a \u0111\u01a1n nh\u00e0 cung c\u1ea5p</div>\n                    </div>\n                </div>\n\n                <div class=\"hub-kpi-card kpi-delayed\">\n                    <div class=\"kpi-icon-wrap\">\n                        <svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#dc2626\" stroke-width=\"2\">\n                            <polyline points=\"23 6 13.5 15.5 8.5 10.5 1 18\"></polyline>\n                            <polyline points=\"17 6 23 6 23 12\"></polyline>\n                        </svg>\n                    </div>\n                    <div class=\"kpi-data\">\n                        <div class=\"kpi-label\">Ch\u00eanh l\u1ec7ch chi ph\u00ed</div>\n                        <div class=\"kpi-value\" id=\"tcd-kpi-var-val\" style=\"color: #dc2626;\">+$1,550.00 (+9.2%)</div>\n                        <div class=\"kpi-desc\" id=\"tcd-variance-caption\">So s\u00e1nh chi ph\u00ed th\u1ef1c t\u1ebf v\u1edbi d\u1ef1 to\u00e1n</div>\n                    </div>\n                </div>\n            </div>\n\n            <!-- 3. Split Section (65% / 35%) -->\n            <div class=\"hub-split-section\">\n                <!-- C\u1ed8T TR\u00c1I (65%): B\u1ea3ng K\u00ea Chi Ti\u1ebft 11 Kho\u1ea3n Chi Ph\u00ed & Custom Allocation Engine -->\n                <div class=\"hub-table-panel\">\n                    <div class=\"hub-card-header\">\n                        <div class=\"card-header-title\">\n                            <span class=\"header-icon\">\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\">\n                                    <rect x=\"2\" y=\"3\" width=\"20\" height=\"14\" rx=\"2\" ry=\"2\"></rect>\n                                    <line x1=\"8\" y1=\"21\" x2=\"16\" y2=\"21\"></line>\n                                    <line x1=\"12\" y1=\"17\" x2=\"12\" y2=\"21\"></line>\n                                </svg>\n                            </span>\n                            <span class=\"header-text\">B\u1ea3ng k\u00ea chi ti\u1ebft c\u00e1c kho\u1ea3n chi ph\u00ed logistics</span>\n                        </div>\n                        <div class=\"card-header-controls\">\n                            <span class=\"badge-status badge-in-transit\" id=\"tcd-status-badge\">\u0110ang \u0110\u1ed1i So\u00e1t</span>\n                        </div>\n                    </div>\n\n                    <div class=\"hub-table-wrapper\" style=\"max-height: 380px;\">\n                        <table class=\"table hub-data-table\">\n                            <thead>\n                                <tr>\n                                    <th>Lo\u1ea1i chi ph\u00ed</th>\n                                    <th>Nh\u00e0 Cung C\u1ea5p</th>\n                                    <th>S\u1ed1 H\u00f3a \u0110\u01a1n</th>\n                                    <th class=\"text-right\">D\u1ef1 To\u00e1n</th>\n                                    <th class=\"text-right\">Th\u1ef1c T\u1ebf</th>\n                                    <th class=\"text-right\">Ch\u00eanh L\u1ec7ch</th>\n                                    <th class=\"text-center\">Tr\u1ea1ng Th\u00e1i</th>\n                                </tr>\n                            </thead>\n                            <tbody id=\"tcd-cost-items-tbody\">\n                                <!-- Rendered dynamically -->\n                            </tbody>\n                        </table>\n                    </div>\n\n                    <!-- Custom Landed Cost Allocation Engine Card inside Panel -->\n                    <div style=\"border-top: 1px solid #e2e8f0; padding: 16px 18px; background: #ffffff;\">\n                        <div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;\">\n                            <div>\n                                <h4 style=\"margin: 0; font-size: 13.5px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px;\">\n                                    <i class=\"fa fa-sliders\" style=\"color: #0d9488;\"></i>\n                                    Ph\u00e2n b\u1ed5 chi ph\u00ed gi\u00e1 v\u1ed1n nh\u1eadp kho LCV\n                                </h4>\n                                <span style=\"font-size: 11.5px; color: #64748b;\">T\u1ef1 \u0111\u1ed9ng ph\u00e2n b\u1ed5 chi ph\u00ed v\u00e0o t\u1eebng m\u1eb7t h\u00e0ng trong Purchase Receipt theo chu\u1ea9n k\u1ebf to\u00e1n ERPNext</span>\n                            </div>\n                            <div style=\"display: flex; gap: 6px;\">\n                                <button class=\"btn btn-xs btn-default tcd-alloc-btn active\" data-rule=\"weight\"><i class=\"fa fa-balance-scale\"></i> Theo tr\u1ecdng l\u01b0\u1ee3ng</button>\n                                <button class=\"btn btn-xs btn-default tcd-alloc-btn\" data-rule=\"value\"><i class=\"fa fa-dollar\"></i> Theo tr\u1ecb gi\u00e1</button>\n                                <button class=\"btn btn-xs btn-default tcd-alloc-btn\" data-rule=\"qty\"><i class=\"fa fa-cubes\"></i> Theo s\u1ed1 l\u01b0\u1ee3ng</button>\n                                <button class=\"btn btn-xs btn-default tcd-alloc-btn\" data-rule=\"volume\"><i class=\"fa fa-cube\"></i> Theo th\u1ec3 t\u00edch CBM</button>\n                            </div>\n                        </div>\n\n                        <div class=\"table-responsive\" style=\"overflow-x: auto;\">\n                            <table class=\"table table-bordered hub-data-table\" style=\"font-size: 12px;\">\n                                <thead>\n                                    <tr style=\"background: #f8fafc;\">\n                                        <th>M\u1eb7t h\u00e0ng</th>\n                                        <th>Ch\u1ee9ng t\u1eeb PR</th>\n                                        <th class=\"text-right\">S\u1ed1 l\u01b0\u1ee3ng</th>\n                                        <th class=\"text-right\">\u0110\u01a1n gi\u00e1 g\u1ed1c</th>\n                                        <th class=\"text-right\">Ph\u00ed ph\u00e2n b\u1ed5</th>\n                                        <th class=\"text-right\">Gi\u00e1 v\u1ed1n sau PB</th>\n                                        <th class=\"text-right\">% t\u0103ng</th>\n                                    </tr>\n                                </thead>\n                                <tbody id=\"tcd-allocation-tbody\">\n                                    <!-- Rendered dynamically -->\n                                </tbody>\n                            </table>\n                        </div>\n\n                        <div style=\"display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e2e8f0; font-size: 12px; flex-wrap: wrap; gap: 8px;\">\n                            <span id=\"tcd-allocation-status\" role=\"status\" style=\"color: #475569; font-weight: 600;\">\u0110ang ki\u1ec3m tra \u0111i\u1ec1u ki\u1ec7n ph\u00e2n b\u1ed5\u2026</span>\n                            <button class=\"btn btn-xs btn-primary hub-btn-sync\" id=\"tcd-btn-apply-lcv\"><i class=\"fa fa-check\"></i> T\u1ea1o / c\u1eadp nh\u1eadt LCV nh\u00e1p</button>\n                        </div>\n                    </div>\n                </div>\n\n                <!-- C\u1ed8T PH\u1ea2I (35%): Audit, LCV Sync, Export Margin -->\n                <div class=\"hub-exceptions-panel\">\n                    <!-- 1. Audit & Anomaly Detection -->\n                    <div class=\"hub-card-header\">\n                        <div class=\"card-header-title\">\n                            <span class=\"header-icon\">\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#d97706\" stroke-width=\"2\">\n                                    <path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"></path>\n                                    <line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"></line>\n                                    <line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"></line>\n                                </svg>\n                            </span>\n                            <span class=\"header-text\">Ki\u1ec3m to\u00e1n & r\u1ee7i ro chi ph\u00ed</span>\n                        </div>\n                        <span class=\"badge-status badge-stale\" id=\"tcd-audit-badge\">1 L\u01b0u \u00fd</span>\n                    </div>\n                    <div class=\"hub-exceptions-list\" id=\"tcd-audit-list\">\n                        <!-- Duplicate Check -->\n                        <div class=\"hub-exception-card\" style=\"border-left: 4px solid #10b981;\">\n                            <div class=\"exception-card-header\">\n                                <span class=\"exception-title\" style=\"color: #047857;\"><i class=\"fa fa-check\"></i> Ki\u1ec3m tra tr\u00f9ng l\u1eb7p h\u00f3a \u0111\u01a1n</span>\n                                <span class=\"delay-tag-ontime\">H\u1ee3p l\u1ec7</span>\n                            </div>\n                            <div class=\"exception-card-body\">Kh\u00f4ng ph\u00e1t hi\u1ec7n h\u00f3a \u0111\u01a1n tr\u00f9ng l\u1eb7p s\u1ed1 ch\u1ee9ng t\u1eeb ho\u1eb7c nh\u00e0 cung c\u1ea5p.</div>\n                        </div>\n\n                        <!-- Missing Critical Cost Check -->\n                        <div class=\"hub-exception-card warning\">\n                            <div class=\"exception-card-header\">\n                                <span class=\"exception-title\" style=\"color: #b45309;\"><i class=\"fa fa-exclamation-triangle\"></i> Ki\u1ec3m tra thi\u1ebfu chi ph\u00ed tr\u1ecdng y\u1ebfu</span>\n                                <span class=\"delay-tag-positive\">C\u1ea7n r\u00e0 so\u00e1t</span>\n                            </div>\n                            <div class=\"exception-card-body\">Ch\u01b0a nh\u1eadn h\u00f3a \u0111\u01a1n n\u00e2ng h\u1ea1 c\u1ea3ng \u0111\u00edch (Port Handling D/O). C\u1ea7n li\u00ean h\u1ec7 \u0111\u1ea1i l\u00fd h\u00e3ng t\u00e0u tr\u01b0\u1edbc ng\u00e0y 14/10.</div>\n                        </div>\n\n                        <!-- Wrong-case Check -->\n                        <div class=\"hub-exception-card\" style=\"border-left: 4px solid #10b981;\">\n                            <div class=\"exception-card-header\">\n                                <span class=\"exception-title\" style=\"color: #047857;\"><i class=\"fa fa-check\"></i> Ki\u1ec3m tra g\u1eafn \u0111\u00fang Trade Case</span>\n                                <span class=\"delay-tag-ontime\">Kh\u1edbp 100%</span>\n                            </div>\n                            <div class=\"exception-card-body\">T\u1ea5t c\u1ea3 6 h\u00f3a \u0111\u01a1n d\u1ecbch v\u1ee5 \u0111\u1ec1u tham chi\u1ebfu ch\u00ednh x\u00e1c s\u1ed1 PO-2026-0042 v\u00e0 Trade Case IMP-2026-001.</div>\n                        </div>\n                    </div>\n\n                    <!-- 2. ERPNext Landed Cost Voucher Status Card -->\n                    <div id=\"tcd-lcv-card\" style=\"border-top: 1px solid #e2e8f0; padding: 14px 16px; background: #ffffff;\">\n                        <div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;\">\n                            <span style=\"font-size: 12.5px; font-weight: 700; color: #0f172a;\"><i class=\"fa fa-link\" style=\"color: #0284c7;\"></i> ERPNext Landed Cost Voucher</span>\n                            <span class=\"tc-badge-erp submitted\" id=\"tcd-lcv-badge\">LCV-2026-0004</span>\n                        </div>\n                        <div style=\"font-size: 11.5px; color: #64748b; line-height: 1.45; margin-bottom: 10px;\">\n                            D\u1eef li\u1ec7u ph\u00e2n b\u1ed5 \u0111\u01b0\u1ee3c ghi nh\u1eadn t\u1ef1 \u0111\u1ed9ng v\u00e0o ch\u1ee9ng t\u1eeb ti\u00eau chu\u1ea9n c\u1ee7a ERPNext, c\u1eadp nh\u1eadt tr\u1ef1c ti\u1ebfp v\u00e0o \u0111\u1ecbnh gi\u00e1 t\u1ed3n kho v\u00e0 gi\u00e1 v\u1ed1n h\u00e0ng b\u00e1n.\n                        </div>\n                        <div style=\"display: flex; gap: 8px;\">\n                            <a href=\"/app/landed-cost-voucher\" class=\"btn btn-default btn-xs\" style=\"flex: 1; text-align: center;\"><i class=\"fa fa-external-link\"></i> M\u1edf LCV ERPNext</a>\n                        </div>\n                    </div>\n\n                    <!-- 3. Export Profitability Card -->\n                    <div id=\"tcd-export-profitability-box\" style=\"border-top: 1px solid #e2e8f0; padding: 14px 16px; background: #ffffff;\">\n                        <div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;\">\n                            <span style=\"font-size: 12.5px; font-weight: 700; color: #0f172a;\"><i class=\"fa fa-bar-chart\" style=\"color: #059669;\"></i> Hi\u1ec7u qu\u1ea3 l\u00f4 xu\u1ea5t kh\u1ea9u</span>\n                            <span class=\"delay-tag-ontime\">+24.3% Bi\u00ean L\u1ee3i Nhu\u1eadn</span>\n                        </div>\n                        <table class=\"table tc-table\" style=\"margin-bottom: 0;\">\n                            <tr>\n                                <td class=\"label-col\">Doanh thu xu\u1ea5t kh\u1ea9u:</td>\n                                <td class=\"val-col text-right\">$65,000.00</td>\n                            </tr>\n                            <tr>\n                                <td class=\"label-col\">Gi\u00e1 v\u1ed1n h\u00e0ng b\u00e1n:</td>\n                                <td class=\"val-col text-right\">$45,000.00</td>\n                            </tr>\n                            <tr>\n                                <td class=\"label-col\">Chi ph\u00ed logistics xu\u1ea5t kh\u1ea9u:</td>\n                                <td class=\"val-col text-right\">$4,200.00</td>\n                            </tr>\n                            <tr style=\"border-top: 1px solid #e2e8f0; font-weight: 700;\">\n                                <td class=\"label-col\" style=\"color: #059669;\">L\u1ee3i nhu\u1eadn g\u1ed9p th\u1ef1c t\u1ebf:</td>\n                                <td class=\"val-col text-right\" style=\"color: #059669; font-size: 13.5px;\">$15,800.00</td>\n                            </tr>\n                        </table>\n                    </div>\n                </div>\n            </div>\n        </div>\n\n                <!-- TAB 4: LOGISTICS AI COPILOT WORKSPACE (MODERN GEMINI/CLAUDE/CHATGPT STYLE) -->\n        <div class=\"logistics-tab-pane\" id=\"tab-pane-ai-copilot\">\n            <div class=\"lw-copilot-container\">\n                <!-- Left: Modern Chat Sessions Sidebar (Collapsible) -->\n                <aside class=\"lw-copilot-sessions-panel\">\n                    <div class=\"lw-copilot-sessions-header\">\n                        <button id=\"copilot-btn-new-chat\" class=\"lw-btn-new-chat\" title=\"T\u1ea1o cu\u1ed9c h\u1ed9i tho\u1ea1i m\u1edbi\">\n                            <svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                <line x1=\"12\" y1=\"5\" x2=\"12\" y2=\"19\"></line>\n                                <line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line>\n                            </svg>\n                            <span>Cu\u1ed9c h\u1ed9i tho\u1ea1i m\u1edbi</span>\n                        </button>\n                    </div>\n                    <div class=\"lw-copilot-search-wrap\">\n                        <svg class=\"lw-copilot-search-icon\" width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#94a3b8\" stroke-width=\"2\">\n                            <circle cx=\"11\" cy=\"11\" r=\"8\"></circle>\n                            <line x1=\"21\" y1=\"21\" x2=\"16.65\" y2=\"16.65\"></line>\n                        </svg>\n                        <input type=\"text\" id=\"copilot-session-search\" class=\"form-control lw-copilot-search-input\" placeholder=\"T\u00ecm ki\u1ebfm h\u1ed9i tho\u1ea1i...\">\n                    </div>\n                    <div class=\"lw-copilot-sessions-list\" id=\"copilot-sessions-list\">\n                        <div class=\"lw-session-group-title\">G\u1ea7n \u0111\u00e2y</div>\n                        <div class=\"lw-session-item active\" data-prompt=\"Ph\u00e2n t\u00edch chi ti\u1ebft nguy\u00ean nh\u00e2n sai l\u1ec7ch chi ph\u00ed th\u1ef1c t\u1ebf so v\u1edbi ng\u00e2n s\u00e1ch d\u1ef1 to\u00e1n c\u1ee7a h\u1ed3 s\u01a1 IMP-2026-001\">\n                            <svg class=\"lw-session-icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\n                                <path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>\n                            </svg>\n                            <div class=\"lw-session-info\">\n                                <span class=\"lw-session-title\">Ph\u00e2n t\u00edch sai l\u1ec7ch chi ph\u00ed IMP-2026-001</span>\n                                <span class=\"lw-session-time\">10:45 AM</span>\n                            </div>\n                        </div>\n                        <div class=\"lw-session-item\" data-prompt=\"Cho bi\u1ebft t\u1ecda \u0111\u1ed9 AIS hi\u1ec7n t\u1ea1i, v\u1eadn t\u1ed1c h\u1ea3i l\u00fd v\u00e0 d\u1ef1 b\u00e1o th\u1eddi gian c\u1eadp c\u1ea3ng \u0110\u00e0 N\u1eb5ng c\u1ee7a t\u00e0u Maersk Mc-Kinney Moller\">\n                            <svg class=\"lw-session-icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\n                                <path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>\n                            </svg>\n                            <div class=\"lw-session-info\">\n                                <span class=\"lw-session-title\">Tra c\u1ee9u l\u1ecbch t\u00e0u Maersk Mc-Kinney</span>\n                                <span class=\"lw-session-time\">09:12 AM</span>\n                            </div>\n                        </div>\n                        <div class=\"lw-session-item\" data-prompt=\"Theo Th\u00f4ng t\u01b0 85/2026/TT-BTC, m\u00e1y m\u00f3c thi\u1ebft b\u1ecb th\u00e1o r\u1eddi ho\u1eb7c ch\u01b0a l\u1eafp r\u00e1p \u0111\u01b0\u1ee3c ph\u00e2n lo\u1ea1i theo quy t\u1eafc n\u00e0o v\u00e0 th\u1ee7 t\u1ee5c tr\u1eeb l\u00f9i ra sao?\">\n                            <svg class=\"lw-session-icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\n                                <path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>\n                            </svg>\n                            <div class=\"lw-session-info\">\n                                <span class=\"lw-session-title\">Th\u00f4ng t\u01b0 85/2026 m\u00e1y m\u00f3c th\u00e1o r\u1eddi</span>\n                                <span class=\"lw-session-time\">14 Oct</span>\n                            </div>\n                        </div>\n                    </div>\n                    <!-- Bottom Knowledge Corpus Badge -->\n                    <div class=\"lw-copilot-sidebar-footer\">\n                        <a href=\"/app/rag-knowledge-base#knowledge\" class=\"lw-kb-status-link\" title=\"Xem Kho tri th\u1ee9c RAG\">\n                            <span class=\"lw-status-indicator-dot\"></span>\n                            <span class=\"lw-status-text\" id=\"copilot-rag-status-text\"><strong>RAG Corpus:</strong> \u0110ang k\u1ebft n\u1ed1i...</span>\n                        </a>\n                    </div>\n                </aside>\n\n                <!-- Right: Modern Chat Conversation Canvas -->\n                <main class=\"lw-copilot-chat-workspace\">\n                    <!-- Modern Clean Header Bar -->\n                    <div class=\"lw-copilot-chat-header\">\n                        <div class=\"lw-copilot-title-group\">\n                            <div class=\"lw-copilot-avatar\">\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                    <polygon points=\"13 2 3 14 12 14 11 22 21 10 12 10 13 2\"></polygon>\n                                </svg>\n                            </div>\n                            <div>\n                                <div class=\"lw-model-badge\">\n                                    <span class=\"lw-model-name\">Logistics AI Copilot</span>\n                                    <span class=\"lw-model-tag\">v2.4 \u2022 Hybrid RAG</span>\n                                </div>\n                            </div>\n                        </div>\n                        <div class=\"lw-copilot-actions\">\n                            <div class=\"tc-select-case-group\" style=\"margin: 0; display: flex; align-items: center; gap: 6px;\">\n                                <span style=\"font-size: 12px; font-weight: 600; color: #64748b;\">H\u1ed3 s\u01a1:</span>\n                                <select id=\"copilot-context-case\" class=\"form-control tc-case-select-dropdown\" style=\"height: 32px; font-size: 12px; min-width: 160px; border-radius: 6px;\">\n                                    <!-- Populated dynamically via API -->\n                                </select>\n                            </div>\n                            <button class=\"btn btn-default btn-xs\" id=\"copilot-btn-clear\" title=\"X\u00f3a m\u00e0n h\u00ecnh tr\u00f2 chuy\u1ec7n\" style=\"border-radius: 6px; padding: 5px 10px;\">\n                                <i class=\"fa fa-trash-o\"></i> X\u00f3a\n                            </button>\n                        </div>\n                    </div>\n\n                    <!-- Messages stream thread -->\n                    <div class=\"lw-copilot-messages-thread\" id=\"copilot-messages-thread\">\n                        <!-- Welcome hero banner with ChatGPT/Claude style prompt cards -->\n                        <div class=\"lw-copilot-welcome-box\">\n                            <div class=\"lw-welcome-hero-badge\">\n                                <svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                    <path d=\"M12 2L2 7l10 5 10-5-10-5z\"></path>\n                                    <path d=\"M2 17l10 5 10-5\"></path>\n                                    <path d=\"M2 12l10 5 10-5\"></path>\n                                </svg>\n                            </div>\n                            <h3 class=\"lw-welcome-title\">Tr\u1ee3 L\u00fd AI Nghi\u1ec7p V\u1ee5 Logistics & Ngo\u1ea1i Th\u01b0\u01a1ng</h3>\n                            <p class=\"lw-welcome-sub\">\n                                K\u1ebft n\u1ed1i d\u1eef li\u1ec7u th\u1eddi gian th\u1ef1c t\u1eeb Bi\u1ec3u thu\u1ebf XNK, Th\u00f4ng t\u01b0 85/2026/TT-BTC, V\u1eadn \u0111\u01a1n DCSA v\u00e0 Ph\u00e2n b\u1ed5 Landed Cost ERPNext.\n                            </p>\n                            <div class=\"lw-starter-cards-grid\">\n                                <div class=\"lw-starter-card\" data-prompt=\"Theo Th\u00f4ng t\u01b0 85/2026/TT-BTC, m\u00e1y m\u00f3c thi\u1ebft b\u1ecb th\u00e1o r\u1eddi ho\u1eb7c ch\u01b0a l\u1eafp r\u00e1p \u0111\u01b0\u1ee3c ph\u00e2n lo\u1ea1i theo quy t\u1eafc n\u00e0o v\u00e0 th\u1ee7 t\u1ee5c tr\u1eeb l\u00f9i ra sao?\">\n                                    <div class=\"lw-card-icon icon-blue\">\n                                        <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"></path><polyline points=\"14 2 14 8 20 8\"></polyline><line x1=\"16\" y1=\"13\" x2=\"8\" y2=\"13\"></line><line x1=\"16\" y1=\"17\" x2=\"8\" y2=\"17\"></line><polyline points=\"10 9 9 9 8 9\"></polyline></svg>\n                                    </div>\n                                    <div class=\"lw-card-title\">Th\u00f4ng t\u01b0 85/2026/TT-BTC & GIR 2(a)</div>\n                                    <div class=\"lw-card-desc\">Quy t\u1eafc ph\u00e2n lo\u1ea1i m\u00e1y m\u00f3c th\u00e1o r\u1eddi v\u00e0 th\u1ee7 t\u1ee5c phi\u1ebfu tr\u1eeb l\u00f9i linh ki\u1ec7n.</div>\n                                </div>\n\n                                <div class=\"lw-starter-card\" data-prompt=\"Ph\u00e2n t\u00edch chi ti\u1ebft nguy\u00ean nh\u00e2n sai l\u1ec7ch chi ph\u00ed th\u1ef1c t\u1ebf so v\u1edbi ng\u00e2n s\u00e1ch d\u1ef1 to\u00e1n c\u1ee7a h\u1ed3 s\u01a1 IMP-2026-001\">\n                                    <div class=\"lw-card-icon icon-emerald\">\n                                        <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><line x1=\"12\" y1=\"1\" x2=\"12\" y2=\"23\"></line><path d=\"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6\"></path></svg>\n                                    </div>\n                                    <div class=\"lw-card-title\">Ph\u00e2n t\u00edch sai l\u1ec7ch Landed Cost</div>\n                                    <div class=\"lw-card-desc\">Ki\u1ec3m tra ch\u00eanh l\u1ec7ch chi ph\u00ed th\u1ef1c t\u1ebf vs d\u1ef1 to\u00e1n l\u00f4 h\u00e0ng IMP-2026-001 (+9.2%).</div>\n                                </div>\n\n                                <div class=\"lw-starter-card\" data-prompt=\"Cho bi\u1ebft t\u1ecda \u0111\u1ed9 AIS hi\u1ec7n t\u1ea1i, v\u1eadn t\u1ed1c h\u1ea3i l\u00fd v\u00e0 d\u1ef1 b\u00e1o th\u1eddi gian c\u1eadp c\u1ea3ng \u0110\u00e0 N\u1eb5ng c\u1ee7a t\u00e0u Maersk Mc-Kinney Moller\">\n                                    <div class=\"lw-card-icon icon-cyan\">\n                                        <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"></polygon></svg>\n                                    </div>\n                                    <div class=\"lw-card-title\">Theo d\u00f5i t\u00e0u Maersk v\u1ec1 \u0110\u00e0 N\u1eb5ng</div>\n                                    <div class=\"lw-card-desc\">T\u1ecda \u0111\u1ed9 AIS th\u1ef1c t\u1ebf, v\u1eadn t\u1ed1c h\u1ea3i l\u00fd v\u00e0 d\u1ef1 b\u00e1o th\u1eddi gian c\u1eadp c\u1ea3ng Ti\u00ean Sa.</div>\n                                </div>\n\n                                <div class=\"lw-starter-card\" data-prompt=\"Gi\u1ea3i th\u00edch Ch\u00fa gi\u1ea3i 4 v\u00e0 5 Ph\u1ea7n XVI v\u1ec1 ph\u00e2n lo\u1ea1i t\u1ed5 h\u1ee3p thi\u1ebft b\u1ecb m\u00e1y m\u00f3c li\u00ean k\u1ebft ch\u1ee9c n\u0103ng\">\n                                    <div class=\"lw-card-icon icon-amber\">\n                                        <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"></path><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"></path></svg>\n                                    </div>\n                                    <div class=\"lw-card-title\">Ch\u00fa gi\u1ea3i Ph\u1ea7n XVI & Bi\u1ec3u thu\u1ebf</div>\n                                    <div class=\"lw-card-desc\">Ch\u00fa gi\u1ea3i 4 & 5 Ph\u1ea7n XVI v\u1ec1 t\u1ed5 h\u1ee3p thi\u1ebft b\u1ecb v\u00e0 quy tr\u00ecnh tr\u1eeb l\u00f9i h\u1ea3i quan.</div>\n                                </div>\n                            </div>\n                        </div>\n\n                        <!-- Chat Messages List -->\n                        <div id=\"copilot-chat-history\"></div>\n                    </div>\n\n                    <!-- Modern Claude/ChatGPT style bottom floating input box -->\n                    <div class=\"lw-copilot-input-area\">\n                        <div class=\"lw-copilot-input-box\">\n                            <textarea id=\"copilot-input-textarea\" class=\"lw-copilot-textarea\" placeholder=\"H\u1ecfi AI Copilot v\u1ec1 Th\u00f4ng t\u01b0 85, ph\u00e2n b\u1ed5 gi\u00e1 v\u1ed1n, h\u00e0nh tr\u00ecnh t\u00e0u... (Enter g\u1eedi, Shift+Enter xu\u1ed1ng d\u00f2ng)\" rows=\"1\"></textarea>\n                            <button id=\"copilot-btn-send\" class=\"lw-copilot-send-btn\" title=\"G\u1eedi c\u00e2u h\u1ecfi\" disabled>\n                                <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                    <line x1=\"12\" y1=\"19\" x2=\"12\" y2=\"5\"></line>\n                                    <polyline points=\"5 12 12 5 19 12\"></polyline>\n                                </svg>\n                            </button>\n                        </div>\n                    </div>\n                </main>\n            </div>\n        </div>\n    </div>\n</div>";
 // Copyright (c) 2026, Logistics Wizard and contributors
 // For license information, please see license.txt
 
@@ -78,14 +78,17 @@ class UnifiedLogisticsHub {
             this.wrapper.shipment_tracking_hub.page.set_title(titles[targetKey] || titles.executive);
         }
 
-        // 5. Trigger sub-controller logic
+        // 5. Trigger sub-controller logic lazily for the active tab only
         if (targetKey === 'executive') {
             if (this.executiveDashboard) {
                 this.executiveDashboard.load_data();
             }
         } else if (targetKey === 'tracking') {
             if (this.trackingHub) {
-                if (this.trackingHub && this.trackingHub.map) {
+                if (typeof this.trackingHub.ensure_init === 'function') {
+                    this.trackingHub.ensure_init();
+                }
+                if (this.trackingHub.map) {
                     setTimeout(() => {
                         this.trackingHub.map.invalidateSize();
                     }, 150);
@@ -103,7 +106,9 @@ class UnifiedLogisticsHub {
             }
         } else if (targetKey === 'overview') {
             if (this.overviewController) {
-                if (options.case_id) {
+                if (!this.overviewController._initialized) {
+                    this.overviewController.init(options.case_id || this.currentCaseId || '');
+                } else if (options.case_id) {
                     this.overviewController.load_case(options.case_id);
                 } else if (!this.overviewController.currentData) {
                     this.overviewController.load_case(this.currentCaseId || '');
@@ -111,6 +116,9 @@ class UnifiedLogisticsHub {
             }
         } else if (targetKey === 'cost') {
             if (this.tradeCostDashboard) {
+                if (typeof this.tradeCostDashboard.ensure_init === 'function') {
+                    this.tradeCostDashboard.ensure_init();
+                }
                 let savedId = '';
                 if (typeof window !== 'undefined' && window.sessionStorage) {
                     try { savedId = window.sessionStorage.getItem('lw_active_case_id') || ''; } catch (_) {}
@@ -120,6 +128,10 @@ class UnifiedLogisticsHub {
             }
         } else if (targetKey === 'copilot') {
             if (this.aiCopilot) {
+                if (!this.aiCopilot._initialized) {
+                    this.aiCopilot._initialized = true;
+                    this.aiCopilot.init();
+                }
                 let savedId = '';
                 if (typeof window !== 'undefined' && window.sessionStorage) {
                     try { savedId = window.sessionStorage.getItem('lw_active_case_id') || ''; } catch (_) {}
@@ -214,10 +226,6 @@ function init_logistics_hub_page(pageName, defaultTab, wrapper) {
         };
 
         setup_logistics_hub_tabs(wrapper);
-        wrapper.executive_dashboard.init();
-        wrapper.trade_case_overview.init();
-        wrapper.trade_cost_dashboard.init();
-        wrapper.logistics_ai_copilot.init();
         if (typeof window !== 'undefined' && window.initLogisticsAIWidget) {
             window.initLogisticsAIWidget();
         }
@@ -310,7 +318,7 @@ class ExecutiveDashboardController {
     constructor(wrapper) {
         this.wrapper = wrapper;
         this.data = null;
-        this.currentTimeRange = '30d';
+        this.currentTimeRange = 'all';
         this.bind_events();
     }
 
@@ -318,12 +326,27 @@ class ExecutiveDashboardController {
         return this.wrapper ? $(this.wrapper).find(selector) : $(selector);
     }
 
+    is_manager() {
+        if (typeof frappe === 'undefined') return false;
+        if (frappe.session && frappe.session.user === 'Administrator') return true;
+        if (Array.isArray(frappe.user_roles) && (frappe.user_roles.includes('System Manager') || frappe.user_roles.includes('Logistics Manager'))) return true;
+        if (frappe.user && typeof frappe.user.has_role === 'function' && (frappe.user.has_role('System Manager') || frappe.user.has_role('Logistics Manager'))) return true;
+        return false;
+    }
+
     bind_events() {
         const self = this;
         const $scope = this.wrapper ? $(this.wrapper) : $(document);
+        $scope.find('#exec-btn-workload-sla').toggle(this.is_manager());
+
         $scope.off('click.execDash', '#exec-btn-refresh').on('click.execDash', '#exec-btn-refresh', function (e) {
             e.preventDefault();
             self.load_data();
+        });
+
+        $scope.off('click.execDash', '#exec-btn-workload-sla').on('click.execDash', '#exec-btn-workload-sla', function (e) {
+            e.preventDefault();
+            self.open_workload_sla_modal();
         });
 
         $scope.off('change.execDash', '#exec-time-range').on('change.execDash', '#exec-time-range', function () {
@@ -366,20 +389,216 @@ class ExecutiveDashboardController {
             }
         });
 
+        // Clicking on Priority Watchlist row/button opens Trade Case Overview directly
+        $scope.off('click.execDash', '.exec-priority-open-btn').on('click.execDash', '.exec-priority-open-btn', function (e) {
+            e.preventDefault();
+            const caseId = $(this).attr('data-case') || '';
+            if (!caseId) return;
+            if (typeof frappe !== 'undefined' && frappe.set_route) {
+                frappe.route_options = { case_id: caseId, tab: 'overview' };
+                frappe.set_route('trade-case-overview');
+            } else if (self.wrapper && self.wrapper.unifiedHub) {
+                self.wrapper.unifiedHub.switch_tab('overview', { case_id: caseId });
+            }
+        });
+
+        // Clicking on Bottleneck Pills opens corresponding filtered list or page
+        $scope.off('click.execDash', '.exec-bottleneck-pill').on('click.execDash', '.exec-bottleneck-pill', function (e) {
+            e.preventDefault();
+            const target = $(this).attr('data-target') || '';
+            if (typeof frappe === 'undefined' || !frappe.set_route) return;
+            if (target === 'missing-docs') {
+                frappe.route_options = { status: ['in', ['Missing', 'Expired']], is_mandatory: 1 };
+                frappe.set_route('List', 'Trade Document');
+            } else if (target === 'customs') {
+                frappe.route_options = { workflow_status: ['in', ['Declared', 'Processing', 'Rejected']] };
+                frappe.set_route('List', 'Customs Declaration');
+            } else if (target === 'stale') {
+                frappe.set_route('shipment-tracking-hub');
+            } else if (target === 'lcv') {
+                frappe.route_options = { cost_finalization_status: ['not in', ['ALLOCATED', 'FINALIZED']] };
+                frappe.set_route('List', 'Trade Cost Sheet');
+            } else if (target === 'warehouse') {
+                frappe.route_options = { discrepancy_alert: 1 };
+                frappe.set_route('List', 'Trade Warehouse Receipt');
+            } else if (target === 'actions') {
+                frappe.route_options = { status: ['in', ['Open', 'In Progress']] };
+                frappe.set_route('List', 'Trade Action Item');
+            }
+        });
+
+        // Clicking on Health Legend items filters Trade Case list
+        $scope.off('click.execDash', '.exec-legend-filter').on('click.execDash', '.exec-legend-filter', function (e) {
+            e.preventDefault();
+            const healthVal = $(this).attr('data-health') || '';
+            if (healthVal && typeof frappe !== 'undefined' && frappe.set_route) {
+                frappe.route_options = { overall_health: healthVal };
+                frappe.set_route('List', 'Trade Case');
+            }
+        });
+
         // Clicking on a pipeline step opens filtered Trade Case list for that operational gate
         $scope.off('click.execDash', '.pipeline-step').on('click.execDash', '.pipeline-step', function (e) {
             e.preventDefault();
             const stepKey = $(this).attr('data-step') || $(this).data('step');
             const STAGE_MAP = {
-                order: ['PO'],
+                order: ['PO', 'SO'],
                 booking: ['Booking', 'Export Port'],
                 transit: ['In Transit'],
                 customs: ['Import Port', 'Customs'],
-                delivery: ['Warehouse', 'Cost Finalization', 'Closed']
+                delivery: ['Warehouse', 'Cost Finalization']
             };
             const stages = STAGE_MAP[stepKey];
             if (stages && typeof frappe !== 'undefined' && frappe.set_route) {
-                frappe.set_route('List', 'Trade Case', { current_stage: ['in', stages] });
+                frappe.route_options = { current_stage: ['in', stages], status: ['not in', ['Closed', 'Cancelled', 'Completed']] };
+                frappe.set_route('List', 'Trade Case');
+            }
+        });
+    }
+
+    open_workload_sla_modal() {
+        const esc = v => frappe.utils.escape_html(String(v == null ? '' : v));
+        const DEPT_LABEL = { Logistics: 'Điều vận', Customs: 'Hải quan', Warehouse: 'Kho vận', Accounting: 'Kế toán', Operations: 'Vận hành', Management: 'Quản lý', Procurement: 'Mua hàng' };
+        const mapDept = v => DEPT_LABEL[v] || v || '';
+        const mapOwner = v => (!v || v === 'Unassigned') ? 'Chưa phân công' : v;
+        frappe.call({
+            method: 'logistics_wizard.exception_engine.api.get_admin_workload_sla',
+            freeze: true,
+            freeze_message: __('Đang tổng hợp Workload & SLA nhân sự...'),
+            callback: function (r) {
+                const res = r && r.message;
+                if (!res || res.success === false) {
+                    frappe.msgprint(esc((res && res.error) || 'Không tải được dữ liệu Workload & SLA.'));
+                    return;
+                }
+                const s = res.summary || {};
+                const wRows = (res.workload || []).map(row => `<tr>
+                    <td>
+                        <strong style="color:#0f172a;">${esc(row.display_name)}</strong>
+                        <div class="text-muted" style="font-size:11px;">${esc((row.departments || []).map(mapDept).join(', ') || 'Điều vận')}</div>
+                    </td>
+                    <td class="text-right" style="font-variant-numeric:tabular-nums;">${Number(row.open_actions || 0)}</td>
+                    <td class="text-right"><span class="lw-sla-pill ${row.overdue_actions ? 'danger' : 'neutral'}">${Number(row.overdue_actions || 0)}</span></td>
+                    <td class="text-right" style="font-variant-numeric:tabular-nums;">${Number(row.open_exceptions || 0)} <span class="text-muted" style="font-size:11px;">(${Number(row.critical_exceptions || 0)} Nghiêm trọng)</span></td>
+                    <td class="text-right"><span class="lw-sla-pill ${row.overdue_exceptions ? 'danger' : 'neutral'}">${Number(row.overdue_exceptions || 0)}</span></td>
+                </tr>`).join('') || '<tr><td colspan="5" class="text-muted text-center" style="padding:14px;">Không có việc hoặc sự cố tồn đọng.</td></tr>';
+
+                const allOverdue = (res.overdue_items || []).slice(0, 30);
+                const actionCount = allOverdue.filter(o => String(o.kind) === 'Action').length;
+                const excCount = allOverdue.filter(o => String(o.kind) === 'Exception').length;
+                const oRowsHtml = allOverdue.map(o => {
+                    const isAction = String(o.kind) === 'Action';
+                    const kindCls = isAction ? 'action' : 'exception';
+                    const kindLabel = isAction ? 'Công việc' : 'Sự cố';
+                    return `<tr class="lw-sla-overdue-row" data-kind="${esc(o.kind || '')}">
+                        <td style="white-space:nowrap;"><span class="lw-sla-kind-badge ${kindCls}">${esc(kindLabel)}</span></td>
+                        <td style="white-space:nowrap;"><strong style="color:#0284c7;">${esc(o.case_id || '--')}</strong></td>
+                        <td style="min-width:260px;">${esc(o.title || '')}</td>
+                        <td style="white-space:nowrap;color:#334155;">${esc(mapOwner(o.owner))}</td>
+                        <td style="white-space:nowrap;color:#b91c1c;font-weight:600;font-variant-numeric:tabular-nums;">${esc(o.due_date || '--')}</td>
+                        <td style="text-align:right;white-space:nowrap;">
+                            <a href="${esc(o.deep_link || '#')}" class="btn btn-xs btn-default lw-sla-open-link">Mở &rarr;</a>
+                        </td>
+                    </tr>`;
+                }).join('');
+
+                const kpiHtml = `
+                    <div class="lw-sla-kpi-grid">
+                        <div class="lw-sla-kpi-card">
+                            <span class="lw-sla-kpi-label">Công việc đang mở</span>
+                            <span class="lw-sla-kpi-val">${Number(s.total_open_actions || 0)}</span>
+                        </div>
+                        <div class="lw-sla-kpi-card ${Number(s.total_overdue_actions || 0) > 0 ? 'is-danger' : ''}">
+                            <span class="lw-sla-kpi-label">Công việc quá hạn</span>
+                            <span class="lw-sla-kpi-val">${Number(s.total_overdue_actions || 0)}</span>
+                        </div>
+                        <div class="lw-sla-kpi-card">
+                            <span class="lw-sla-kpi-label">Sự cố đang mở</span>
+                            <span class="lw-sla-kpi-val">${Number(s.total_open_exceptions || 0)}</span>
+                        </div>
+                        <div class="lw-sla-kpi-card ${Number(s.total_overdue_exceptions || 0) > 0 ? 'is-danger' : ''}">
+                            <span class="lw-sla-kpi-label">Sự cố quá hạn / Nghiêm trọng</span>
+                            <span class="lw-sla-kpi-val">${Number(s.total_overdue_exceptions || 0)} <small>/ ${Number(s.total_critical_exceptions || 0)} NT</small></span>
+                        </div>
+                    </div>
+                `;
+
+                const overdueSectionHtml = allOverdue.length ? `
+                    <div class="lw-sla-section-head">
+                        <div>
+                            <h6 style="margin:0;font-weight:700;color:#0f172a;">Danh sách quá hạn cần xử lý ngay (${allOverdue.length})</h6>
+                            <span class="text-muted" style="font-size:11.5px;">Hiển thị tối đa 30 đầu mục ưu tiên quá hạn theo ngày đến hạn</span>
+                        </div>
+                        <div class="lw-sla-filter-group">
+                            <button type="button" class="btn btn-xs btn-default lw-sla-filter-btn active" data-kind="all">Tất cả (${allOverdue.length})</button>
+                            <button type="button" class="btn btn-xs btn-default lw-sla-filter-btn" data-kind="Action">Công việc (${actionCount})</button>
+                            <button type="button" class="btn btn-xs btn-default lw-sla-filter-btn" data-kind="Exception">Sự cố (${excCount})</button>
+                        </div>
+                    </div>
+                    <div class="lw-sla-overdue-wrap">
+                        <table class="lw-sla-table lw-sla-overdue-table">
+                            <thead>
+                                <tr>
+                                    <th>Loại</th>
+                                    <th>Hồ sơ</th>
+                                    <th>Nội dung cần xử lý</th>
+                                    <th>Phụ trách</th>
+                                    <th>Hạn xử lý</th>
+                                    <th class="text-right">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>${oRowsHtml}</tbody>
+                        </table>
+                    </div>
+                ` : '<div class="alert alert-success" style="margin-top:12px;margin-bottom:0;font-size:12.5px;">Không có đầu việc hoặc sự cố nào bị quá hạn SLA.</div>';
+
+                const d = new frappe.ui.Dialog({
+                    title: __('Bảng tổng hợp Workload & SLA nhân sự (Toàn hệ thống)'),
+                    size: 'extra-large',
+                    fields: [{
+                        fieldname: 'sla_body',
+                        fieldtype: 'HTML',
+                        options: `
+                            <div class="lw-sla-modal-body">
+                                ${kpiHtml}
+                                <div class="lw-sla-section-head" style="margin-top:14px;">
+                                    <h6 style="margin:0;font-weight:700;color:#0f172a;">Phân bổ tải theo nhân sự &amp; phòng ban</h6>
+                                </div>
+                                <div class="lw-sla-staff-wrap">
+                                    <table class="lw-sla-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Nhân sự / Phòng ban</th>
+                                                <th class="text-right">Việc mở</th>
+                                                <th class="text-right">Việc quá hạn</th>
+                                                <th class="text-right">Sự cố mở</th>
+                                                <th class="text-right">Sự cố quá hạn</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>${wRows}</tbody>
+                                    </table>
+                                </div>
+                                ${overdueSectionHtml}
+                            </div>
+                        `
+                    }],
+                    primary_action_label: __('Đóng'),
+                    primary_action() { d.hide(); }
+                });
+                if (d.$wrapper) d.$wrapper.addClass('lw-sla-modal');
+                d.show();
+                const $w = d.fields_dict.sla_body.$wrapper;
+                $w.off('click.slaFilter', '.lw-sla-filter-btn').on('click.slaFilter', '.lw-sla-filter-btn', function () {
+                    const kind = $(this).attr('data-kind') || 'all';
+                    $w.find('.lw-sla-filter-btn').removeClass('active');
+                    $(this).addClass('active');
+                    const $rows = $w.find('.lw-sla-overdue-row');
+                    if (kind === 'all') $rows.show();
+                    else $rows.each(function () { $(this).toggle($(this).attr('data-kind') === kind); });
+                });
+                $w.off('click.slaOpen', '.lw-sla-open-link').on('click.slaOpen', '.lw-sla-open-link', function () {
+                    d.hide();
+                });
             }
         });
     }
@@ -390,6 +609,7 @@ class ExecutiveDashboardController {
 
     load_data() {
         const self = this;
+        this._$find('#exec-btn-workload-sla').toggle(this.is_manager());
         const $sel = this._$find('#exec-time-range');
         if ($sel.length && $sel.val()) {
             this.currentTimeRange = $sel.val();
@@ -412,6 +632,7 @@ class ExecutiveDashboardController {
     render() {
         if (!this.data) return;
         const d = this.data;
+        this._$find('#exec-btn-workload-sla').toggle(this.is_manager());
 
         // 1. Render Macro KPIs (100% Live Metrics, Sub-Labels & Progress Bars)
         if (d.metrics) {
@@ -429,7 +650,8 @@ class ExecutiveDashboardController {
             const $kpiCards = this._$find('#tab-pane-executive .exec-kpi-card');
             if ($kpiCards.length >= 4) {
                 // Card 1: Total cases & Import/Export split
-                $kpiCards.eq(0).find('.exec-badge').text(`${Number(m.active_cases ?? totalCases)} đang xử lý`);
+                const closedCases = Number(m.closed_cases ?? Math.max(0, totalCases - Number(m.active_cases ?? totalCases)));
+                $kpiCards.eq(0).find('.exec-badge').text(`${Number(m.active_cases ?? totalCases)} đang chạy${closedCases ? ` · ${closedCases} đóng` : ''}`);
                 $kpiCards.eq(0).find('.exec-kpi-footer').html(
                     `<span><i class="fa fa-arrow-circle-down text-blue"></i> Nhập khẩu: <strong id="exec-sub-import">${impCases}</strong> (${impPct}%)</span>` +
                     `<span><i class="fa fa-arrow-circle-up text-emerald"></i> Xuất khẩu: <strong id="exec-sub-export">${expCases}</strong> (${expPct}%)</span>`
@@ -449,20 +671,23 @@ class ExecutiveDashboardController {
                     `<span><i class="fa fa-plane text-blue"></i> ${airCnt} Hàng không</span>`
                 );
 
-                // Card 3: Alerts & Delay/Customs breakdown
+                // Card 3: Alerts & Delay/Customs/Critical breakdown
                 const alertsCnt = Number(m.active_exceptions ?? 0);
+                const critCnt = Number(m.critical_exceptions ?? 0);
                 const delayedCnt = Number(m.delayed_shipments ?? 0);
                 const customsStuck = Number(m.customs_stuck ?? 0);
                 const alertPct = totalCases > 0 ? Math.min(100, Math.round((alertsCnt / Math.max(totalCases, 1)) * 100)) : 0;
                 this._$find('#exec-val-alerts').text(alertsCnt);
                 $kpiCards.eq(2).find('.exec-progress-bar').css('width', alertPct + '%');
-                $kpiCards.eq(2).find('.exec-badge').text(alertsCnt > 0 ? 'Cần chú ý' : 'Ổn định');
+                $kpiCards.eq(2).find('.exec-badge')
+                    .attr('class', 'exec-badge ' + (critCnt > 0 ? 'exec-badge-danger' : (alertsCnt > 0 ? 'exec-badge-amber' : 'exec-badge-success')))
+                    .text(critCnt > 0 ? `${critCnt} Nghiêm trọng` : (alertsCnt > 0 ? 'Cần chú ý' : 'Ổn định'));
                 $kpiCards.eq(2).find('.exec-kpi-footer').html(
                     `<span><i class="fa fa-exclamation-triangle text-amber"></i> ${delayedCnt} Trễ lịch ETA</span>` +
                     `<span><i class="fa fa-clock-o text-amber"></i> ${customsStuck} Hạn hải quan</span>`
                 );
 
-                // Card 4: Total Spend, Estimated & Variance
+                // Card 4: Total Spend, Estimated & Variance (including NK/XK split)
                 const actualSpend = Number(m.total_spend ?? 0);
                 const estSpend = Number(m.total_estimated_spend ?? (d.cost_breakdown && d.cost_breakdown.total_estimated) ?? 0);
                 const diffSpend = actualSpend - estSpend;
@@ -471,6 +696,8 @@ class ExecutiveDashboardController {
                 const diffSign = diffSpend > 0 ? '+' : '-';
                 const pctSign = varPct > 0 ? '+' : '';
                 const spendBarPct = estSpend > 0 ? Math.min(100, Math.round((actualSpend / estSpend) * 100)) : 0;
+                const impVar = Number(m.import_variance_pct ?? 0);
+                const expVar = Number(m.export_variance_pct ?? 0);
 
                 this._$find('#exec-val-spend').text('$' + actualSpend.toLocaleString('en-US'));
                 $kpiCards.eq(3).find('.exec-badge')
@@ -481,7 +708,7 @@ class ExecutiveDashboardController {
                     .css('width', spendBarPct + '%');
                 $kpiCards.eq(3).find('.exec-kpi-footer').html(
                     `<span>Dự toán: <strong>$${estSpend.toLocaleString('en-US')}</strong></span>` +
-                    `<span>Chênh lệch: <strong class="${isOver ? 'text-amber' : 'text-emerald'}">${diffSpend === 0 ? '$0' : (diffSign + '$' + Math.abs(diffSpend).toLocaleString('en-US'))}</strong></span>`
+                    `<span title="Chênh lệch dự toán Nhập khẩu vs Xuất khẩu">NK ${impVar > 0 ? '+' : ''}${impVar}% · XK ${expVar > 0 ? '+' : ''}${expVar}% · <strong class="${isOver ? 'text-amber' : 'text-emerald'}">${diffSpend === 0 ? '$0' : (diffSign + '$' + Math.abs(diffSpend).toLocaleString('en-US'))}</strong></span>`
                 );
             } else {
                 this._$find('#exec-sub-import').text(impCases);
@@ -490,6 +717,40 @@ class ExecutiveDashboardController {
                 this._$find('#exec-val-alerts').text(m.active_exceptions ?? 0);
                 this._$find('#exec-val-spend').text('$' + Number(m.total_spend ?? 0).toLocaleString('en-US'));
             }
+
+            // 1a. Render Operational Bottlenecks Strip
+            const bnIcons = {
+                'missing-docs': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+                'customs': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+                'stale': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>',
+                'lcv': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/><line x1="8" y1="18" x2="16" y2="18"/></svg>',
+                'warehouse': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
+                'actions': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>'
+            };
+            const bottlenecks = [
+                { key: 'missing-docs', label: 'Chứng từ thiếu', count: Number(m.missing_documents ?? 0), warn: Number(m.missing_documents ?? 0) > 0, tone: 'danger', sub: 'Chứng từ bắt buộc' },
+                { key: 'customs', label: 'Đang / kẹt thông quan', count: Number(m.customs_processing ?? 0), warn: Number(m.customs_stuck ?? 0) > 0, tone: 'amber', sub: `${Number(m.customs_stuck ?? 0)} quá hạn / Đỏ` },
+                { key: 'stale', label: 'Mất tín hiệu AIS', count: Number(m.stale_shipments ?? 0), warn: Number(m.stale_shipments ?? 0) > 0, tone: 'amber', sub: 'Vận đơn quá hạn sync' },
+                { key: 'lcv', label: 'Chưa chốt LCV / Chi phí', count: Number(m.waiting_cost_finalization ?? 0), warn: Number(m.waiting_cost_finalization ?? 0) > 0, tone: 'amber', sub: 'Chờ quyết toán' },
+                { key: 'warehouse', label: 'Bất thường kho / KCS', count: Number(m.warehouse_discrepancies ?? 0), warn: Number(m.warehouse_discrepancies ?? 0) > 0, tone: 'danger', sub: 'Chênh lệch chưa duyệt' },
+                { key: 'actions', label: 'Công việc tồn / quá hạn', count: Number(m.open_actions ?? 0), warn: Number(m.overdue_actions ?? 0) > 0, tone: 'danger', sub: `${Number(m.overdue_actions ?? 0)} việc quá hạn` }
+            ];
+            const bHtml = bottlenecks.map(b => {
+                const toneCls = b.warn ? `tone-${b.tone}` : 'tone-neutral';
+                return `
+                    <button type="button" class="exec-bottleneck-pill ${toneCls}" data-target="${b.key}">
+                        <div class="exec-bn-top">
+                            <span class="exec-bn-label">
+                                <span class="exec-bn-icon">${bnIcons[b.key] || ''}</span>
+                                <span>${b.label}</span>
+                            </span>
+                            <span class="exec-bn-count">${b.count}</span>
+                        </div>
+                        <div class="exec-bn-sub">${b.sub}</div>
+                    </button>
+                `;
+            }).join('');
+            this._$find('#exec-bottlenecks-strip').html(bHtml);
         }
 
         // 1b. Render Live Modality Split Bars
@@ -594,7 +855,42 @@ class ExecutiveDashboardController {
             this._$find('#exec-cost-breakdown-list').html(html);
         }
 
-        // 5. Render Corridors
+        // 5. Render Priority Watchlist (Top Active Cases needing attention)
+        const pCases = Array.isArray(d.priority_cases) ? d.priority_cases : [];
+        this._$find('#exec-priority-count-badge').text(`${pCases.length} hồ sơ ưu tiên`);
+        if (pCases.length > 0) {
+            const esc = v => frappe.utils.escape_html(String(v == null ? '' : v));
+            const pHtml = pCases.map(pc => {
+                const h = String(pc.overall_health || 'Healthy');
+                const hCls = h === 'Critical' ? 'exec-badge-danger' : (h === 'Attention' ? 'exec-badge-amber' : 'exec-badge-success');
+                const excCnt = Number(pc.open_exceptions_count || 0);
+                const docPct = Number(pc.document_readiness_pct || 0);
+                return `
+                    <tr>
+                        <td>
+                            <strong style="color:#0284c7;">${esc(pc.case_id)}</strong>
+                            <div class="text-muted" style="font-size:11px;">${esc(pc.case_owner || '')}</div>
+                        </td>
+                        <td>
+                            <span class="exec-badge ${pc.trade_type === 'Export' ? 'exec-badge-info' : 'exec-badge-success'}" style="margin-right:4px;">${pc.trade_type === 'Export' ? 'Xuất khẩu' : 'Nhập khẩu'}</span>
+                            <span style="font-weight:500;">${esc(pc.party)}</span>
+                        </td>
+                        <td><span class="tc-badge-soft">${esc(pc.current_stage)}</span></td>
+                        <td><span class="exec-badge ${hCls}">${esc(h)}</span></td>
+                        <td><strong class="${excCnt > 0 ? 'text-danger' : 'text-muted'}">${excCnt} sự cố</strong></td>
+                        <td>${docPct}%</td>
+                        <td style="text-align:right;white-space:nowrap;">
+                            <button type="button" class="btn btn-xs btn-default exec-priority-open-btn" data-case="${esc(pc.case_id)}">Mở Overview &rarr;</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            this._$find('#exec-priority-cases-tbody').html(pHtml);
+        } else {
+            this._$find('#exec-priority-cases-tbody').html('<tr><td colspan="7" class="text-muted text-center" style="padding:14px;">Không có hồ sơ đang chạy trong chu kỳ đã chọn.</td></tr>');
+        }
+
+        // 6. Render Corridors
         if (d.corridors && d.corridors.length > 0) {
             const shipSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 1v4"/></svg>';
             const planeSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>';
@@ -611,7 +907,7 @@ class ExecutiveDashboardController {
                             </div>
                             <div>
                                 <span class="corridor-name">${frappe.utils.escape_html(c.route || '')}</span>
-                                <span class="corridor-meta">${Number(c.active_voyages || 0)} chuyến đang chạy • Thời gian: ${frappe.utils.escape_html(c.avg_transit || '')}</span>
+                                <span class="corridor-meta">${Number(c.active_voyages || 0)} lô hàng • Thời gian: ${frappe.utils.escape_html(c.avg_transit || '')}</span>
                             </div>
                         </div>
                         <div class="corridor-status">
@@ -621,11 +917,14 @@ class ExecutiveDashboardController {
                 `;
             }).join('');
             this._$find('#exec-corridors-container').html(html);
+        } else {
+            this._$find('#exec-corridors-container').html('<div class="text-muted" style="padding: 12px 0;">Chưa có tuyến vận tải trong chu kỳ đã chọn.</div>');
         }
 
-        // 6. Render Actionable Alerts
+        // 7. Render Actionable Alerts
         const alertsList = Array.isArray(d.action_alerts) ? d.action_alerts : [];
-        this._$find('#tab-pane-executive .exec-subhead-badge').text(`${alertsList.length} Vấn đề`);
+        const totalOpenCount = Number((d.metrics && d.metrics.active_exceptions) ?? alertsList.length);
+        this._$find('#tab-pane-executive .exec-subhead-badge').text(totalOpenCount > alertsList.length ? `Top ${alertsList.length} / ${totalOpenCount} Vấn đề` : `${alertsList.length} Vấn đề`);
         if (alertsList.length > 0) {
             const html = alertsList.map(a => {
                 const isCrit = a.severity === 'critical';
@@ -742,8 +1041,12 @@ class TradeCaseOverviewController {
         this.bind_events();
     }
 
-    init() {
+    init(preferredCaseId = null) {
         const self = this;
+        this._initialized = true;
+        if (preferredCaseId) {
+            this.currentCaseId = preferredCaseId;
+        }
         this.set_loading_state(this.currentCaseId);
         frappe.call({
             method: "logistics_wizard.api.get_trade_case_list",
@@ -845,26 +1148,25 @@ class TradeCaseOverviewController {
             self.attempt_close_case();
         });
 
-        $(document).off('click.tcViewDocs', '#tc-btn-view-docs').on('click.tcViewDocs', '#tc-btn-view-docs', function () {
+        $root.off('click' + ns, '#tc-btn-view-docs').on('click' + ns, '#tc-btn-view-docs', function () {
             const caseId = self.$el("#tc-case-selector").val() || (self.currentData && self.currentData.case_id) || self.currentCaseId;
             if (caseId) {
-                frappe.set_route('List', 'Trade Document', { trade_case: caseId });
-            } else {
-                frappe.set_route('List', 'Trade Document');
+                frappe.route_options = { trade_case: caseId };
+            }
+            frappe.set_route('List', 'Trade Document');
+        });
+
+        $root.off('click' + ns, '#tc-btn-ai-doc-checklist').on('click' + ns, '#tc-btn-ai-doc-checklist', function () {
+            const caseId = (self.currentData && self.currentData.case_id) || self.currentCaseId;
+            if (caseId) {
+                self.open_ai_document_checklist_dialog(caseId, $(this));
             }
         });
 
-        $(document).off('click.tcAiDoc', '#tc-btn-ai-doc-checklist').on('click.tcAiDoc', '#tc-btn-ai-doc-checklist', function () {
+        $root.off('click' + ns, '#tc-btn-ai-customs-draft').on('click' + ns, '#tc-btn-ai-customs-draft', function () {
             const caseId = (self.currentData && self.currentData.case_id) || self.currentCaseId;
             if (caseId) {
-                self.open_ai_document_checklist_dialog(caseId);
-            }
-        });
-
-        $(document).off('click.tcAiCustoms', '#tc-btn-ai-customs-draft').on('click.tcAiCustoms', '#tc-btn-ai-customs-draft', function () {
-            const caseId = (self.currentData && self.currentData.case_id) || self.currentCaseId;
-            if (caseId) {
-                self.open_ai_customs_draft_dialog(caseId);
+                self.open_ai_customs_draft_dialog(caseId, $(this));
             }
         });
 
@@ -1154,13 +1456,14 @@ class TradeCaseOverviewController {
     
     load_case(caseId, includeAiDigest = true) {
         const self = this;
+        this._initialized = true;
         this._loadSeq = (this._loadSeq || 0) + 1;
         const reqSeq = this._loadSeq;
         this.currentCaseId = caseId || this.currentCaseId || "";
         if (this.unifiedHub) this.unifiedHub.currentCaseId = this.currentCaseId;
-        $("#tc-current-case-badge").text(this.currentCaseId || "--");
-        if (this.currentCaseId && $("#tc-case-selector").val() !== this.currentCaseId) {
-            $("#tc-case-selector").val(this.currentCaseId);
+        this.$el("#tc-current-case-badge").text(this.currentCaseId || "--");
+        if (this.currentCaseId && this.$el("#tc-case-selector").val() !== this.currentCaseId) {
+            this.$el("#tc-case-selector").val(this.currentCaseId);
         }
 
         this.set_loading_state(this.currentCaseId);
@@ -1184,15 +1487,15 @@ class TradeCaseOverviewController {
                         const opts = r.message.available_cases.map(c =>
                             `<option value="${frappe.utils.escape_html(c.case_id)}">${frappe.utils.escape_html(c.label || (c.case_id + " - " + (c.party || "N/A")))}</option>`
                         ).join("");
-                        $("#tc-case-selector").html(opts);
+                        self.$el("#tc-case-selector").html(opts);
                     }
                     const resolvedId = (r.message.header && r.message.header.case_id) || r.message.case_id || self.currentCaseId;
                     if (resolvedId) {
                         self.currentCaseId = resolvedId;
                         if (self.unifiedHub) self.unifiedHub.currentCaseId = resolvedId;
                         try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('lw_active_case_id', resolvedId); } catch (_) {}
-                        $("#tc-current-case-badge").text(resolvedId);
-                        $("#tc-case-selector").val(resolvedId);
+                        self.$el("#tc-current-case-badge").text(resolvedId);
+                        self.$el("#tc-case-selector").val(resolvedId);
                     }
                     self.currentData = r.message;
                     self.render(r.message);
@@ -1226,24 +1529,36 @@ class TradeCaseOverviewController {
         $s("#tc-exceptions-body").html('<div id="tc-exceptions-body-inner">' + loadingHtml + '</div>');
     }
 
-    open_ai_document_checklist_dialog(caseId) {
+    async open_ai_document_checklist_dialog(caseId, triggerEl) {
         const self = this;
         const esc = frappe.utils.escape_html;
-        frappe.call({
-            method: 'logistics_wizard.document_engine.api.advise_case_document_checklist_ai',
-            args: { case_id: caseId },
-            freeze: true,
-            freeze_message: __('Đang phân tích bộ chứng từ & điều kiện Incoterms...'),
-            callback: function (r) {
+        if (!window.LogisticsAIModalManager && typeof frappe !== 'undefined' && frappe.require) {
+            await frappe.require('business_ai.bundle.js');
+        }
+        return window.LogisticsAIModalManager.runOrReopen({
+            key: `doc_checklist:${caseId}`,
+            title: __('AI Rà soát Chứng từ & Incoterms — {0}', [caseId]),
+            shortTitle: `Chứng từ ${caseId}`,
+            size: 'large',
+            headerBadge: 'Chứng từ & Incoterms',
+            subtitle: caseId,
+            loadingMessage: __('Đang phân tích bộ chứng từ & điều kiện Incoterms...'),
+            triggerEl,
+            triggerResolver: () => self.$el('#tc-btn-ai-doc-checklist'),
+            primaryActionLabel: __('Đóng'),
+            primaryAction() { this.hide(); },
+            fetchFn: async () => {
+                const r = await frappe.call({
+                    method: 'logistics_wizard.document_engine.api.advise_case_document_checklist_ai',
+                    args: { case_id: caseId }
+                });
                 const res = r && r.message;
                 if (!res || res.ok === false) {
-                    frappe.msgprint({
-                        title: __('AI Rà soát Chứng từ'),
-                        indicator: 'red',
-                        message: esc((res && res.error) || 'Không thể phân tích bộ chứng từ cho hồ sơ này.')
-                    });
-                    return;
+                    throw new Error((res && res.error) || 'Không thể phân tích bộ chứng từ cho hồ sơ này.');
                 }
+                return res;
+            },
+            renderFn: (_dialog, $wrap, res) => {
                 const recs = res.missing_or_recommended || [];
                 const notes = res.compliance_notes || [];
                 const priorityStyle = (p) => {
@@ -1278,34 +1593,27 @@ class TradeCaseOverviewController {
                     ? `<div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
                         <button type="button" class="btn btn-xs btn-default tc-btn-doc-request-ncc"><i class="fa fa-plus-square-o"></i> Soạn việc yêu cầu NCC bổ sung</button>
                         <button type="button" class="btn btn-xs btn-primary tc-btn-doc-add-checklist"><i class="fa fa-check-circle-o"></i> Thêm chứng từ đã chọn vào Checklist</button>
-                       </div><div id="tc-doc-apply-feedback" style="margin-top:8px;"></div>`
+                       </div><div class="tc-doc-apply-feedback" style="margin-top:8px;"></div>`
                     : '';
-
-                const d = new frappe.ui.Dialog({
-                    title: __('AI Rà soát Chứng từ & Incoterms — {0}', [caseId]),
-                    size: 'large',
-                    fields: [{
-                        fieldname: 'doc_advice',
-                        fieldtype: 'HTML',
-                        options: `<div style="font-size:13px;line-height:1.55;color:#1e293b;">
-                            <div style="padding:10px 12px;border-radius:6px;background:#f0fdfa;border:1px solid #99f6e4;color:#0f766e;margin-bottom:10px;">
-                                <strong>Actionable Checklist (Human-in-the-Loop):</strong> Tick các chứng từ còn thiếu để khởi tạo dòng <code>Required</code> vào <b>${esc(caseId)}</b> hoặc tạo đầu việc yêu cầu NCC.
-                            </div>
-                            ${res.summary_html || ''}
-                            ${recRows}
-                            ${notesHtml}
-                            ${actionBar}
-                        </div>`
-                    }],
-                    primary_action_label: __('Đóng'),
-                    primary_action() { d.hide(); }
-                });
-                d.show();
-                const $wrap = d.fields_dict.doc_advice.$wrapper;
-                $wrap.find('.tc-doc-check-all').on('change', function () {
+                $wrap.html(`
+                    <div class="m46-ai-modal-head">
+                        <div><span class="m46-ai-badge">Chứng từ &amp; Incoterms</span> <strong style="margin-left:6px;">${esc(caseId)}</strong></div>
+                        <span class="tc-badge-soft">AI Advisor</span>
+                    </div>
+                    <div style="font-size:13px;line-height:1.55;color:#1e293b;">
+                        <div style="padding:10px 12px;border-radius:6px;background:#f0fdfa;border:1px solid #99f6e4;color:#0f766e;margin-bottom:10px;">
+                            <strong>Actionable Checklist (Human-in-the-Loop):</strong> Tick các chứng từ còn thiếu để khởi tạo dòng <code>Required</code> vào <b>${esc(caseId)}</b> hoặc tạo đầu việc yêu cầu NCC.
+                        </div>
+                        ${res.summary_html || ''}
+                        ${recRows}
+                        ${notesHtml}
+                        ${actionBar}
+                    </div>
+                `);
+                $wrap.find('.tc-doc-check-all').off('change').on('change', function () {
                     $wrap.find('.tc-doc-add-chk').prop('checked', $(this).is(':checked'));
                 });
-                $wrap.find('.tc-btn-doc-add-checklist').on('click', function () {
+                $wrap.find('.tc-btn-doc-add-checklist').off('click').on('click', function () {
                     const selected = [];
                     $wrap.find('.tc-doc-add-chk:checked').each(function () {
                         const it = recs[Number($(this).attr('data-idx'))];
@@ -1324,20 +1632,20 @@ class TradeCaseOverviewController {
                             btnEl.prop('disabled', false);
                             const out = ar && ar.message;
                             if (!out || !out.ok) {
-                                $wrap.find('#tc-doc-apply-feedback').html(`<div class="alert alert-danger" style="padding:6px 10px;font-size:12px;">${esc((out && out.error) || 'Không thể thêm chứng từ.')}</div>`);
+                                $wrap.find('.tc-doc-apply-feedback').html(`<div class="alert alert-danger" style="padding:6px 10px;font-size:12px;">${esc((out && out.error) || 'Không thể thêm chứng từ.')}</div>`);
                                 return;
                             }
                             const skippedTxt = (out.skipped_codes && out.skipped_codes.length)
                                 ? ` (bỏ qua mã đã có: ${esc(out.skipped_codes.join(', '))})`
                                 : '';
-                            $wrap.find('#tc-doc-apply-feedback').html(`<div class="alert alert-success" style="padding:6px 10px;font-size:12px;">Đã thêm <strong>${esc(out.created_count)}</strong> chứng từ mới vào Checklist${skippedTxt}.</div>`);
+                            $wrap.find('.tc-doc-apply-feedback').html(`<div class="alert alert-success" style="padding:6px 10px;font-size:12px;">Đã thêm <strong>${esc(out.created_count)}</strong> chứng từ mới vào Checklist${skippedTxt}.</div>`);
                             frappe.show_alert({ message: __('Đã cập nhật checklist chứng từ cho {0}', [caseId]), indicator: 'green' });
                             if (self && self.load_case) self.load_case(caseId, false);
                         },
                         error: function () { btnEl.prop('disabled', false); }
                     });
                 });
-                $wrap.find('.tc-btn-doc-request-ncc').on('click', async function () {
+                $wrap.find('.tc-btn-doc-request-ncc').off('click').on('click', async function () {
                     await frappe.require('exception_operations.bundle.js');
                     const missingNames = recs.map(x => `${x.document_code || ''}: ${x.document_name || ''}`.trim()).join('; ');
                     window.LogisticsExceptionUI.newAction(caseId, null, {
@@ -1351,28 +1659,43 @@ class TradeCaseOverviewController {
         });
     }
 
-    open_ai_customs_draft_dialog(caseId) {
+    async open_ai_customs_draft_dialog(caseId, triggerEl) {
         const self = this;
         const esc = frappe.utils.escape_html;
-        frappe.call({
-            method: 'logistics_wizard.customs_engine.api.draft_customs_item_description_ai',
-            args: { case_id: caseId },
-            freeze: true,
-            freeze_message: __('Đang chuẩn hóa mô tả khai báo VNACCS...'),
-            callback: function (r) {
+        if (!window.LogisticsAIModalManager && typeof frappe !== 'undefined' && frappe.require) {
+            await frappe.require('business_ai.bundle.js');
+        }
+        return window.LogisticsAIModalManager.runOrReopen({
+            key: `customs_draft:${caseId}`,
+            title: __('AI Chuẩn hóa Mô tả Khai báo VNACCS — {0}', [caseId]),
+            shortTitle: `VNACCS ${caseId}`,
+            size: 'large',
+            headerBadge: 'Hải quan & VNACCS',
+            subtitle: caseId,
+            loadingMessage: __('Đang chuẩn hóa mô tả khai báo VNACCS...'),
+            triggerEl,
+            triggerResolver: () => self.$el('#tc-btn-ai-customs-draft'),
+            primaryActionLabel: __('Đóng'),
+            primaryAction() { this.hide(); },
+            fetchFn: async () => {
+                const r = await frappe.call({
+                    method: 'logistics_wizard.customs_engine.api.draft_customs_item_description_ai',
+                    args: { case_id: caseId }
+                });
                 const res = r && r.message;
                 if (!res || res.ok === false) {
-                    frappe.msgprint({
-                        title: __('AI Chuẩn hóa Mô tả VNACCS'),
-                        indicator: 'orange',
-                        message: esc((res && res.error) || 'Chưa có tờ khai hoặc mặt hàng để chuẩn hóa cho hồ sơ này.')
-                    });
-                    return;
+                    throw new Error((res && res.error) || 'Chưa có tờ khai hoặc mặt hàng để chuẩn hóa cho hồ sơ này.');
                 }
+                return res;
+            },
+            renderFn: (dialog, $wrap, res) => {
                 const items = res.items || [];
                 const canApply = Boolean(res.can_apply_draft && res.declaration_name);
                 const wfStatus = res.workflow_status || '';
                 const declLabel = res.declaration_name ? ` (${esc(res.declaration_name)})` : '';
+                if (typeof dialog.set_title === 'function') {
+                    dialog.set_title(__('AI Chuẩn hóa Mô tả Khai báo VNACCS — {0}{1}', [caseId, res.declaration_name ? ` (${res.declaration_name})` : '']));
+                }
                 const allFlags = [];
                 const cards = items.length
                     ? items.map((it, idx) => {
@@ -1415,19 +1738,16 @@ class TradeCaseOverviewController {
                     ? `<div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
                         ${allFlags.length ? '<button type="button" class="btn btn-xs btn-default tc-btn-customs-insp-action"><i class="fa fa-plus-square-o"></i> Soạn việc kiểm tra chuyên ngành</button>' : ''}
                         ${canApply ? '<button type="button" class="btn btn-xs btn-primary tc-btn-customs-apply-draft"><i class="fa fa-check-circle-o"></i> Áp dụng mô tả đã chọn vào Tờ khai nháp</button>' : ''}
-                       </div><div id="tc-customs-apply-feedback" style="margin-top:8px;"></div>`
+                       </div><div class="tc-customs-apply-feedback" style="margin-top:8px;"></div>`
                     : '';
-
-                const d = new frappe.ui.Dialog({
-                    title: __('AI Chuẩn hóa Mô tả Khai báo VNACCS — {0}{1}', [caseId, declLabel]),
-                    size: 'large',
-                    fields: [{ fieldname: 'customs_draft_html', fieldtype: 'HTML', options: `<div>${statusNotice}${cards}${reminder}${actionBar}</div>` }],
-                    primary_action_label: __('Đóng'),
-                    primary_action() { d.hide(); }
-                });
-                d.show();
-                const $w = d.fields_dict.customs_draft_html.$wrapper;
-                $w.find('.tc-copy-vnaccs-btn').on('click', function () {
+                $wrap.html(`
+                    <div class="m46-ai-modal-head">
+                        <div><span class="m46-ai-badge">Hải quan &amp; VNACCS</span> <strong style="margin-left:6px;">${esc(caseId)}${declLabel}</strong></div>
+                        <span class="tc-badge-soft">VNACCS AI</span>
+                    </div>
+                    <div>${statusNotice}${cards}${reminder}${actionBar}</div>
+                `);
+                $wrap.find('.tc-copy-vnaccs-btn').off('click').on('click', function () {
                     const txt = $(this).attr('data-text') || '';
                     if (frappe.utils && frappe.utils.copy_to_clipboard) {
                         frappe.utils.copy_to_clipboard(txt);
@@ -1436,9 +1756,9 @@ class TradeCaseOverviewController {
                     }
                     frappe.show_alert({ message: __('Đã sao chép mô tả VNACCS.'), indicator: 'green' });
                 });
-                $w.find('.tc-btn-customs-apply-draft').on('click', function () {
+                $wrap.find('.tc-btn-customs-apply-draft').off('click').on('click', function () {
                     const updates = [];
-                    $w.find('.tc-vnaccs-apply-chk:checked').each(function () {
+                    $wrap.find('.tc-vnaccs-apply-chk:checked').each(function () {
                         const idx = Number($(this).attr('data-idx'));
                         const it = items[idx];
                         if (it && it.standardized_description_vi) {
@@ -1462,17 +1782,17 @@ class TradeCaseOverviewController {
                             btnEl.prop('disabled', false);
                             const out = ar && ar.message;
                             if (!out || !out.ok) {
-                                $w.find('#tc-customs-apply-feedback').html(`<div class="alert alert-danger" style="padding:6px 10px;font-size:12px;">${esc((out && out.error) || 'Không thể cập nhật Tờ khai.')}</div>`);
+                                $wrap.find('.tc-customs-apply-feedback').html(`<div class="alert alert-danger" style="padding:6px 10px;font-size:12px;">${esc((out && out.error) || 'Không thể cập nhật Tờ khai.')}</div>`);
                                 return;
                             }
-                            $w.find('#tc-customs-apply-feedback').html(`<div class="alert alert-success" style="padding:6px 10px;font-size:12px;">Đã cập nhật mô tả VNACCS cho <strong>${esc(out.updated_count)}</strong> dòng hàng trên <strong>${esc(out.declaration_name)}</strong> (${esc(out.workflow_status)}).</div>`);
+                            $wrap.find('.tc-customs-apply-feedback').html(`<div class="alert alert-success" style="padding:6px 10px;font-size:12px;">Đã cập nhật mô tả VNACCS cho <strong>${esc(out.updated_count)}</strong> dòng hàng trên <strong>${esc(out.declaration_name)}</strong> (${esc(out.workflow_status)}).</div>`);
                             frappe.show_alert({ message: __('Đã cập nhật bản nháp {0}', [out.declaration_name]), indicator: 'green' });
                             if (self && self.load_case) self.load_case(caseId, false);
                         },
                         error: function () { btnEl.prop('disabled', false); }
                     });
                 });
-                $w.find('.tc-btn-customs-insp-action').on('click', async function () {
+                $wrap.find('.tc-btn-customs-insp-action').off('click').on('click', async function () {
                     await frappe.require('exception_operations.bundle.js');
                     window.LogisticsExceptionUI.newAction(caseId, null, {
                         action_title: `Hoàn tất kiểm tra chuyên ngành / Giấy phép (${caseId})`.slice(0, 140),
@@ -1492,38 +1812,39 @@ class TradeCaseOverviewController {
 
         // 1. Header
         let h = data.header || {};
-        $("#tc-id-text, #tc-header-id").text(h.case_id || "--");
-        $("#tc-status-badge, #tc-header-status").text(h.status ? h.status.toUpperCase() : "ACTIVE");
+        const resolvedCaseId = h.case_id || data.case_id || this.currentCaseId || '';
+        $q("#tc-id-text, #tc-header-id").text(h.case_id || "--");
+        $q("#tc-status-badge, #tc-header-status").text(h.status ? h.status.toUpperCase() : "ACTIVE");
 
         let healthClass = (h.health || "Attention").toLowerCase();
         let healthBadgeClass = healthClass === "healthy" ? "badge-success" : (healthClass === "critical" ? "badge-danger" : "badge-warning");
         const canCloseCase = Boolean(data.quick_actions && data.quick_actions.can_close);
         const healthNote = (h.health === "Healthy" && !canCloseCase && !["Closed", "Completed"].includes(h.status)) ? " · Còn Stage Gate" : "";
-        $("#tc-health-badge, #tc-header-health")
+        $q("#tc-health-badge, #tc-header-health")
             .attr("class", `tc-badge-health ${healthClass} ${healthBadgeClass}`)
             .attr("title", (data.overall_health && data.overall_health.summary) || "")
             .text(`Health: ${(h.health || "Attention").toUpperCase()}${healthNote}`);
-        $("#tc-priority-badge, #tc-header-priority").text(`${h.priority || "Normal"} Priority`);
+        $q("#tc-priority-badge, #tc-header-priority").text(`${h.priority || "Normal"} Priority`);
 
-        $("#tc-party-text, #tc-meta-party").text(`${h.trade_type || "Import"} Case — ${h.supplier || h.customer || "N/A"}`);
-        $("#tc-docref-text, #tc-meta-po").html(`<a href="${(h.purchase_order ? "/app/purchase-order/" + h.purchase_order : "#")}" class="tc-link">${h.purchase_order || h.sales_order || "N/A"}</a>`);
-        $("#tc-mode-incoterm, #tc-meta-mode-incoterm").text(`${h.mode || "Ocean"} • ${h.incoterm || "FOB"}`);
-        $("#tc-route-text, #tc-meta-route").text(`${h.origin || "N/A"} ➔ ${h.destination || "N/A"}`);
-        $("#tc-owner-text, #tc-meta-owner").text(`${h.owner || "Chưa phân công"} (${h.department || "Logistics"})`);
-        $("#tc-expected-close, #tc-meta-expected-close").text(h.expected_close || "N/A");
+        $q("#tc-party-text, #tc-meta-party").text(`${h.trade_type || "Import"} Case — ${h.supplier || h.customer || "N/A"}`);
+        $q("#tc-docref-text, #tc-meta-po").html(`<a href="${(h.purchase_order ? "/app/purchase-order/" + h.purchase_order : "#")}" class="tc-link">${h.purchase_order || h.sales_order || "N/A"}</a>`);
+        $q("#tc-mode-incoterm, #tc-meta-mode-incoterm").text(`${h.mode || "Ocean"} • ${h.incoterm || "FOB"}`);
+        $q("#tc-route-text, #tc-meta-route").text(`${h.origin || "N/A"} ➔ ${h.destination || "N/A"}`);
+        $q("#tc-owner-text, #tc-meta-owner").text(`${h.owner || "Chưa phân công"} (${h.department || "Logistics"})`);
+        $q("#tc-expected-close, #tc-meta-expected-close").text(h.expected_close || "N/A");
 
         // 1b. Executive Case Digest Banner (M1)
         const digest = data.executive_digest || {};
         const digestSummary = (digest.summary || "").trim();
-        let $digestBanner = $("#tc-executive-digest-banner");
+        let $digestBanner = $q("#tc-executive-digest-banner");
         if (digestSummary) {
             if (!$digestBanner.length) {
                 $digestBanner = $(`<div id="tc-executive-digest-banner" style="margin: 12px 0 16px 0; padding: 12px 16px; border-radius: 10px; border: 1px solid #bae6fd; background: #f0f9ff; color: #0c4a6e; font-size: 13.5px; line-height: 1.6; display: flex; gap: 10px; align-items: flex-start;"></div>`);
-                const $anchor = $("#tc-lifecycle-card .tc-card-header").first();
+                const $anchor = $q("#tc-lifecycle-card .tc-card-header").first();
                 if ($anchor.length) {
                     $anchor.after($digestBanner);
                 } else {
-                    $("#tab-pane-overview").prepend($digestBanner);
+                    $q("#tab-pane-overview").prepend($digestBanner);
                 }
             }
             const sourceLabel = digest.source === "llm" ? "AI Digest" : (digest.source === "cache" ? "AI Digest (Cached)" : "Tóm tắt điều hành");
@@ -1537,9 +1858,9 @@ class TradeCaseOverviewController {
         // 2. Lifecycle Stepper
         if (data.lifecycle) {
             let lc = data.lifecycle;
-            $("#tc-current-stage-callout, #tc-lifecycle-current-label").html(`Giai đoạn hiện tại: <strong>${lc.current_stage || "IN TRANSIT"}</strong>`);
+            $q("#tc-current-stage-callout, #tc-lifecycle-current-label").html(`Giai đoạn hiện tại: <strong>${lc.current_stage || "IN TRANSIT"}</strong>`);
 
-            let $stepper = $("#tc-lifecycle-stepper");
+            let $stepper = $q("#tc-lifecycle-stepper");
             $stepper.empty();
             let stages = lc.stages || [];
             stages.forEach((st, idx) => {
@@ -1555,12 +1876,12 @@ class TradeCaseOverviewController {
             });
 
             if (lc.previous_milestone) {
-                $("#tc-prev-ms-title, #tc-ms-prev-title").text(lc.previous_milestone.title);
-                $("#tc-prev-ms-date, #tc-ms-prev-date").text(lc.previous_milestone.date);
+                $q("#tc-prev-ms-title, #tc-ms-prev-title").text(lc.previous_milestone.title);
+                $q("#tc-prev-ms-date, #tc-ms-prev-date").text(lc.previous_milestone.date);
             }
             if (lc.next_milestone) {
-                $("#tc-next-ms-title, #tc-ms-next-title").text(lc.next_milestone.title);
-                $("#tc-next-ms-date, #tc-ms-next-date").text(lc.next_milestone.eta);
+                $q("#tc-next-ms-title, #tc-ms-next-title").text(lc.next_milestone.title);
+                $q("#tc-next-ms-date, #tc-ms-next-date").text(lc.next_milestone.eta);
             }
         }
 
@@ -1576,7 +1897,7 @@ class TradeCaseOverviewController {
                 'ALLOCATED': isExportCase ? 'Đã chốt chi phí' : (lcvEffective ? 'Đã phân bổ LCV' : 'Chờ LCV hợp lệ'),
                 'FINALIZED': isExportCase ? 'Đã chốt chi phí' : (lcvEffective ? 'Đã ghi nhận LCV' : 'Chờ LCV hợp lệ')
             };
-            let $grid = $('#tc-health-grid');
+            let $grid = $q('#tc-health-grid');
             $grid.empty();
             data.overall_health.cards.forEach(card => {
                 let label = cardLabelMap[card.key] || card.label;
@@ -1629,13 +1950,13 @@ class TradeCaseOverviewController {
                 </table>
                 ${multiText}
             `;
-            $('#tc-shipment-summary-body, #tc-shipment-body').html(html);
+            $q('#tc-shipment-summary-body, #tc-shipment-body').html(html);
         }
 
         // 5. Document Readiness
         if (data.document_readiness) {
             let doc = data.document_readiness;
-            $('#tc-doc-readiness-badge, #tc-docs-pct-badge').text(`${doc.ready_count} / ${doc.total_count} Sẵn sàng (${doc.percentage}%)`);
+            $q('#tc-doc-readiness-badge, #tc-docs-pct-badge').text(`${doc.ready_count} / ${doc.total_count} Sẵn sàng (${doc.percentage}%)`);
             let alertHtml = '';
             if (doc.missing_urgent && doc.missing_urgent.length > 0) {
                 alertHtml = doc.missing_urgent.map(m => `
@@ -1657,7 +1978,7 @@ class TradeCaseOverviewController {
             const aiSparkleSvg = (window.LogisticsBusinessAI && window.LogisticsBusinessAI.AI_SPARKLE_SVG)
                 || '<svg class="lw-ai-sparkle-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2Z"/></svg>';
             const docAiBtnHtml = `<button type="button" class="btn btn-xs btn-default btn-lw-ai" id="tc-btn-ai-doc-checklist" title="AI rà soát chứng từ &amp; Incoterms" aria-label="AI rà soát chứng từ &amp; Incoterms">${aiSparkleSvg}<span>AI</span></button>`;
-            const $docHdr = $('#tc-documents-card .tc-card-header');
+            const $docHdr = $q('#tc-documents-card .tc-card-header');
             if ($docHdr.length) {
                 let $right = $docHdr.find('> .tc-card-header-right');
                 if (!$right.length) {
@@ -1668,8 +1989,12 @@ class TradeCaseOverviewController {
                 }
                 $right.find('#tc-btn-ai-doc-checklist').remove();
                 $right.append(docAiBtnHtml);
+                if (window.LogisticsAIModalManager && resolvedCaseId) {
+                    const docState = window.LogisticsAIModalManager.getState(`doc_checklist:${resolvedCaseId}`);
+                    window.LogisticsAIModalManager.applyTriggerState($right.find('#tc-btn-ai-doc-checklist'), docState);
+                }
             }
-            $('#tc-doc-readiness-body, #tc-docs-body').html(`
+            $q('#tc-doc-readiness-body, #tc-docs-body').html(`
                 ${alertHtml}
                 <div class="progress" style="height: 10px; margin-bottom: 12px; border-radius: 5px;">
                     <div class="progress-bar ${doc.percentage === 100 ? 'bg-success' : 'bg-warning'}" style="width: ${doc.percentage}%;"></div>
@@ -1691,11 +2016,11 @@ class TradeCaseOverviewController {
         // 6. Customs & Compliance Summary
         if (data.customs_readiness) {
             let cr = data.customs_readiness;
-            $('#tc-customs-badge, #tc-customs-status-badge').text(`${cr.status} (${cr.readiness_pct}%)`);
+            $q('#tc-customs-badge, #tc-customs-status-badge').text(`${cr.status} (${cr.readiness_pct}%)`);
             const aiSparkleSvg = (window.LogisticsBusinessAI && window.LogisticsBusinessAI.AI_SPARKLE_SVG)
                 || '<svg class="lw-ai-sparkle-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2Z"/></svg>';
             const custAiBtnHtml = `<button type="button" class="btn btn-xs btn-default btn-lw-ai" id="tc-btn-ai-customs-draft" title="AI chuẩn hóa mô tả hàng hóa VNACCS" aria-label="AI chuẩn hóa mô tả hàng hóa VNACCS">${aiSparkleSvg}<span>AI</span></button>`;
-            const $custHdr = $('#tc-customs-card .tc-card-header');
+            const $custHdr = $q('#tc-customs-card .tc-card-header');
             if ($custHdr.length) {
                 let $right = $custHdr.find('> .tc-card-header-right');
                 if (!$right.length) {
@@ -1706,8 +2031,12 @@ class TradeCaseOverviewController {
                 }
                 $right.find('#tc-btn-ai-customs-draft').remove();
                 $right.append(custAiBtnHtml);
+                if (window.LogisticsAIModalManager && resolvedCaseId) {
+                    const custState = window.LogisticsAIModalManager.getState(`customs_draft:${resolvedCaseId}`);
+                    window.LogisticsAIModalManager.applyTriggerState($right.find('#tc-btn-ai-customs-draft'), custState);
+                }
             }
-            $('#tc-customs-body').html(`
+            $q('#tc-customs-body').html(`
                 <table class="tc-kv-table">
                     <tr><td class="tc-kv-key">Mã phân loại HS:</td><td class="tc-kv-val font-weight-bold">${cr.hs_classification}</td></tr>
                     <tr><td class="tc-kv-key">Trạng thái phê duyệt HS:</td><td class="tc-kv-val text-success">✓ ${cr.hs_approval_status}</td></tr>
@@ -1741,7 +2070,7 @@ class TradeCaseOverviewController {
                 'FINALIZED': isExport ? 'Đã chốt chi phí' : (lcvEffective ? 'Đã ghi nhận LCV' : 'Chờ LCV hợp lệ')
             };
             let costStatusText = costStatusMap[cs.cost_finalization_status] || cs.cost_finalization_status;
-            $('#tc-cost-status-badge').text(`${costStatusText} (${varianceSign}${cs.variance_pct}%)`);
+            $q('#tc-cost-status-badge').text(`${costStatusText} (${varianceSign}${cs.variance_pct}%)`);
 
             let breakdownRows = (cs.breakdown || []).map(b => `
                 <tr>
@@ -1774,7 +2103,7 @@ class TradeCaseOverviewController {
                         ? `<span>Trạng thái LCV: <strong class="text-warning">${frappe.utils.escape_html(cs.lcv_id)} (Chưa duyệt / chưa ghi nhận)</strong></span>`
                         : '<span>Trạng thái LCV: <strong class="text-muted">Chưa có LCV hợp lệ</strong></span>'));
 
-            $('#tc-cost-body').html(`
+            $q('#tc-cost-body').html(`
                 <div class="m46-cost-equation">
                     <div>
                         <div class="m46-cost-cell-label">${orderLabel}</div>
@@ -1815,18 +2144,21 @@ class TradeCaseOverviewController {
             const isExportCase = String((data.header || {}).trade_type || '').toLowerCase() === 'export';
             const warehouseTicket = this._m5WarehouseTicket = (this._m5WarehouseTicket || 0) + 1;
             const target = {
+                wrapper: this.wrapper,
+                $el: sel => $q(sel),
                 steps: data.next_steps || [],
                 closed: alreadyClosed,
                 isExport: isExportCase,
                 isCurrent: () => this._m5WarehouseTicket === warehouseTicket && this.currentCaseId === selectedWarehouseCase,
                 render: (html, badge) => {
                     if (!target.isCurrent()) return;
-                    $('#tc-wh-badge, #tc-warehouse-status-badge').text(badge);
-                    const panel = $('#tc-wh-body, #tc-warehouse-body').html(html);
+                    $q('#tc-wh-badge, #tc-warehouse-status-badge').text(badge);
+                    const panel = $q('#tc-wh-body, #tc-warehouse-body').html(html);
                     if (window.LogisticsWarehouseUI) window.LogisticsWarehouseUI.bindLinks(panel);
                 }
             };
             if (isExportCase) {
+                $q('#tc-warehouse-card .tc-card-header [data-business-ai], #tc-warehouse-card .tc-card-header .tc-quick-assign-btn').remove();
                 target.render('<p class="text-muted" style="margin:4px 0;">Không áp dụng cho hồ sơ xuất khẩu (chỉ áp dụng cho lô nhập khẩu).</p>', 'Không áp dụng');
             } else {
                 target.render('<p>Đang đọc phiếu kho mới nhất và xác minh PR…</p>', 'Đang đọc');
@@ -1849,9 +2181,9 @@ class TradeCaseOverviewController {
             const m6CaseId=data.case_id;
             const m6Ticket=this._m6Ticket=(this._m6Ticket||0)+1;
             const m6Controller=this;
-            $('#tc-exceptions-body,#tc-actions-body').text('Đang xác minh sự cố và hành động…');
+            $q('#tc-exceptions-body,#tc-actions-body').text('Đang xác minh sự cố và hành động…');
             frappe.require('exception_operations.bundle.js').then(()=>window.LogisticsExceptionUI.load(m6Controller,m6CaseId,m6Ticket)).catch(()=>{
-                if(m6Ticket===m6Controller._m6Ticket)$('#tc-exceptions-body,#tc-actions-body').text('Không tải được M6; chưa xác minh dữ liệu.');
+                if(m6Ticket===m6Controller._m6Ticket)$q('#tc-exceptions-body,#tc-actions-body').text('Không tải được M6; chưa xác minh dữ liệu.');
             });
         }
 
@@ -1867,7 +2199,7 @@ class TradeCaseOverviewController {
                     </td>
                 </tr>
             `).join('');
-            $('#tc-related-erp-body').html(`<table style="width: 100%; font-size: 12px;">${erpHtml}</table>`);
+            $q('#tc-related-erp-body').html(`<table style="width: 100%; font-size: 12px;">${erpHtml}</table>`);
         }
 
         // 12. Responsibility Matrix
@@ -1879,7 +2211,7 @@ class TradeCaseOverviewController {
                     <td style="padding: 6px 0; color: #64748b; font-size: 11px;">${r.department}</td>
                 </tr>
             `).join('');
-            $('#tc-responsibility-body').html(`<table style="width: 100%; font-size: 12px;">${respHtml}</table>`);
+            $q('#tc-responsibility-body').html(`<table style="width: 100%; font-size: 12px;">${respHtml}</table>`);
         }
 
         // 13. Activity Timeline
@@ -1892,7 +2224,7 @@ class TradeCaseOverviewController {
                     </div>
                 </div>
             `).join('');
-            $('#tc-activity-body').html(actHtml || '<div class="text-muted">Chưa có nhật ký hoạt động.</div>');
+            $q('#tc-activity-body').html(actHtml || '<div class="text-muted">Chưa có nhật ký hoạt động.</div>');
         }
 
         // 14. Quick Actions & Stage Gate
@@ -1977,10 +2309,18 @@ class TradeCaseOverviewController {
                 const dt = $(this).attr('data-dt');
                 const cid = $(this).attr('data-case');
                 if (!dt || typeof frappe === 'undefined' || !frappe.set_route) return;
-                if (dt === 'Landed Cost Voucher' || !cid) {
-                    frappe.set_route('List', dt);
+                if (dt === 'Landed Cost Voucher') {
+                    const lcvId = gateController.currentData && gateController.currentData.cost_summary && gateController.currentData.cost_summary.lcv_id;
+                    if (lcvId) {
+                        frappe.set_route('Form', 'Landed Cost Voucher', lcvId);
+                    } else {
+                        frappe.set_route('List', dt);
+                    }
                 } else {
-                    frappe.set_route('List', dt, { trade_case: cid });
+                    if (cid) {
+                        frappe.route_options = { trade_case: cid };
+                    }
+                    frappe.set_route('List', dt);
                 }
             });
         }
@@ -2026,11 +2366,23 @@ class ShipmentTrackingHub {
         }
     }
 
+    $root() {
+        return this.wrapper ? $(this.wrapper) : $(document);
+    }
+
+    $el(selector) {
+        return this.wrapper ? $(this.wrapper).find(selector) : $(selector);
+    }
+
+    ensure_init() {
+        if (!this.map) {
+            this.init_map();
+        }
+    }
+
     init() {
         this.render_skeleton(this.pageName);
         this.bind_events();
-        this.init_map();
-        this.refresh();
     }
 
     render_skeleton(pageName) {
@@ -2061,49 +2413,51 @@ class ShipmentTrackingHub {
 
     bind_events() {
         const self = this;
+        const $root = this.$root();
+        const ns = '.lwTracking';
 
         // 1. Refresh Button
-        $('#hub-btn-refresh').on('click', function () {
+        $root.off('click' + ns, '#hub-btn-refresh').on('click' + ns, '#hub-btn-refresh', function () {
             $(this).find('i').addClass('fa-spin');
             self.refresh(self.selectedShipment ? self.selectedShipment.name : null, () => {
-                $('#hub-btn-refresh').find('i').removeClass('fa-spin');
+                self.$el('#hub-btn-refresh').find('i').removeClass('fa-spin');
             });
         });
 
         // 2. Sync Now Button
-        $('#hub-btn-sync-now').on('click', function () {
+        $root.off('click' + ns, '#hub-btn-sync-now').on('click' + ns, '#hub-btn-sync-now', function () {
             let target = self.selectedShipment ? self.selectedShipment.name : null;
             self.sync_now(target);
         });
 
         // 3. KPI Card click filters
-        $('.hub-kpi-card').on('click', function () {
+        $root.off('click' + ns, '.hub-kpi-card').on('click' + ns, '.hub-kpi-card', function () {
             let filter = $(this).data('filter');
-            $('.hub-kpi-card').removeClass('active');
+            self.$el('.hub-kpi-card').removeClass('active');
             $(this).addClass('active');
 
-            $('.hub-tab-btn').removeClass('active');
-            $(`.hub-tab-btn[data-tab="${filter}"]`).addClass('active');
+            self.$el('.hub-tab-btn').removeClass('active');
+            self.$el(`.hub-tab-btn[data-tab="${filter}"]`).addClass('active');
 
             self.currentFilter = filter;
             self.filter_and_render_table();
         });
 
         // 4. Tab Buttons
-        $('.hub-tab-btn').on('click', function () {
+        $root.off('click' + ns, '.hub-tab-btn').on('click' + ns, '.hub-tab-btn', function () {
             let tab = $(this).data('tab');
-            $('.hub-tab-btn').removeClass('active');
+            self.$el('.hub-tab-btn').removeClass('active');
             $(this).addClass('active');
 
-            $('.hub-kpi-card').removeClass('active');
-            $(`.hub-kpi-card[data-filter="${tab}"]`).addClass('active');
+            self.$el('.hub-kpi-card').removeClass('active');
+            self.$el(`.hub-kpi-card[data-filter="${tab}"]`).addClass('active');
 
             self.currentFilter = tab;
             self.filter_and_render_table();
         });
 
         // 5. Search Input with debounce 250ms
-        $('#hub-search-input').on('input', function () {
+        $root.off('input' + ns, '#hub-search-input').on('input' + ns, '#hub-search-input', function () {
             clearTimeout(self.debounceTimer);
             self.debounceTimer = setTimeout(() => {
                 self.searchTerm = ($(this).val() || '').trim().toLowerCase();
@@ -2112,7 +2466,7 @@ class ShipmentTrackingHub {
         });
 
         // 6. Reset Map Button
-        $('#hub-map-reset-btn').on('click', function () {
+        $root.off('click' + ns, '#hub-map-reset-btn').on('click' + ns, '#hub-map-reset-btn', function () {
             self.reset_map_view();
         });
     }
@@ -2194,6 +2548,18 @@ class ShipmentTrackingHub {
         });
     }
 
+    get_scoped_exceptions() {
+        const allExc = (this.data && Array.isArray(this.data.active_exceptions)) ? this.data.active_exceptions : [];
+        if (!this.selectedShipment) return allExc;
+        const shpName = this.selectedShipment.name;
+        const tcName = this.selectedShipment.trade_case;
+        return allExc.filter(exc => {
+            if (shpName && exc.shipment_tracking === shpName) return true;
+            if (!exc.shipment_tracking && tcName && exc.trade_case === tcName) return true;
+            return false;
+        });
+    }
+
     render_all(preferredShipment = null) {
         if (!this.data) return;
 
@@ -2219,27 +2585,27 @@ class ShipmentTrackingHub {
         // 4. Render Stepper
         this.render_stepper(this.selectedShipment);
 
-        // 5. Render Exceptions Center
-        this.render_exceptions(this.data.active_exceptions || []);
+        // 5. Render Exceptions Center (scoped when a shipment is selected)
+        this.render_exceptions(this.get_scoped_exceptions());
 
         // 6. Update Map with selected route
         this.update_map_view(this.selectedShipment);
     }
 
     render_kpis(kpis) {
-        $('#kpi-val-total').text(kpis.total_shipments || 0);
-        $('#kpi-val-transit').text(kpis.in_transit || 0);
-        $('#kpi-val-delayed').text(kpis.delayed_exceptions || 0);
-        $('#kpi-val-stale').text(kpis.stale_tracking || 0);
+        this.$el('#kpi-val-total').text(kpis.total_shipments || 0);
+        this.$el('#kpi-val-transit').text(kpis.in_transit || 0);
+        this.$el('#kpi-val-delayed').text(kpis.delayed_exceptions || 0);
+        this.$el('#kpi-val-stale').text(kpis.stale_tracking || 0);
 
-        $('#tab-cnt-all').text(kpis.total_shipments || 0);
-        $('#tab-cnt-transit').text(kpis.in_transit || 0);
-        $('#tab-cnt-delayed').text(kpis.delayed_exceptions || 0);
-        $('#tab-cnt-stale').text(kpis.stale_tracking || 0);
+        this.$el('#tab-cnt-all').text(kpis.total_shipments || 0);
+        this.$el('#tab-cnt-transit').text(kpis.in_transit || 0);
+        this.$el('#tab-cnt-delayed').text(kpis.delayed_exceptions || 0);
+        this.$el('#tab-cnt-stale').text(kpis.stale_tracking || 0);
 
         // Count delivered
         let deliveredCnt = (this.data.shipments || []).filter(s => s.status === 'Delivered' || s.status === 'Completed').length;
-        $('#tab-cnt-delivered').text(deliveredCnt);
+        this.$el('#tab-cnt-delivered').text(deliveredCnt);
     }
 
     filter_and_render_table() {
@@ -2271,7 +2637,7 @@ class ShipmentTrackingHub {
             });
         }
 
-        let $tbody = $('#hub-shipments-tbody');
+        let $tbody = this.$el('#hub-shipments-tbody');
         $tbody.empty();
 
         if (shipments.length === 0) {
@@ -2363,8 +2729,13 @@ class ShipmentTrackingHub {
 
             $row.find('.hub-btn-ai-tracking-risk').on('click', function (e) {
                 e.stopPropagation();
-                self.open_ai_tracking_risk_dialog(s.name);
+                self.open_ai_tracking_risk_dialog(s.name, $(this));
             });
+
+            if (window.LogisticsAIModalManager) {
+                const trkState = window.LogisticsAIModalManager.getState(`tracking_risk:${s.name}`);
+                window.LogisticsAIModalManager.applyTriggerState($row.find('.hub-btn-ai-tracking-risk'), trkState);
+            }
 
             $tbody.append($row);
         });
@@ -2388,21 +2759,22 @@ class ShipmentTrackingHub {
                     self.selectedShipment = r.message.selected_shipment;
                 }
                 // Update Row selection class
-                $('#hub-shipments-tbody tr').removeClass('selected');
-                $(`#hub-shipments-tbody tr[data-name="${shipmentName}"]`).addClass('selected');
+                self.$el('#hub-shipments-tbody tr').removeClass('selected');
+                self.$el(`#hub-shipments-tbody tr[data-name="${shipmentName}"]`).addClass('selected');
 
                 self.render_stepper(self.selectedShipment);
+                self.render_exceptions(self.get_scoped_exceptions());
                 self.update_map_view(self.selectedShipment);
             }
         });
     }
 
     render_stepper(shipment) {
-        let $track = $('#hub-stepper-track');
+        let $track = this.$el('#hub-stepper-track');
         $track.empty();
 
         if (!shipment) {
-            $('#stepper-shipment-name').text('Chưa chọn lô hàng');
+            this.$el('#stepper-shipment-name').text('Chưa chọn lô hàng');
             $track.html(`
                 <div class="hub-stepper-empty-hint">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0071E3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -2416,7 +2788,7 @@ class ShipmentTrackingHub {
             return;
         }
 
-        $('#stepper-shipment-name').text(`${shipment.name} (${shipment.carrier || ''})`);
+        this.$el('#stepper-shipment-name').text(`${shipment.name} (${shipment.carrier || ''})`);
 
         // 9 DCSA Standard Milestones
         const DCSA_LIST = [
@@ -2477,17 +2849,33 @@ class ShipmentTrackingHub {
     }
 
     render_exceptions(exceptions) {
-        let $list = $('#hub-exceptions-list');
+        const self = this;
+        const esc = frappe.utils.escape_html;
+        let $list = this.$el('#hub-exceptions-list');
         $list.empty();
 
         let count = exceptions ? exceptions.length : 0;
-        $('#hub-exception-count-badge').text(`${count} sự cố`);
+        this.$el('#hub-exception-count-badge').text(`${count} sự cố`);
+
+        if (this.selectedShipment) {
+            const shpEsc = esc(this.selectedShipment.name || '');
+            $list.append(`
+                <div class="hub-exc-filter-banner" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin-bottom:10px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12px;color:#1e40af;">
+                    <span><i class="fa fa-filter"></i> Đang lọc theo lô: <strong>${shpEsc}</strong></span>
+                    <button type="button" class="btn btn-xs btn-default hub-btn-clear-exc-filter">Xem tất cả</button>
+                </div>
+            `);
+            $list.off('click.hubExcFilter', '.hub-btn-clear-exc-filter').on('click.hubExcFilter', '.hub-btn-clear-exc-filter', function (e) {
+                e.preventDefault();
+                self.reset_map_view();
+            });
+        }
 
         if (!exceptions || exceptions.length === 0) {
-            $list.html(`
+            $list.append(`
                 <div class="text-center text-muted" style="padding: 35px 15px;">
                     <i class="fa fa-check-circle text-success" style="font-size: 28px; margin-bottom: 8px;"></i>
-                    <p style="margin: 0; font-size: 13px;">Không có sự cố hoặc cảnh báo ngoại lệ đang mở.</p>
+                    <p style="margin: 0; font-size: 13px;">${this.selectedShipment ? 'Lô hàng này chưa có sự cố vận tải nào đang mở.' : 'Không có sự cố hoặc cảnh báo ngoại lệ đang mở.'}</p>
                 </div>
             `);
             return;
@@ -2501,27 +2889,28 @@ class ShipmentTrackingHub {
             $list.append(`
                 <div class="hub-exception-card ${isCritical ? 'critical' : 'warning'}">
                     <div class="exception-card-header">
-                        <span class="exception-title">${icon} ${exc.exception_type || 'Ngoại lệ Vận chuyển'}</span>
-                        <span class="badge ${badgeClass}">${exc.severity}</span>
+                        <span class="exception-title">${icon} ${esc(exc.exception_type || 'Ngoại lệ Vận chuyển')}</span>
+                        <span class="badge ${badgeClass}">${esc(exc.severity || 'Warning')}</span>
                     </div>
                     <div class="exception-card-body">
-                        <div><strong>Lô hàng:</strong> ${exc.shipment_tracking}</div>
-                        ${exc.purchase_order ? `<div><strong>Đơn hàng:</strong> ${exc.purchase_order}</div>` : ''}
+                        ${exc.shipment_tracking ? `<div><strong>Lô hàng:</strong> ${esc(exc.shipment_tracking)}</div>` : ''}
+                        ${exc.trade_case ? `<div><strong>Hồ sơ:</strong> ${esc(exc.trade_case)}</div>` : ''}
+                        ${exc.purchase_order ? `<div><strong>Đơn hàng:</strong> ${esc(exc.purchase_order)}</div>` : ''}
                         ${exc.old_eta && exc.new_eta ? `
                             <div class="exception-timeline-shift">
-                                <span>ETA: ${exc.old_eta} ➔ <strong>${exc.new_eta}</strong></span>
+                                <span>ETA: ${esc(exc.old_eta)} ➔ <strong>${esc(exc.new_eta)}</strong></span>
                                 <span class="badge-status badge-delayed">+${exc.delay_days || 0} ngày</span>
                             </div>
                         ` : ''}
-                        <div style="margin-top: 6px; color: #475569;">${exc.description || ''}</div>
+                        <div style="margin-top: 6px; color: #475569;">${esc(exc.description || '')}</div>
                     </div>
                     <div class="exception-card-footer">
                         ${exc.purchase_order ? `
-                            <a href="/app/purchase-order/${exc.purchase_order}" class="btn btn-xs btn-default">
+                            <a href="/app/purchase-order/${encodeURIComponent(exc.purchase_order)}" class="btn btn-xs btn-default">
                                 <i class="fa fa-external-link"></i> Mở PO
                             </a>
                         ` : ''}
-                        <button class="btn btn-xs btn-primary hub-btn-resolve-exc" data-name="${exc.name}">
+                        <button class="btn btn-xs btn-primary hub-btn-resolve-exc" data-name="${esc(exc.name)}">
                             Đánh dấu đã xử lý
                         </button>
                     </div>
@@ -2530,11 +2919,17 @@ class ShipmentTrackingHub {
         });
 
         // Bind resolve exception
-        $('.hub-btn-resolve-exc').on('click', function () {
-            let excName = $(this).data('name');
+        $list.off('click.hubResolve', '.hub-btn-resolve-exc').on('click.hubResolve', '.hub-btn-resolve-exc', function () {
+            const $btn = $(this);
+            let excName = $btn.data('name');
             frappe.db.set_value('Shipment Exception', excName, 'status', 'Resolved').then(() => {
                 frappe.show_alert({ message: __('Đã giải quyết ngoại lệ!'), indicator: 'green' });
-                $(this).closest('.hub-exception-card').fadeOut(300, function () { $(this).remove(); });
+                if (self.data && Array.isArray(self.data.active_exceptions)) {
+                    self.data.active_exceptions = self.data.active_exceptions.filter(item => item.name !== excName);
+                }
+                const remaining = self.get_scoped_exceptions().length;
+                self.$el('#hub-exception-count-badge').text(`${remaining} sự cố`);
+                $btn.closest('.hub-exception-card').fadeOut(300, function () { $(this).remove(); });
             });
         });
     }
@@ -2919,8 +3314,8 @@ class ShipmentTrackingHub {
         this.clear_map_layers();
 
         // 1. Title, Badge & Reset Button State
-        $('#hub-map-title').text('Bản đồ Giám sát Toàn cầu (Fleet Overview)');
-        $('#hub-map-reset-btn').addClass('active');
+        this.$el('#hub-map-title').text('Bản đồ Giám sát Toàn cầu (Fleet Overview)');
+        this.$el('#hub-map-reset-btn').addClass('active');
 
         // Filter active shipments according to user's selection A1
         let activeList = (allShipments || []).filter(s => s.status === 'In Transit' || s.status === 'Customs Clearance');
@@ -2931,7 +3326,7 @@ class ShipmentTrackingHub {
             activeList = allShipments || [];
         }
 
-        $('#hub-selected-shipment-badge')
+        this.$el('#hub-selected-shipment-badge')
             .text(`Toàn cảnh: ${activeList.length} lô hàng đang hành trình`)
             .show();
 
@@ -3150,9 +3545,9 @@ class ShipmentTrackingHub {
         this.clear_map_layers();
 
         // Update Title & Badge
-        $('#hub-map-title').text(`Hành trình Chi tiết: ${shipment.name}`);
-        $('#hub-map-reset-btn').removeClass('active');
-        $('#hub-selected-shipment-badge')
+        this.$el('#hub-map-title').text(`Hành trình Chi tiết: ${shipment.name}`);
+        this.$el('#hub-map-reset-btn').removeClass('active');
+        this.$el('#hub-selected-shipment-badge')
             .text(`Lô hàng: ${shipment.name} (${shipment.carrier || ''})`)
             .show();
 
@@ -3388,14 +3783,15 @@ class ShipmentTrackingHub {
 
     reset_map_view() {
         this.selectedShipment = null;
-        $('#hub-shipments-tbody tr').removeClass('selected');
+        this.$el('#hub-shipments-tbody tr').removeClass('selected');
         this.render_stepper(null);
+        this.render_exceptions(this.get_scoped_exceptions());
         this.render_fleet_overview_map(this.data ? (this.data.shipments || []) : []);
     }
 
     sync_now(shipmentName) {
         const self = this;
-        let $btn = $('#hub-btn-sync-now');
+        let $btn = this.$el('#hub-btn-sync-now');
         $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Đang đồng bộ...');
 
         frappe.call({
@@ -3428,26 +3824,67 @@ class ShipmentTrackingHub {
         });
     }
 
-    open_ai_tracking_risk_dialog(shipmentName) {
+    async open_ai_tracking_risk_dialog(shipmentName, triggerEl) {
+        const self = this;
         const esc = frappe.utils.escape_html;
-        frappe.call({
-            method: 'logistics_wizard.predictive_guardian.analyze_shipment_risk_ai',
-            args: { shipment_name: shipmentName },
-            freeze: true,
-            freeze_message: __('Đang phân tích rủi ro vận đơn & DEM/DET...'),
-            callback: function (r) {
-                const res = r && r.message;
-                if (!res || res.ok === false) {
-                    frappe.msgprint({
-                        title: __('AI Control Tower — Vận tải & DEM/DET'),
-                        indicator: 'red',
-                        message: esc((res && res.error) || 'Không thể phân tích rủi ro cho vận đơn này.')
-                    });
+        if (!window.LogisticsAIModalManager && typeof frappe !== 'undefined' && frappe.require) {
+            await frappe.require('business_ai.bundle.js');
+        }
+        return window.LogisticsAIModalManager.runOrReopen({
+            key: `tracking_risk:${shipmentName}`,
+            title: __('AI Control Tower — Phân tích Rủi ro & DEM/DET ({0})', [shipmentName]),
+            shortTitle: `Tracking ${shipmentName}`,
+            size: 'large',
+            headerBadge: 'Vận tải & DEM/DET',
+            subtitle: shipmentName,
+            loadingMessage: __('Đang phân tích rủi ro vận đơn & DEM/DET...'),
+            triggerEl,
+            triggerResolver: () => self.$el(`.hub-btn-ai-tracking-risk[data-name="${shipmentName}"]`),
+            fields: [
+                { fieldname: 'ai_body', fieldtype: 'HTML' },
+                {
+                    fieldname: 'partner_message_draft',
+                    fieldtype: 'Small Text',
+                    label: __('Tin nhắn nháp gửi hãng tàu / Forwarder (kiểm tra trước khi gửi)')
+                }
+            ],
+            primaryActionLabel: __('Sao chép tin nhắn nháp'),
+            primaryAction(values) {
+                const draft = ((values && values.partner_message_draft) || '').trim();
+                if (!draft) {
+                    frappe.msgprint(__('Chưa có nội dung tin nhắn nháp để sao chép.'));
                     return;
                 }
+                if (frappe.utils && frappe.utils.copy_to_clipboard) {
+                    frappe.utils.copy_to_clipboard(draft);
+                } else if (navigator.clipboard) {
+                    navigator.clipboard.writeText(draft);
+                }
+                frappe.show_alert({ message: __('Đã sao chép tin nhắn nháp.'), indicator: 'green' });
+            },
+            onBeforeFetch(dialog) {
+                if (dialog && typeof dialog.set_value === 'function') {
+                    dialog.set_value('partner_message_draft', '');
+                }
+            },
+            fetchFn: async () => {
+                const r = await frappe.call({
+                    method: 'logistics_wizard.predictive_guardian.analyze_shipment_risk_ai',
+                    args: { shipment_name: shipmentName }
+                });
+                const res = r && r.message;
+                if (!res || res.ok === false) {
+                    throw new Error((res && res.error) || 'Không thể phân tích rủi ro cho vận đơn này.');
+                }
+                return res;
+            },
+            renderFn: (dialog, $wrap, res) => {
                 const pred = res.predictive_delay || {};
                 const guard = res.free_time_guardian || {};
                 const actions = res.recommended_actions || [];
+                if (typeof dialog.set_value === 'function') {
+                    dialog.set_value('partner_message_draft', res.partner_message_draft || '');
+                }
                 const mapRoleDept = (role) => {
                     const r = String(role || '').toLowerCase();
                     if (r.includes('kho') || r.includes('warehouse')) return 'Warehouse';
@@ -3476,45 +3913,19 @@ class ShipmentTrackingHub {
                 </div>`;
                 const bannerColor = guard.at_risk ? '#991b1b' : (pred.risk_level === 'High' ? '#92400e' : '#0f766e');
                 const bannerBg = guard.at_risk ? '#fef2f2' : (pred.risk_level === 'High' ? '#fffbeb' : '#f0fdfa');
-                const d = new frappe.ui.Dialog({
-                    title: __('AI Control Tower — Phân tích Rủi ro & DEM/DET ({0})', [shipmentName]),
-                    size: 'large',
-                    fields: [
-                        {
-                            fieldname: 'summary_area',
-                            fieldtype: 'HTML',
-                            options: `<div style="padding:10px 12px;border-radius:6px;background:${bannerBg};border:1px solid #cbd5e1;color:${bannerColor};margin-bottom:10px;">
-                                <div><b>Dự báo trễ:</b> ${pred.predicted_delay_days ?? 0} ngày (${esc(pred.risk_level || 'Low')}) &bull; <b>DEM/DET:</b> ${esc(guard.message || '')}</div>
-                            </div>
-                            <div style="font-size:13px;line-height:1.55;color:#1e293b;">${res.analysis_html || ''}</div>
-                            ${actionsHtml}${toolbarHtml}`
-                        },
-                        {
-                            fieldname: 'partner_message_draft',
-                            fieldtype: 'Small Text',
-                            label: __('Tin nhắn nháp gửi hãng tàu / Forwarder (kiểm tra trước khi gửi)'),
-                            default: res.partner_message_draft || ''
-                        }
-                    ],
-                    primary_action_label: __('Sao chép tin nhắn nháp'),
-                    primary_action(values) {
-                        const draft = ((values && values.partner_message_draft) || '').trim();
-                        if (!draft) {
-                            frappe.msgprint(__('Chưa có nội dung tin nhắn nháp để sao chép.'));
-                            return;
-                        }
-                        if (frappe.utils && frappe.utils.copy_to_clipboard) {
-                            frappe.utils.copy_to_clipboard(draft);
-                        } else if (navigator.clipboard) {
-                            navigator.clipboard.writeText(draft);
-                        }
-                        frappe.show_alert({ message: __('Đã sao chép tin nhắn nháp.'), indicator: 'green' });
-                    }
-                });
-                d.show();
-                const $w = d.fields_dict.summary_area.$wrapper;
+                $wrap.html(`
+                    <div class="m46-ai-modal-head">
+                        <div><span class="m46-ai-badge">Vận tải &amp; DEM/DET</span> <strong style="margin-left:6px;">${esc(shipmentName)}</strong></div>
+                        <span class="tc-badge-soft">Control Tower AI</span>
+                    </div>
+                    <div style="padding:10px 12px;border-radius:6px;background:${bannerBg};border:1px solid #cbd5e1;color:${bannerColor};margin-bottom:10px;">
+                        <div><b>Dự báo trễ:</b> ${pred.predicted_delay_days ?? 0} ngày (${esc(pred.risk_level || 'Low')}) &bull; <b>DEM/DET:</b> ${esc(guard.message || '')}</div>
+                    </div>
+                    <div style="font-size:13px;line-height:1.55;color:#1e293b;">${res.analysis_html || ''}</div>
+                    ${actionsHtml}${toolbarHtml}
+                `);
                 const caseId = res.trade_case || '';
-                $w.find('.lw-trk-create-action').on('click', async function () {
+                $wrap.find('.lw-trk-create-action').off('click').on('click', async function () {
                     const act = actions[Number($(this).attr('data-idx'))];
                     if (!act) return;
                     await frappe.require('exception_operations.bundle.js');
@@ -3525,7 +3936,7 @@ class ShipmentTrackingHub {
                         notes: act.rationale || ''
                     });
                 });
-                $w.find('.lw-trk-create-exc').on('click', function () {
+                $wrap.find('.lw-trk-create-exc').off('click').on('click', function () {
                     frappe.new_doc('Shipment Exception', {
                         trade_case: caseId || undefined,
                         shipment_tracking: shipmentName,
@@ -3535,8 +3946,8 @@ class ShipmentTrackingHub {
                         description: `${pred.predicted_delay_days ?? 0} ngày (${pred.risk_level || 'Low'}) — ${guard.message || ''}`
                     });
                 });
-                $w.find('.lw-trk-mailto').on('click', function () {
-                    const draft = (d.get_value('partner_message_draft') || res.partner_message_draft || '').trim();
+                $wrap.find('.lw-trk-mailto').off('click').on('click', function () {
+                    const draft = (dialog.get_value('partner_message_draft') || res.partner_message_draft || '').trim();
                     const subj = encodeURIComponent(`[DEM/DET & Schedule Follow-up] ${shipmentName}`);
                     const body = encodeURIComponent(draft);
                     window.open(`mailto:?subject=${subj}&body=${body}`, '_blank');
@@ -3555,8 +3966,14 @@ class EmbeddedTradeCostDashboardController {
         this.caseData = this.get_mock_cases_data();
     }
 
-    init() {
+    ensure_init() {
+        if (this._initialized) return;
+        this._initialized = true;
         this.bind_events();
+    }
+
+    init() {
+        this.ensure_init();
         if (!this.unifiedHub) {
             this.load_data('');
         }
@@ -3690,7 +4107,7 @@ class EmbeddedTradeCostDashboardController {
         const requestedCase = caseId !== undefined ? caseId : (this.currentCaseId || '');
         if (requestedCase) {
             this.currentCaseType = 'all';
-            $('.tcd-type-btn').removeClass('active').filter('[data-type="all"]').addClass('active');
+            this.$el('.tcd-type-btn').removeClass('active').filter('[data-type="all"]').addClass('active');
         }
         const filterType = tradeTypeFilter !== undefined ? tradeTypeFilter : (this.currentCaseType === 'all' ? '' : this.currentCaseType);
 
@@ -4714,7 +5131,7 @@ class EmbeddedLogisticsAICopilot {
     }
 
     on_tab_shown(options) {
-        if (options && options.case_id) {
+        if (options && options.case_id && !this.is_attached('case', options.case_id)) {
             this.toggle_attachment({
                 type: 'case',
                 id: options.case_id,
@@ -5803,7 +6220,11 @@ if (typeof global !== 'undefined') {
 
         function syncFabVisibility() {
             const path = (window.location.pathname || '').toLowerCase();
-            const route = (typeof frappe !== 'undefined' && frappe.get_route_str) ? String(frappe.get_route_str() || '').toLowerCase() : '';
+            let route = '';
+            try {
+                const rawRoute = (typeof frappe !== 'undefined' && frappe.get_route) ? frappe.get_route() : null;
+                if (Array.isArray(rawRoute)) route = rawRoute.join('/').toLowerCase();
+            } catch (_) {}
             const onCopilot = path.includes('logistics-ai-copilot') || route.includes('logistics-ai-copilot');
             $('#logistics-ai-fab-container').toggle(!onCopilot);
             if (onCopilot) $('#logistics-ai-drawer').hide();

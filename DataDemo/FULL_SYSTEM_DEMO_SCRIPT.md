@@ -32,12 +32,12 @@ Lệnh sao lưu site hiện tại vào `sites/logistics.local/private/backups/` 
 
 ### 3. Chuẩn bị sẵn trên Trình duyệt & Máy tính
 * Mở sẵn 4 tab trên Chrome/Edge (đã đăng nhập `capkimkhanh@gmail.com`):
-  1. `http://localhost:2828/desk/executive-dashboard` (Tổng quan Điều hành)
-  2. `http://localhost:2828/desk/trade-case-overview?case_id=IMP-2026-0005` (Chi tiết Hồ sơ)
-  3. `http://localhost:2828/app/logistics-ai-copilot` (AI Copilot Workspace)
-  4. `http://localhost:2828/app/rag-knowledge-base` (Quản trị Tri thức DeepRAG)
+  1. `http://localhost:2828/desk/logistics-wizard/executive-dashboard` (Tổng quan Điều hành)
+  2. `http://localhost:2828/desk/logistics-wizard/trade-case-overview?case_id=IMP-2026-0005` (Chi tiết Hồ sơ)
+  3. `http://localhost:2828/desk/logistics-wizard/logistics-ai-copilot` (AI Copilot Workspace)
+  4. `http://localhost:2828/desk/rag-knowledge-base` (Quản trị Tri thức DeepRAG)
 * Chuẩn bị sẵn tệp nạp thử ở Chặng 9: `frappe-bench/DataDemo/TT31_Chuong_91_Dong_Ho_Demo.docx`.
-* (Tùy chọn giới thiệu kiến trúc đầu buổi): Mở 2 sơ đồ kiến trúc tại `Demo/AI_Architecture_Diagrams/01_kien_truc_he_thong_ai.png` và `02_kien_truc_he_thong_rag.png`.
+* (Tùy chọn giới thiệu kiến trúc đầu buổi): Mở sơ đồ kiến trúc tại `docsTitleProject/assets/global-trade-architecture.png`.
 
 ---
 
@@ -46,14 +46,18 @@ Lệnh sao lưu site hiện tại vào `sites/logistics.local/private/backups/` 
 ---
 
 ### CHẶNG 1 (2 phút): Bức tranh Tổng thể & Executive Dashboard
-* **URL mở:** `http://localhost:2828/desk/executive-dashboard`
+* **URL mở:** `http://localhost:2828/desk/logistics-wizard/executive-dashboard`
 * **Thao tác:**
-  1. Chỉ nhanh các khối KPI tổng hợp (`17` Trade Cases gồm `15 Import` + `2 Export`, trải đủ các giai đoạn từ `In Transit` → `Customs Clearance` → `Warehouse` → `Cost Finalization` → `Completed`).
-  2. Bấm chuyển đổi bộ lọc thời gian **`Hôm nay (today)` → `30 ngày (30d)` → `Tất cả (all)`** để thấy số liệu lọc tức thì (`today` hiện hồ sơ trọng điểm hôm nay `IMP-2026-0005`; `all` hiện đủ Q3–Q4).
-  3. Kéo xuống **Action Radar** → bấm **"Mở Tờ Khai Hải Quan →"** để chứng minh điều hướng thẳng tới chứng từ xử lý ngay.
+  1. Chỉ nhanh các khối KPI tổng hợp (**`17` Trade Cases** gồm `15 đang chạy · 2 đóng`, `15 Import` + `2 Export`; **`33` sự cố mở** trong đó có `9 Nghiêm trọng`; tổng ngân sách thực tế `$560,495` vs dự toán `$502,330`).
+  2. Giới thiệu 3 khối điều hành chuyên sâu vừa nâng cấp trên Executive Dashboard:
+     * **Dải 6 thẻ điểm nghẽn vận hành** ngay dưới hàng KPI (*Chứng từ thiếu*, *Đang/kẹt thông quan*, *Mất tín hiệu AIS*, *Chưa chốt LCV/Chi phí*, *Bất thường kho/KCS*, *Công việc tồn/quá hạn*) bấm lọc thẳng sang danh sách nghiệp vụ cần xử lý.
+     * Bảng **`Hồ Sơ Cần Chú Ý & Điều Hành Ngay (Priority Watchlist)`** hiển thị Top 6 hồ sơ rủi ro cao nhất kèm nút **`Mở Overview →`**.
+     * Nút **`Workload & SLA nhân sự`** ở góc trên-phải mở popup tổng hợp tải công việc & danh sách quá hạn SLA toàn hệ thống (có lọc `Tất cả / Công việc / Sự cố`).
+  3. Bấm chuyển đổi bộ lọc **`Chu kỳ`** từ mặc định **`Tất cả (all)` → `Hôm nay (today)`** (chỉ còn 1 hồ sơ trọng điểm hôm nay `IMP-2026-0005`) **`→ 30 ngày (30d)`** (8 hồ sơ) **`→ Tất cả (all)`** (đủ 17 hồ sơ / 33 sự cố mở).
+  4. Kéo xuống **Action Radar** (`Top 6 / 33 Vấn đề`) → bấm **"Mở Tờ Khai Hải Quan →"** để chứng minh điều hướng thẳng tới chứng từ xử lý ngay.
 * **Kết quả kỳ vọng:** Bộ lọc mượt, không reload trang trắng; Action Radar nhảy thẳng vào đúng hồ sơ/tờ khai cần xử lý.
 * **Lời dẫn thuyết trình mẫu:**
-  > *"Đây là Trung tâm Điều hành Xuất Nhập Khẩu xây dựng trên nền ERPNext & Logistics Wizard. Thay vì phải rời rạc giữa Excel, email hãng tàu và phần mềm kế toán, ban điều hành nhìn thấy ngay sức khỏe của toàn bộ 17 lô hàng theo thời gian thực — từ khâu mua hàng, vận tải biển/hàng không, thông quan cho tới giá vốn nhập kho. Từ Action Radar này, người phụ trách có thể đi thẳng vào đúng điểm nghẽn chỉ với một cú nhấp chuột."*
+  > *"Đây là Trung tâm Điều hành Xuất Nhập Khẩu xây dựng trên nền ERPNext & Logistics Wizard. Thay vì phải rời rạc giữa Excel, email hãng tàu và phần mềm kế toán, ban điều hành nhìn thấy ngay sức khỏe của toàn bộ 17 lô hàng theo thời gian thực — từ 6 điểm nghẽn vận hành, danh sách hồ sơ ưu tiên, tải SLA từng nhân sự cho tới giá vốn nhập kho. Từ Action Radar hoặc Priority Watchlist, người phụ trách có thể đi thẳng vào đúng điểm nghẽn chỉ với một cú nhấp chuột."*
 
 ---
 
@@ -87,7 +91,7 @@ Lệnh sao lưu site hiện tại vào `sites/logistics.local/private/backups/` 
 ### CHẶNG 4 (2 phút): Theo dõi Vận tải (`Shipment Tracking`) & Cảnh báo Rủi ro DEM/DET
 * **Hồ sơ mở:** `IMP-2026-0002` (`SHP-IMP-2026-0002` — Trễ `5` ngày), `IMP-2026-0004` (`SHP-IMP-2026-0004` — Đã cập cảng `ATA` 4 ngày trước, sát hạn `DEM=5`), và `TC-2026-00005` (`ST-TOYOTA-RORO-05` — `Stale` 6 ngày).
 * **Thao tác:**
-  1. Mở card Tracking của `IMP-2026-0002` hoặc Tracking Hub.
+  1. Mở Tracking Hub (`/desk/logistics-wizard/shipment-tracking-hub`) hoặc thẻ Tracking của `IMP-2026-0002`: phần **Trung tâm Ngoại lệ & Cảnh báo** tự động lọc sạch chỉ giữ các sự cố thuần vận tải (`8 sự cố`), loại bỏ nhiễu chứng từ/chi phí/kho; khi chọn một lô (ví dụ `SHP-IMP-2026-0002`), cột phải khoanh vùng đúng theo lô đó kèm nút **`Xem tất cả`**.
   2. Bấm nút **AI Phân tích Tracking** (`tracking_agent`) tại góc trên-phải: xem phân tích nguy cơ phát sinh phí lưu container/lưu bãi (**DEM/DET**), cảnh báo stale/delay, và bản nháp tin nhắn/email gửi hãng tàu xin gia hạn free-time.
 * **Kết quả kỳ vọng:** `tracking_agent` nhận diện đúng số ngày trễ, hạn free-days DEM (`5` ngày) / DET (`7` ngày) và đề xuất hành động cụ thể.
 * **Lời dẫn thuyết trình mẫu:**
@@ -122,11 +126,11 @@ Lệnh sao lưu site hiện tại vào `sites/logistics.local/private/backups/` 
 ---
 
 ### CHẶNG 7 (2 phút): Điều phối Sự cố, Quick-Assign, Chuyển cấp (`Escalation`) & An toàn Human-in-the-Loop
-* **Hồ sơ mở:** `/desk/trade-case-overview?case_id=IMP-2026-0003` (chỉ có 2 ca đã `Escalated`: `EXC-2026-00035` ở `IMP-2026-0003` và `EXC-2026-00043` ở `EXP-2026-0001`).
+* **Hồ sơ mở:** `/desk/logistics-wizard/trade-case-overview?case_id=IMP-2026-0003` (chỉ có 2 ca đã `Escalated`: `EXC-2026-00035` ở `IMP-2026-0003` và `EXC-2026-00043` ở `EXP-2026-0001`).
 * **Thao tác:**
-  1. Vào phần **Sự cố & Công việc (Exceptions & Action Items)**: cho thấy 42 sự cố được phân loại theo 5 phòng ban (`Logistics`, `Customs`, `Warehouse`, `Accounting`, `Purchasing`) và đã có nhân sự phụ trách cụ thể.
-  2. Chỉ vào sự cố `Critical` đang ở trạng thái **`Escalated`** lên `capkimkhanh@gmail.com`.
-  3. Bấm **Quick-Assign** trên header hoặc bấm nút **AI Soạn công việc & xử lý** (`exception_agent`) để AI tóm tắt nguyên nhân gốc và đề xuất `Trade Action Item` bản nháp.
+  1. Trên **Trade Case Overview** của `IMP-2026-0003`, vào phần **Sự cố & Ngoại lệ đang mở**: thẻ chỉ khoanh vùng đúng các sự cố thuộc riêng `IMP-2026-0003` (trên toàn hệ thống hiện có **44 sự cố**, gồm **33 đang mở** [`31 Open` + `2 Escalated`] và `11 Resolved` phân theo 5 phòng ban — có thể mở bảng tổng hợp toàn hệ thống từ nút **`Workload & SLA nhân sự`** trên Executive Dashboard hoặc danh sách `Shipment Exception`).
+  2. Chỉ vào sự cố `Critical` đang ở trạng thái **`Escalated`** (`EXC-2026-00035`) lên `capkimkhanh@gmail.com`.
+  3. Bấm **Giao việc nhanh** trên header từng thẻ hoặc bấm nút **AI xử lý** (`exception_agent`) để AI tóm tắt nguyên nhân gốc và đề xuất `Trade Action Item` bản nháp; nút **Theo dõi công việc** cuộn thẳng xuống danh sách đầu việc của hồ sơ.
   4. Nhấn mạnh nguyên tắc **Human-in-the-Loop**: người dùng kiểm tra và tự bấm xác nhận, AI **tuyệt đối không tự ý Submit** chứng từ tài chính hay gửi email ra ngoài.
 * **Lời dẫn thuyết trình mẫu:**
   > *"Khi chuỗi cung ứng có sự cố, Quick-Assign cho phép giao ngay cho đúng trưởng bộ phận trong 5 phòng ban. Những sự cố nghiêm trọng quá hạn SLA tự động chuyển cấp Escalated lên Giám đốc vận hành. Exception Agent soạn sẵn phương án khắc phục, nhưng hệ thống khóa chặt cơ chế Human-in-the-Loop: mọi thay đổi DB và thao tác Submit vẫn do con người kiểm duyệt cuối cùng."*

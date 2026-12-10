@@ -134,10 +134,9 @@
             if(!current())return;
             $('#tc-exceptions-body').html(renderExceptions(summary,actions,isClosed));
             const visibleActions = c._hideCompletedActions ? actions.filter(a=>!['Completed','Cancelled'].includes(a.status)) : actions;
-            const workloadBtn = isManager() ? '<button type="button" class="btn btn-xs btn-default" id="btn-admin-workload-sla">Workload &amp; SLA nhân sự</button>' : '';
             const toggleCompletedBtn = `<button type="button" class="btn btn-xs btn-default" id="btn-toggle-completed-actions">${c._hideCompletedActions ? 'Xem việc đã đóng / Reopen' : 'Ẩn việc đã đóng'}</button>`;
             const addBtn = !isClosed ? '<button class="btn btn-xs btn-default" id="btn-add-action"><i class="fa fa-plus"></i> Giao công việc</button>' : '';
-            const addActionToolbar = `<div class="m46-toolbar"><div class="m46-actions-left"><span class="text-muted" style="font-size:11.5px">Theo dõi đầu việc M6 theo từng sự cố</span></div><div class="m46-actions-right" style="display:flex;gap:6px;flex-wrap:wrap;">${workloadBtn}${toggleCompletedBtn}${addBtn}</div></div>`;
+            const addActionToolbar = `<div class="m46-toolbar"><div class="m46-actions-left"><span class="text-muted" style="font-size:11.5px">Theo dõi đầu việc M6 theo từng sự cố</span></div><div class="m46-actions-right" style="display:flex;gap:6px;flex-wrap:wrap;">${toggleCompletedBtn}${addBtn}</div></div>`;
             $('#tc-actions-body').html(addActionToolbar + renderActions(visibleActions, false, isClosed));
             if(root.LogisticsBusinessAI){
                 const steps=c.currentData?.next_steps||[];
@@ -233,30 +232,6 @@
                 c._hideCompletedActions=!c._hideCompletedActions;
                 load(c,caseId,ticket);
             });
-            $('#btn-admin-workload-sla').off('click.m6').on('click.m6',async()=>{
-                if(!current())return;
-                try{
-                    const res=await request('get_admin_workload_sla',{});
-                    const s=res.summary||{};
-                    const wRows=(res.workload||[]).map(r=>`<tr>
-                        <td><strong>${esc(r.display_name)}</strong><br><small class="text-muted">${esc((r.departments||[]).map(mapDept).join(', ')||'Điều vận')}</small></td>
-                        <td class="text-right">${r.open_actions}</td>
-                        <td class="text-right" style="color:${r.overdue_actions?'#b91c1c':'inherit'};font-weight:${r.overdue_actions?'700':'400'}">${r.overdue_actions}</td>
-                        <td class="text-right">${r.open_exceptions} (${r.critical_exceptions} Nghiêm trọng)</td>
-                        <td class="text-right" style="color:${r.overdue_exceptions?'#b91c1c':'inherit'};font-weight:${r.overdue_exceptions?'700':'400'}">${r.overdue_exceptions}</td>
-                    </tr>`).join('') || '<tr><td colspan="5" class="text-muted">Không có việc hoặc sự cố tồn đọng.</td></tr>';
-                    const oRows=(res.overdue_items||[]).slice(0,12).map(o=>`<li><span class="badge badge-danger">${esc(o.kind)}</span> <strong>${esc(o.case_id)}</strong> — ${esc(o.title)} (${esc(mapOwner(o.owner))} · Hạn ${esc(o.due_date)}) <a href="${esc(o.deep_link)}">Mở &rarr;</a></li>`).join('');
-                    frappe.msgprint({
-                        title:__('Bảng tổng hợp Workload & SLA nhân sự'),
-                        wide:true,
-                        message:`<div style="font-size:12px;">
-                            <p>Đang mở: <strong>${s.total_open_actions||0}</strong> Action Items (<span style="color:#b91c1c">${s.total_overdue_actions||0} quá hạn</span>) · <strong>${s.total_open_exceptions||0}</strong> Exceptions (<span style="color:#b91c1c">${s.total_overdue_exceptions||0} quá hạn</span>, ${s.total_critical_exceptions||0} Nghiêm trọng)</p>
-                            <table class="table table-bordered table-condensed"><thead><tr><th>Nhân sự / Phòng ban</th><th class="text-right">Việc mở</th><th class="text-right">Việc quá hạn</th><th class="text-right">Sự cố mở</th><th class="text-right">Sự cố quá hạn</th></tr></thead><tbody>${wRows}</tbody></table>
-                            ${oRows?`<h6>Danh sách quá hạn cần xử lý ngay:</h6><ul style="padding-left:18px;">${oRows}</ul>`:''}
-                        </div>`
-                    });
-                }catch(err){frappe.msgprint(esc(err.message));}
-            });
             const d=c.currentData||{};
             const isExportCase=String((d.header||{}).trade_type||'').toLowerCase()==='export';
             const docPct=Number((d.document_readiness||{}).percentage ?? (d.document_readiness||{}).readiness_pct ?? 0);
@@ -277,7 +252,7 @@
                 const $hdr=$(cfg.card+' .tc-card-header');
                 if(!$hdr.length)return;
                 $hdr.find('.tc-quick-assign-btn').remove();
-                if(isClosed)return;
+                if(isClosed || (isExportCase && cfg.card==='#tc-warehouse-card'))return;
                 const $right = (root.LogisticsBusinessAI && root.LogisticsBusinessAI.ensureHeaderRight)
                     ? root.LogisticsBusinessAI.ensureHeaderRight($hdr)
                     : $hdr;
