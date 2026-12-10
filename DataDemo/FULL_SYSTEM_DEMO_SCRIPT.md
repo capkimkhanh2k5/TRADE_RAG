@@ -1,39 +1,34 @@
-# KỊCH BẢN DEMO TOÀN BỘ HỆ THỐNG — LOGISTICS WIZARD & MULTI-AGENT DEEPRAG
+# KỊCH BẢN DEMO TOÀN BỘ HỆ THỐNG
 
-> **Mục tiêu:** Trình diễn liền mạch từ Tổng quan điều hành → Xử lý nghiệp vụ XNK (Chứng từ/OCR → Hải quan/HS → Vận đơn → Kho → Giá vốn/LCV → Sự cố) → Trợ lý AI Đa Agent → Quản trị Tri thức DeepRAG & Hot Reload Không Downtime.  
-> **Thời lượng khuyến nghị:** 15–20 phút (9 chặng).  
-> **Tài khoản đăng nhập Demo:** `capkimkhanh@gmail.com` (Admin điều hành trên http://localhost:2828).  
-> **Nhân sự phòng ban mẫu (dùng cho giao việc & escalation):** `logistics@capkhanh.local` (Nguyễn Minh Quân), `customs@capkhanh.local` (Trần Thu Hà), `warehouse@capkhanh.local` (Lê Hoàng Nam), `accounting@capkhanh.local` (Phạm Ngọc Lan), `purchasing@capkhanh.local` (Võ Đức Anh).
+> **Mục tiêu:**  Tổng quan điều hành → Xử lý nghiệp vụ XNK (Chứng từ/OCR → Hải quan/HS → Vận đơn → Kho → Giá vốn/LCV → Sự cố) → Trợ lý AI Đa Agent → Quản trị Tri thức DeepRAG & Hot Reload Không Downtime.  
 
 ---
 
-## Phần 0 — Checklist Chuẩn bị 5 Phút Trước Giờ G
+## Phần 0 — Checklist Chuẩn bị 5 Phút Trước Giờ
 
-### 1. Trên máy chủ / máy Demo (bắt buộc chạy trước khi trình diễn)
-Đứng tại thư mục `frappe-bench/`:
+### 1. Reset toàn bộ dữ liệu trước buổi demo
+
+Chạy từ thư mục `frappe-bench/` khi không có người thao tác trên site demo.
+
+**macOS / Linux**
+
 ```bash
-# Đưa Tri thức DeepRAG về trạng thái SẠCH gốc (snapshot 18bb51f94f63a6e2d17561dd, CHƯA CÓ Chương 91)
-./scripts/reset-demo-rag.sh
+./scripts/sync-demo-data.sh --with-rag
 ```
-*(Nếu muốn làm mới toàn bộ cả dữ liệu ERPNext + DeepRAG cùng lúc: `./scripts/sync-demo-data.sh --with-rag`.)*
 
-### 2. Dành cho Thành viên Nhóm khi cập nhật code (`docker compose up -d` tự chạy sẵn)
-* **Mặc định (Không cần chạy script `prepare` riêng):** Khi kéo code về và chạy `docker compose up -d`:
-  * Nếu là **máy mới tinh**: `create-site.sh` tự động nạp thẳng bản DB chuẩn từ `backups/latest/` (`17` Trade Cases, `77` file PDF thật, `5` nhân sự phòng ban, LCV/Export SI...) và chạy `scripts/prepare_demo_data.py`.
-  * Nếu là **máy đã có site trước đó**: `create-site.sh` vẫn tự động chạy `scripts/prepare_demo_data.py` để đồng bộ dữ liệu Demo và tự cập nhật ngày `today / 30d / all` theo ngày hiện tại.
-* **Khởi tạo/Reset riêng Tri thức DeepRAG về sạch (chưa có Chương 91) hoặc ép ghi đè toàn bộ MariaDB về `backups/latest/`:**
-  * **macOS / Linux:**
-    ```bash
-    cd frappe-bench
-    ./scripts/reset-demo-rag.sh              # Chi reset DeepRAG ve trang thai sach chua co Chuong 91
-    # Hoac ./scripts/sync-demo-data.sh --with-rag   # Ep ghi de ca MariaDB tu backups/latest/ + reset DeepRAG
-    ```
-  * **Windows PowerShell:**
-    ```powershell
-    cd frappe-bench
-    .\scripts\reset-demo-rag.ps1             # Chi reset DeepRAG ve trang thai sach chua co Chuong 91
-    # Hoac .\scripts\sync-demo-data.ps1 -WithRag    # Ep ghi de ca MariaDB tu backups\latest\ + reset DeepRAG
-    ```
+**Windows PowerShell**
+
+```powershell
+.\scripts\sync-demo-data.ps1 -WithRag
+```
+
+Lệnh sao lưu site hiện tại vào `sites/logistics.local/private/backups/` trong Docker, rồi phục hồi MariaDB cùng tệp công khai và tệp riêng tư từ `backups/latest/`. Lệnh cập nhật mốc ngày demo, phục hồi DeepRAG và đồ thị Apache AGE từ `backups/rag/hs_rag_18bb51f9.dump`, xóa cache DeepRAG và nạp lại snapshot gốc chưa có Chương 91. Chờ dòng **`Demo data is ready.`** trước khi trình diễn. Nếu thiếu snapshot, lệnh dừng và báo tên tệp cần bổ sung.
+
+### 2. Khởi động hoặc đồng bộ một phần
+
+- `docker compose up -d` tự nạp snapshot ERPNext cho site mới. Khi site đã tồn tại, hệ thống chạy lại các bước bổ sung dữ liệu demo và ghi kết quả từng bước bằng `[DEMO OK]` hoặc `[DEMO FAILED]`.
+- `./scripts/sync-demo-data.sh` hoặc `.\scripts\sync-demo-data.ps1` chỉ reset ERPNext.
+- `./scripts/reset-demo-rag.sh` hoặc `.\scripts\reset-demo-rag.ps1` chỉ reset DeepRAG.
 
 ### 3. Chuẩn bị sẵn trên Trình duyệt & Máy tính
 * Mở sẵn 4 tab trên Chrome/Edge (đã đăng nhập `capkimkhanh@gmail.com`):
