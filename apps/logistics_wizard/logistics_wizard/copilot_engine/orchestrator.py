@@ -52,12 +52,20 @@ ROUTE_LABELS_VI = {
 }
 
 
-def _emit_progress(request_id: str, step: str, stage: str, case_id: Optional[str], user: str) -> None:
+def _emit_progress(
+    request_id: str,
+    step: str,
+    stage: str,
+    case_id: Optional[str],
+    user: str,
+    route: Optional[str] = None,
+) -> None:
     """Push live thinking step over Frappe Socket.IO and mirror into Redis for polling fallback."""
     payload = {
         "request_id": request_id,
         "step": step,
         "stage": stage,
+        "route": route,
         "case_id": case_id,
     }
     try:
@@ -65,7 +73,7 @@ def _emit_progress(request_id: str, step: str, stage: str, case_id: Optional[str
         existing = frappe.cache.get_value(cache_key) or []
         if not isinstance(existing, list):
             existing = []
-        existing.append({"step": step, "stage": stage})
+        existing.append({"step": step, "stage": stage, "route": route})
         frappe.cache.set_value(cache_key, existing[-20:], expires_in_sec=300)
     except Exception:
         pass
@@ -79,6 +87,16 @@ def _emit_progress(request_id: str, step: str, stage: str, case_id: Optional[str
         pass
 
 
+def _map_deep_rag_stage(step_msg: str) -> str:
+    """Map DeepRAG stream step text to a structured progress stage."""
+    lower = step_msg.lower()
+    if "proof contract" in lower or "tổng hợp" in lower:
+        return "synthesis"
+    if "cascade" in lower or "rerank" in lower or "đóng gói" in lower or "đồ thị" in lower:
+        return "rag_rerank"
+    return "rag_retrieve"
+
+
 def _call_deep_rag_stream(
     *,
     query: str,
@@ -88,6 +106,7 @@ def _call_deep_rag_stream(
     case_id: Optional[str],
     user: str,
     thinking_steps: List[str],
+    route: str = "DEEP_RAG",
 ) -> Dict[str, Any]:
     """Stream progress from ai-rag-service /deep-rag-stream and forward events via WebSocket."""
     payload: Dict[str, Any] = {
@@ -116,7 +135,7 @@ def _call_deep_rag_stream(
                 if etype == "progress" and evt.get("step"):
                     step_msg = str(evt["step"])
                     thinking_steps.append(step_msg)
-                    _emit_progress(request_id, step_msg, "deep_rag", case_id, user)
+                    _emit_progress(request_id, step_msg, _map_deep_rag_stage(step_msg), case_id, user, route=route)
                 elif etype == "result":
                     final_data = evt.get("data")
                 elif etype == "error":
@@ -861,7 +880,14 @@ def handle_copilot_query(
 
     # 4. Dispatch strictly across the 4 branches
     if route == "DIRECT_CHAT":
-        _emit_progress(req_id, "Đang phản hồi trực tiếp qua ai-agent-service (không đụng DB/DeepRAG)...", "direct_chat", resolved_case_id, user)
+        _emit_progress(
+            req_id,
+            "Đang phản hồi trực tiếp qua ai-agent-service (không đụng DB/DeepRAG)...",
+            "direct_chat",
+            resolved_case_id,
+            user,
+            route="DIRECT_CHAT",
+        )
         thinking_steps.append("2. Nhánh DIRECT_CHAT: Gọi ai-agent-service (bỏ qua MariaDB & DeepRAG).")
         llm_res = synthesize_chat(
             branch="DIRECT_CHAT",
@@ -887,6 +913,7 @@ def handle_copilot_query(
                 "erp_analytics",
                 None,
                 user,
+                route="ERP_DATA",
             )
             thinking_steps.append("2. Nhánh ERP_DATA (Multi-case NLQ): Lập query plan an toàn & thực thi Frappe ORM.")
             nlq_res = run_nlq_query(q)
@@ -936,6 +963,7 @@ def handle_copilot_query(
                     "specialist",
                     resolved_case_id,
                     user,
+                    route="ERP_DATA",
                 )
                 sp_res = dispatch_specialist_agent(
                     specialist,
@@ -969,6 +997,7 @@ def handle_copilot_query(
                     "specialist",
                     resolved_case_id,
                     user,
+                    route="ERP_DATA",
                 )
                 thinking_steps.append(
                     f"2. Multi-Agent Fan-out ({len(specialists)} chuyên gia: {', '.join(specialists)}) cho hồ sơ {resolved_case_id}."
@@ -985,6 +1014,7 @@ def handle_copilot_query(
                         "synthesis",
                         resolved_case_id,
                         user,
+                        route="ERP_DATA",
                     ),
                 )
                 for note in sp_res.get("thinking_notes") or []:
@@ -1028,7 +1058,7 @@ def handle_copilot_query(
                     if flag
                 ]
                 step_msg = f"Đang truy vấn dữ liệu MariaDB ({', '.join(active_tools)}) cho hồ sơ {resolved_case_id}..."
-                _emit_progress(req_id, step_msg, "erp_data", resolved_case_id, user)
+                _emit_progress(req_id, step_msg, "erp_data", resolved_case_id, user, route="ERP_DATA")
                 thinking_steps.append(f"2. Nhánh ERP_DATA: {step_msg}")
 
                 erp_facts, erp_sources = collect_erp_context(
@@ -1045,7 +1075,14 @@ def handle_copilot_query(
                     "stage": erp_facts.get("current_stage"),
                 }
 
-                _emit_progress(req_id, "Đang tổng hợp phân tích từ số liệu thật ERPNext...", "synthesis", resolved_case_id, user)
+                _emit_progress(
+                    req_id,
+                    "Đang tổng hợp phân tích từ số liệu thật ERPNext...",
+                    "synthesis",
+                    resolved_case_id,
+                    user,
+                    route="ERP_DATA",
+                )
                 thinking_steps.append(f"3. Đã lấy {len(erp_sources)} nguồn dữ liệu thật từ MariaDB; tổng hợp câu trả lời.")
                 llm_res = synthesize_chat(
                     branch="ERP_DATA",
@@ -1061,6 +1098,14 @@ def handle_copilot_query(
                     answer_html = _render_erp_fallback_html(erp_facts)
 
     elif route == "DEEP_RAG":
+        _emit_progress(
+            req_id,
+            "Đang chuyển yêu cầu sang DeepRAG pháp lý & mã HS...",
+            "rag_retrieve",
+            resolved_case_id,
+            user,
+            route="DEEP_RAG",
+        )
         thinking_steps.append(
             "2. Nhánh DEEP_RAG: Gọi trực tiếp ai-rag-service (BGE-M3 + m3/Qwen3 Cascade + Apache AGE + Proof Contract)."
         )
@@ -1072,6 +1117,7 @@ def handle_copilot_query(
             case_id=resolved_case_id,
             user=user,
             thinking_steps=thinking_steps,
+            route="DEEP_RAG",
         )
         if not rag_res.get("success"):
             thinking_steps.append(f"3. Fallback sang ai_hs_advisor nội bộ do ai-rag-service lỗi: {rag_res.get('error')}")
@@ -1119,7 +1165,7 @@ def handle_copilot_query(
         )
 
         step_a = f"Bước A: Đang đọc hồ sơ {resolved_case_id} & danh sách mặt hàng từ MariaDB..."
-        _emit_progress(req_id, step_a, "erp_data", resolved_case_id, user)
+        _emit_progress(req_id, step_a, "erp_data", resolved_case_id, user, route="HYBRID_ERP_RAG")
         thinking_steps.append(f"2. Nhánh HYBRID_ERP_RAG — {step_a}")
 
         erp_facts, erp_sources = collect_erp_context(
@@ -1189,6 +1235,7 @@ def handle_copilot_query(
                     case_id=resolved_case_id,
                     user=user,
                     thinking_steps=thinking_steps,
+                    route="HYBRID_ERP_RAG",
                 )
                 executed_hybrid: List[Dict[str, Any]] = []
                 for job, fut in future_jobs:
@@ -1223,6 +1270,7 @@ def handle_copilot_query(
                 case_id=resolved_case_id,
                 user=user,
                 thinking_steps=thinking_steps,
+                route="HYBRID_ERP_RAG",
             )
 
         if not rag_res.get("success"):
@@ -1241,6 +1289,7 @@ def handle_copilot_query(
             "synthesis",
             resolved_case_id,
             user,
+            route="HYBRID_ERP_RAG",
         )
         thinking_steps.append("4. Bước C: Tổng hợp báo cáo liên miền (MariaDB + Chuyên gia + DeepRAG).")
 
@@ -1312,7 +1361,7 @@ def handle_copilot_query(
     except Exception as save_exc:
         logger.warning("Could not persist Copilot session turn: %s", save_exc)
 
-    _emit_progress(req_id, "Hoàn tất xử lý.", "done", resolved_case_id, user)
+    _emit_progress(req_id, "Hoàn tất xử lý.", "done", resolved_case_id, user, route=route)
 
     return {
         "success": True,
