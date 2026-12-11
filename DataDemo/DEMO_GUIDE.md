@@ -1,5 +1,27 @@
 # Bộ Dữ Liệu & Kịch Bản Demo RAG — Logistics AI Copilot
 
+## Phần 0: Trợ lý AI Copilot Đa Agent (8 Agents + DeepRAG)
+
+* **Thao tác — Demo 4 kịch bản chứng minh điều phối song song đa chuyên gia & 3 nhánh định tuyến:**
+  1. **Lượt 1 — `ERP_DATA` Multi-Agent (3 chuyên gia chạy song song → `Orchestrator` tổng hợp):**
+     > `Phân tích rủi ro DEM/DET, đề xuất phương án phân bổ chi phí LCV và rà soát chứng từ còn thiếu cho hồ sơ IMP-2026-0001`
+  2. **Lượt 2 — `HYBRID_ERP_RAG` (Tổng hợp ERPNext + Chuyên gia chạy song song DeepRAG):**
+     * *Kịch bản A (Phối hợp DeepRAG + Chuyên gia Vận tải trên `IMP-2026-0001`):*
+       > `Phân tích rủi ro DEM/DET và kiểm tra căn cứ pháp lý phân loại mã HS cho mặt hàng của hồ sơ IMP-2026-0001`
+     * *Kịch bản B (Tổng hợp hồ sơ xe điện `IMP-2026-0004`):*
+       > `Tóm tắt tình trạng chi phí và vận đơn của hồ sơ IMP-2026-0004, đồng thời xác định mã HS 8 chữ số cho xe điện VinFast VF 9 trong hồ sơ này.`
+  3. **Lượt 3 — `ERP_DATA / analytics_agent` (Thống kê đa hồ sơ):**
+     > `Thống kê tổng số hồ sơ Trade Case theo từng điều kiện Incoterms và so sánh chi phí thực tế với dự toán của các lô đang bị vượt ngân sách.`
+  4. **Lượt 4 — `DEEP_RAG` Multi-turn & Chống Ảo giác (bấm `+ Cuộc hội thoại mới` trước):**
+     * *Câu 1 (cố tình thiếu dữ kiện CBU/CKD):*
+       > `Tôi cần nhập khẩu xe ô tô con VinFast VF 9, loại SUV 7 chỗ chở người, sử dụng hoàn toàn động cơ điện, dẫn động AWD, công suất 300 kW, pin lithium-ion 123 kWh. Mã HS 8 chữ số chính xác là bao nhiêu?`
+     * *Quan sát:* Trả về `MISSING_PRODUCT_INFO` — **từ chối đoán bừa mã HS**, chỉ hỏi đúng điều kiện phân nhánh trong PDF (nhập nguyên chiếc CBU hay linh kiện rời CKD).
+     * *Câu 2 (bổ sung thông tin ngay trong phiên):*
+       > `Xe được nhập khẩu nguyên chiếc hoàn chỉnh (CBU), tình trạng mới 100%, không phải dạng CKD, khối lượng toàn bộ theo thiết kế 3,2 tấn.`
+     * *Quan sát:* Hệ thống giữ nguyên ngữ cảnh lượt 1, kết hợp Cascade Reranking + Product Review để chốt mã **`8703.80.98`** cùng trích dẫn trang PDF gốc.
+
+---
+
 ## Phần 1 — 3 Test Case RAG Lõi
 
 ### Case 1 — Chương 84 (Phần XVI: Máy móc, thiết bị điện)
@@ -46,12 +68,8 @@
 
 ---
 
-## Phần 3 — Demo Nạp Dữ Liệu `.DOCX` Qua Staging & Cơ Chế Hot Reload
+## Phần 3 — Demo Nạp Dữ Liệu Qua Staging
 
-File mẫu đã tạo & kiểm thử bóc tách sạch (0 lỗi): **`DataDemo/TT31_Chuong_91_Dong_Ho_Demo.docx`**
-*(Trích Thông tư 31/2022/TT-BTC — **Chương 91: Đồng hồ**, gồm 4 Chú giải + Nhóm `91.01`, `91.02` với 13 mã HS 8 số; hiện Chương 91 chưa có trong KB).*
-
-### Kịch bản trình diễn 3 bước:
 1. **Bước 1 — Hỏi trước khi nạp (Chứng minh hệ thống chưa biết Chương 91):**
    > Đồng hồ đeo tay chạy pin, vỏ bằng thép không gỉ, chỉ hiển thị bằng cơ học thuộc mã HS 8 chữ số nào theo Thông tư 31/2022/TT-BTC?
    * **Kết quả LIVE trước khi nạp (`PASS`):** Trả về **`INSUFFICIENT_LEGAL_EVIDENCE`** (dừng an toàn, không bịa mã).
@@ -61,8 +79,3 @@ File mẫu đã tạo & kiểm thử bóc tách sạch (0 lỗi): **`DataDemo/TT
 3. **Bước 3 — Hỏi lại ngay câu hỏi Bước 1:**
    * Hệ thống truy xuất được tri thức Chương 91 vừa nạp và đề xuất chính xác mã **`9102.11.00`** (*Đồng hồ đeo tay hoạt động bằng điện, chỉ có mặt hiển thị bằng cơ học, vỏ không bằng kim loại quý*).
 
-### Cơ chế Hot Reload:
-> *"Khi người dùng bấm **Đóng gói Snapshot & Nạp vào KB**, hệ thống thực hiện **Atomic Snapshot Swap & Hot Reload** trong vài giây mà **không cần restart server và không có downtime**:*
-> 1. *Tạo một **Snapshot mới độc lập** (kế thừa dữ liệu cũ + gộp chunks mới đã duyệt), tính vector BGE-M3 (tái sử dụng vector cũ qua **Embedding Cache** nếu nội dung không đổi) và đồng bộ quan hệ vào **PostgreSQL/pgvector + đồ thị Apache AGE**.*
-> 2. *Chuyển con trỏ `rag.active` sang Snapshot mới một cách nguyên tử (atomic).*
-> 3. *Gọi API `POST /reload` trên `ai-rag-service` để tải lại `Retriever` và `Graph` mới vào RAM nhưng **giữ nguyên các model AI nặng đã warm sẵn** (`BGE-M3`, `bge-reranker-v2-m3`, `Qwen3-Reranker-0.6B`), đồng thời **tự động xóa sạch Redis Query Cache cũ (`deeprag:*`)** để câu hỏi tiếp theo dùng ngay tri thức mới nhất."*
