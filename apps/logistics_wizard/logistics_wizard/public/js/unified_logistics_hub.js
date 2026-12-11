@@ -120,12 +120,8 @@ class UnifiedLogisticsHub {
             }
         } else if (targetKey === 'copilot') {
             if (this.aiCopilot) {
-                let savedId = '';
-                if (typeof window !== 'undefined' && window.sessionStorage) {
-                    try { savedId = window.sessionStorage.getItem('lw_active_case_id') || ''; } catch (_) {}
-                }
-                const fallbackId = this.currentCaseId || savedId || '';
-                const copilotOpts = (options && options.case_id) ? options : (fallbackId ? Object.assign({}, options || {}, { case_id: fallbackId }) : options);
+                // Only attach a case when explicitly passed via options.case_id; never auto-attach stale lw_active_case_id
+                const copilotOpts = (options && options.case_id) ? { case_id: options.case_id } : {};
                 this.aiCopilot.on_tab_shown(copilotOpts);
             }
         }
@@ -202,7 +198,7 @@ function init_logistics_hub_page(pageName, defaultTab, wrapper) {
                 } else if (tabName === 'cost' || tabName === 'trade-cost' || tabName === 'trade-cost-dashboard') {
                     wrapper.unifiedHub.switch_tab('cost', { case_id: extraParam });
                 } else if (tabName === 'copilot' || tabName === 'ai-copilot') {
-                    wrapper.unifiedHub.switch_tab('copilot');
+                    wrapper.unifiedHub.switch_tab('copilot', extraParam ? { case_id: extraParam } : {});
                 } else if (tabName === 'executive' || tabName === 'exec') {
                     wrapper.unifiedHub.switch_tab('executive');
                 } else {
@@ -232,6 +228,7 @@ function show_logistics_hub_page(wrapper, defaultTab) {
     make_page_full_bleed(wrapper);
     let focusShipment = null;
     let focusCase = null;
+    let explicitCase = false;
     let focusException = null;
     let focusAction = null;
     let targetTab = defaultTab || 'overview';
@@ -242,6 +239,7 @@ function show_logistics_hub_page(wrapper, defaultTab) {
         }
         if (frappe.route_options.case_id) {
             focusCase = frappe.route_options.case_id;
+            explicitCase = true;
             if (!frappe.route_options.tab && !['cost','trade-cost','trade-cost-dashboard'].includes(targetTab)) targetTab = 'overview';
         }
         if (frappe.route_options.tab) {
@@ -253,7 +251,10 @@ function show_logistics_hub_page(wrapper, defaultTab) {
     }
 
     const query = frappe.utils.get_query_params ? frappe.utils.get_query_params() : {};
-    if (!focusCase && query.case_id) focusCase = query.case_id;
+    if (!focusCase && query.case_id) {
+        focusCase = query.case_id;
+        explicitCase = true;
+    }
     if (!focusException && query.exception) focusException = query.exception;
     if (!focusAction && query.action) focusAction = query.action;
     if (typeof window !== 'undefined' && window.location && window.location.search) {
@@ -265,6 +266,7 @@ function show_logistics_hub_page(wrapper, defaultTab) {
             }
             if (!focusCase && urlParams.get('case_id')) {
                 focusCase = urlParams.get('case_id');
+                explicitCase = true;
                 if (!urlParams.get('tab') && !['cost','trade-cost','trade-cost-dashboard'].includes(targetTab)) targetTab = 'overview';
             }
             if (urlParams.get('tab')) {
@@ -276,12 +278,14 @@ function show_logistics_hub_page(wrapper, defaultTab) {
     }
     wrapper.pendingFocusException = focusException;
     wrapper.pendingFocusAction = focusAction;
-    if (!focusCase && !focusShipment) {
+    if (!focusCase && !focusShipment && targetTab !== 'copilot' && targetTab !== 'ai-copilot') {
         try {
             focusCase = wrapper.unifiedHub.currentCaseId || (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('lw_active_case_id')) || null;
         } catch (_) {}
     }
-    if (focusShipment && wrapper.switch_to_tab) {
+    if ((targetTab === 'copilot' || targetTab === 'ai-copilot') && wrapper.unifiedHub && wrapper.unifiedHub.switch_tab) {
+        wrapper.unifiedHub.switch_tab('copilot', (explicitCase && focusCase) ? { case_id: focusCase } : {});
+    } else if (focusShipment && wrapper.switch_to_tab) {
         wrapper.switch_to_tab('tracking', focusShipment);
     } else if (focusCase && wrapper.switch_to_tab && targetTab !== 'tracking') {
         wrapper.switch_to_tab(targetTab, focusCase);
@@ -3713,10 +3717,15 @@ class EmbeddedLogisticsAICopilot {
 
         // Navigate to Cost Dashboard
         $(document).on('click', '.btn-copilot-view-cost', function () {
+            const targetCase = self.currentCaseId || '';
+            if (targetCase) {
+                try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('lw_active_case_id', targetCase); } catch (_) {}
+            }
             if (typeof frappe !== 'undefined' && frappe.set_route) {
+                if (targetCase) frappe.route_options = { case_id: targetCase, tab: 'cost' };
                 frappe.set_route('trade-cost-dashboard');
             } else if (self.wrapper && self.wrapper.unifiedHub) {
-                self.wrapper.unifiedHub.switch_tab('cost', { case_id: self.currentCaseId });
+                self.wrapper.unifiedHub.switch_tab('cost', { case_id: targetCase });
             }
         });
 
