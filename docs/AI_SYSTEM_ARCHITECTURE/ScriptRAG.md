@@ -25,11 +25,11 @@
 >
 > *Kết quả từ cả bốn nguồn được **hợp nhất theo ID nguồn (tối đa 160 ứng viên)** theo tỉ trọng: Trực tiếp `0,65`, BM25 Context `0,125`, Dense Context `0,125`, và Graph `0,1`.*
 >
-> *Danh sách 160 ứng viên sau đó đi qua **Cascade Rerank 2 tầng**: đầu tiên **`BGE-reranker-v2-m3`** chấm điểm lại **100 nguồn**, tiếp theo **`Qwen3-Reranker-0.6B`** chấm sâu lại **30 nguồn đầu** trong khi tối đa **70 nguồn** còn lại giữ nguyên thứ hạng, tạo ra **Pool đã xếp hạng tối đa 100 nguồn**.*
+> *Danh sách 160 ứng viên sau đó đi qua **Cascade Rerank 2 tầng** để cân bằng tốc độ và độ chính xác: tầng 1 dùng **`BGE-reranker-v2-m3`** (Cross-Encoder gọn, nhanh) lọc thô và chấm lại **100 nguồn**, sau đó tầng 2 đưa **30 nguồn tinh nhất** qua **`Qwen3-Reranker-0.6B`** (LLM-based Reranker đọc thêm chỉ dẫn nghiệp vụ hải quan để chấm sâu) trong khi tối đa **70 nguồn** còn lại giữ nguyên thứ hạng, tạo ra **Pool đã xếp hạng tối đa 100 nguồn**.*
 >
 > *Từ Pool này, hệ thống trích ra **Top 10 nguồn hỗn hợp** (gồm HS, GIR, chú giải, điều khoản) và **Shortlist HS8** (ứng viên mã HS 8 số từ toàn bộ pool), kèm nhãn **`Semantic intent`** được tính từ câu hỏi chỉ đóng vai trò metadata tư vấn; rồi gom toàn bộ **Nguồn chính, nguồn được dẫn và ứng viên HS8** vào **Gói bằng chứng**.*
 >
-> *Cuối cùng, **LLM soạn câu trả lời theo mục tiêu** dựa trên Gói bằng chứng, rồi đi qua **Thẩm định & Đối chiếu kết quả** gồm hai lớp: **lớp kiểm tra cứng bằng code** (đối chứng mã HS, nhánh phân cấp trên đồ thị, điều kiện; kiểm schema, ID và trích dẫn gốc nguyên văn và **lớp LLM thẩm định chéo** để đánh giá lập luận đã thuyết phục hay còn thiếu thuộc tính quyết định của hàng hóa. Dựa vào kết quả kiểm tra này, hệ thống rẽ nhánh xử lý:*
+> *Cuối cùng, **LLM soạn câu trả lời theo mục tiêu** dựa trên Gói bằng chứng, rồi đi qua **Thẩm định & Đối chiếu kết quả** gồm hai lớp: **lớp kiểm tra cứng bằng code** (đối chứng mã HS, nhánh phân cấp trên đồ thị, điều kiện; kiểm schema, ID và trích dẫn gốc nguyên văn) và **lớp LLM thẩm định chéo** để đánh giá lập luận đã thuyết phục hay còn thiếu thuộc tính quyết định của hàng hóa. Dựa vào kết quả kiểm tra này, hệ thống rẽ nhánh xử lý:*
 > *- Nếu **thiếu nguồn** và còn ngân sách: chạy **truy xuất bổ sung**, có nguồn mới thì cập nhật lại Gói bằng chứng và soạn lại; nếu không có nguồn mới thì báo chưa thể kết luận.*
 > *- Nếu **đủ căn cứ**: trả lời hoặc đề xuất mã HS kèm căn cứ và vị trí nguồn.*
 > *- Nếu **thiếu dữ kiện**: hỏi thêm đúng thuộc tính hàng hóa còn thiếu.*
@@ -52,3 +52,11 @@
 > *"Trong hệ thống không chỉ có một bộ vector, mà có hai bộ vector bổ trợ cho nhau, cùng được sinh từ model `BGE-M3`:*
 > *- Thứ nhất là **Vector bản ghi gốc**, được tạo từ từng đoạn luật hay từng dòng mã HS đứng riêng lẻ và lưu cứng trong **PGVector** để tìm kiếm trực tiếp.*
 > *- Thứ hai là **Vector ngữ cảnh nối cây**, được tạo bằng cách dùng đồ thị nối sẵn nội dung từ cấp cha đến nút lá để bù ngữ nghĩa cho những dòng biểu thuế ngắn hoặc cụt nghĩa (như 'Loại khác'), rồi cache thành file và nạp sẵn lên **RAM**. Nhờ nạp trên RAM, bước **Dense Context** và bước chấm điểm các nhánh **hàng xóm từ Apache AGE** tính toán độ tương đồng gần như tức thì mà không làm phình hay xáo trộn bảng vector gốc trong PostgreSQL."*
+
+### Lý do chọn thiết kế GraphRAG + LLM mà kh xây dựng Đồ thị tri thức suy diễn tự động
+
+"Vì hệ thống ở đây cần cả xử lý cả biểu thuế, bộ luật, các quy tắc, mã phân loại nên sử dụng GraphRAG + LLM. Với bài toán hải quan có mô tả hàng hóa rất tự do và văn bản pháp lý thay đổi thường xuyên, việc xây dựng một Ontology KG suy diễn tự động hoàn toàn là cực kỳ tốn kém và cứng nhắc. Thiết kế Đồ thị tri thức hướng cấu trúc (GraphRAG) + LLM + Kiểm chứng cứng là điểm cân bằng tối ưu: vừa tận dụng khả năng hiểu ngôn ngữ tự nhiên của LLM, vừa giữ được kỷ luật phân cấp và dẫn chứng pháp lý chặt chẽ của đồ thị."
+
+### Lý do dùng Cascade Rerank 2 tầng (`BGE-reranker-v2-m3` → `Qwen3-Reranker-0.6B`)
+
+"Cả hai mô hình đều là Reranker ngữ nghĩa (không phải một cái ngữ nghĩa, một cái từ khóa). Hệ thống chia làm 2 tầng để giải bài toán đánh đổi giữa **Tốc độ** và **Độ chính xác**: `BGE-reranker-v2-m3` là Cross-Encoder gọn nên chấm nhanh được cả **100 ứng viên** để lọc thô; còn `Qwen3-Reranker-0.6B` là LLM-based Reranker có hỗ trợ đọc thêm chỉ dẫn (`instruction`) chuyên ngành hải quan nên đánh giá ngữ nghĩa sâu và chuẩn hơn nhưng chạy nặng hơn nhiều — vì vậy chỉ đưa **30 nguồn tinh nhất** qua Qwen3 chấm sâu, giữ nguyên hạng tối đa 70 nguồn còn lại."

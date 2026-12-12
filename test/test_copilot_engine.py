@@ -393,5 +393,76 @@ class TestCopilotRouterAndHelpers(unittest.TestCase):
             )
 
 
+    def test_clarification_facts_exclude_question_and_ui_labels(self):
+        from logistics_wizard.copilot_engine.orchestrator import (
+            _plain_user_message,
+            _structured_clarification,
+        )
+
+        question = "Vải có thành phần sợi gì?"
+        answer = "100% cotton"
+        other_question = "Vải nặng bao nhiêu?"
+        legacy = f"[Bổ sung thông tin]\n• Câu hỏi: {question}\n↳ Trả lời: {answer}\nĐã nhuộm."
+        self.assertEqual(_plain_user_message(legacy), "100% cotton\nĐã nhuộm.")
+        self.assertEqual(
+            _structured_clarification(
+                [
+                    {"question": question, "answer": answer},
+                    {"question": other_question, "answer": "200 g/m²"},
+                ],
+                [question],
+                [{"question": question, "item": "Vải A", "attribute": "thành phần sợi"}],
+                "Đã nhuộm.",
+            ),
+            "Vải A — thành phần sợi: 100% cotton\nĐã nhuộm.",
+        )
+
+    def test_hybrid_rag_receives_original_question_and_legal_scope(self):
+        from logistics_wizard.copilot_engine.orchestrator import _call_deep_rag_stream
+
+        with patch("logistics_wizard.copilot_engine.orchestrator.requests.post") as post:
+            response = post.return_value.__enter__.return_value
+            response.iter_lines.return_value = ['{"type":"result","data":{"success":true}}']
+            query = "Kiểm tra vận đơn, đối chiếu biểu thuế cho lô vải của hồ sơ."
+            _call_deep_rag_stream(
+                query=query, supplements=[], erp_context="Vải dệt thoi 100% cotton",
+                request_id="local-test", case_id=None, user="Administrator",
+                thinking_steps=[], route="HYBRID_ERP_RAG",
+            )
+        self.assertEqual(post.call_args.kwargs["json"]["query"], query)
+        self.assertTrue(post.call_args.kwargs["json"]["legal_only"])
+
+
+    def test_unavailable_deep_rag_exposes_only_unreviewed_candidates(self):
+        from logistics_wizard.copilot_engine.orchestrator import _fallback_hs_advisor
+
+        path = "logistics_wizard.customs_engine.ai_hs_advisor.recommend_hs_codes"
+        with patch(path, return_value={
+            "primary_recommendation": {"hs_code": "52081200"},
+            "candidates": [{"hs_code": "52081200"}],
+        }):
+            result = _fallback_hs_advisor("Vải dệt thoi")
+        self.assertEqual(result["status"], "REQUIRES_REVIEW")
+        self.assertIsNone(result["recommended_hs_code"])
+        self.assertEqual(result["hs_candidates"][0]["hs_code"], "52081200")
+
+
+    def test_unresolved_six_digit_request_keeps_sources_without_hs8_cards(self):
+        from logistics_wizard.copilot_engine.orchestrator import _format_deep_rag_html
+
+        answer = _format_deep_rag_html(
+            {
+                "status": "REQUIRES_REVIEW",
+                "classification_levels": [6],
+                "answer_text": "Chưa hoàn tất thẩm định. [S1]",
+                "hs_candidates": [{"hs_code": "22030010", "description": "Ứng viên"}],
+                "sources": [],
+            },
+        )
+        self.assertIn("Chưa hoàn tất thẩm định.", answer)
+        self.assertIn("lw-inline-cite", answer)
+        self.assertNotIn("lw-hs-compare-list", answer)
+
+
 if __name__ == "__main__":
     unittest.main()

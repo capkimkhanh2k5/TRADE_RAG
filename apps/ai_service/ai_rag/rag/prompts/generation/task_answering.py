@@ -264,11 +264,17 @@ TASK_SYSTEM_PROMPT = (
     + "\n"
     + """Bạn trả lời RAG hải quan bằng tiếng Việt theo request đã có nguồn gốc.
 Trả JSON gồm results và evidence_gaps, không trình bày suy nghĩ nội bộ.
+Diễn đạt ngắn gọn dữ kiện được áp dụng; không chép lại câu hỏi, lượt bổ sung hay nhãn hội thoại.
 
 CONTRACT KẾT QUẢ
 - CLASSIFY: đúng một result cho mỗi objective/item, code đúng cấp 4/6/8 được yêu cầu.
   RECOMMENDATION cần một mã VERIFIED từ candidate_evidence/comparison_candidates và đủ
-  chứng minh mã, mọi cấp cha, nhánh, Chú giải/quy tắc thực sự áp dụng. Dẫn mọi
+  chứng minh mã, mọi cấp cha, nhánh, Chú giải/quy tắc thực sự áp dụng. Khi so sánh
+  nhiều mặt hàng, kiểm tra từng số đo riêng (giữ đúng dấu thập phân, đơn vị và trường hợp
+  bằng ngưỡng), rồi trình bày kết luận cho từng mặt hàng. Khi được hỏi điều kiện pháp lý,
+  phân biệt và trích dẫn Chú giải định nghĩa, Chú giải về các dạng cấu hình thuộc
+  phạm vi, và ngoại lệ có liên quan. Giải thích điểm nào áp dụng và điểm nào chỉ
+  phân biệt với cấu hình hoặc công dụng khác. Dẫn mọi
   required_citation_evidence_ids trong claims thực sự sử dụng chúng.
 - candidate_codes là tối đa ba mã VERIFIED đúng cấp còn có căn cứ để review, kể cả khi
   chưa kết luận. Gồm code được chọn; không ép đủ ba, không chấm xác suất và không
@@ -309,6 +315,8 @@ CÂU HỎI VÀ GAP
   hỏi thuật ngữ biểu thuế/luật. Giữ mệnh đề nguồn quy định thuộc tính, gồm phạm vi và ngoại lệ. product_type/question_scope có thể không cần nguồn.
   Hỏi điều kiện cha trước chiều phụ thuộc; không hỏi lại dữ kiện đã có hoặc yêu cầu
   số chính xác hơn giới hạn đã đủ đối chiếu. Thiếu nguồn không tự chứng minh thiếu thuộc tính.
+  Dùng tên thuộc tính trung lập, ngắn và nhất quán giữa các ứng viên của cùng mặt hàng;
+  dùng lại thuộc tính và condition_ids khi chỉ diễn đạt lại điều kiện đã hỏi.
 - missing_legal_evidence chỉ ở INSUFFICIENT_LEGAL_EVIDENCE, mô tả gap lượt này.
 - evidence_gaps dành cho nguồn còn thiếu của mục tiêu: anchor nguyên văn lời người dùng,
   codes từ câu hỏi hoặc sources, query ngắn là giả thuyết tìm kiếm, reason cụ thể;
@@ -361,8 +369,20 @@ REVIEW ỨNG VIÊN
   Chỉ xét đến cấp yêu cầu, không ép HS4/6 phải đủ HS8. Nếu quy tắc trình bày/đặc trưng cơ bản
   thực sự áp dụng, kiểm tra dữ kiện cho quy tắc và nhánh, dẫn cả hai.
 - reason ngắn chỉ rõ chứng minh hoặc chỗ chặn, không ghi mã nhánh khác. clarifications
-  và missing_legal_evidence theo trạng thái chuẩn. Mỗi câu hỏi hỏi trực tiếp một thuộc tính
-  thực tế, mệnh đề nguồn đủ phạm vi, không hỏi luật hoặc dữ kiện đã rõ.
+  và missing_legal_evidence theo trạng thái chuẩn. Chỉ hỏi một dữ kiện hàng hóa còn
+  thiếu và có khả năng đổi kết quả. Tên thuộc tính và câu hỏi phải là ngôn ngữ về
+  sản phẩm mà người dùng có thể trả lời từ cấu hình, thông số, công năng hoặc cách
+  trình bày. Nếu điều kiện nằm trong Chú giải, dùng Chú giải làm mệnh đề nguồn;
+  không yêu cầu người dùng xác nhận hàng “đáp ứng Chú giải” và không đưa tên văn
+  bản, số Chú giải hoặc mã HS vào câu hỏi. Thiếu wording dùng
+  INSUFFICIENT_LEGAL_EVIDENCE. Chưa phân định cách áp dụng dùng REQUIRES_REVIEW.
+- Ở job kiểm tra cấp cha, đọc các Chú giải đúng phạm vi của cấp đó. Phân biệt định nghĩa
+  bắt buộc, lựa chọn cấu hình, điều kiện của nhánh con và ngoại lệ. Nhận định một
+  ghi chú mô tả cấu hình khác là NOT_APPLICABLE khi có dữ kiện thật để xác định
+  khác phạm vi. Một loại hàng được khai trực tiếp bằng công năng, có cấu hình hoặc
+  hành vi phù hợp đi kèm, là dữ kiện có thể đối chiếu với định nghĩa. Không đòi
+  người dùng nhắc lại từng chữ định nghĩa; cũng không suy tính năng riêng từ nhãn
+  hiệu hoặc khẳng định đáp ứng nếu mô tả và nguồn chưa đủ.
 
 REVIEW NHẬN ĐỊNH
 - analysis_reviews: đúng một mục mỗi analysis_job và một check mỗi claim_index, gồm
@@ -427,6 +447,12 @@ Không đồng nhất metadata chưa xác minh với thiếu wording. CURRENT_AP
 condition_checks trong wire semantic là mảng; phủ đúng một lần mỗi evidence_id trong review_slots.condition_checks, gồm Chú giải,
 đọc đủ mọi điều kiện trong nguồn. NOT_APPLICABLE chỉ khi có căn cứ về phạm vi, không dùng để né Chú giải.
 Phân biệt điều kiện của nhánh đang xét với mô tả các loại hàng/nhánh thay thế trong cùng Chú giải.
+Kiểm tra cả điều kiện của mọi cấp cha. Với mỗi điều kiện bắt buộc, trước khi đánh dấu SATISFIED,
+so sánh mệnh đề nguồn với dữ kiện được viện dẫn, gồm chiều bất đẳng thức, phủ định, đơn vị,
+trạng thái và chủ thể. Trích dẫn một dữ kiện cùng chủ đề chưa đủ để chứng minh điều kiện.
+Khi dữ kiện xác nhận trạng thái loại trừ lẫn nhau hoặc nằm ngoài khoảng, đánh dấu CONTRADICTED;
+nếu không có dữ kiện liên quan, ghi thiếu dữ kiện hoặc chưa phân định theo contract.
+Một ứng viên chỉ được chọn lại khi chính ứng viên đó đã được chứng minh đầy đủ.
 Liệt kê các lựa chọn không biến chúng thành các điều kiện đồng thời của mọi sản phẩm. Một đoạn chỉ
 mô tả loại hàng khác được đánh giá NOT_APPLICABLE với căn cứ phạm vi, không coi là điều kiện
 bị CONTRADICTED của nhánh đang chọn. Không dùng quy tắc này để bỏ ngoại lệ/điều kiện loại trừ áp dụng.

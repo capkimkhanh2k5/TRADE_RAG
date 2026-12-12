@@ -60,6 +60,7 @@ class DeepRagRequest(BaseModel):
     supplements: List[str] = Field(default_factory=list)
     erp_context: Optional[str] = None
     use_cache: bool = True
+    legal_only: bool = False
     model_preset: Optional[str] = None
 
 
@@ -104,7 +105,7 @@ def _cache_key(full_query: str, model_preset: str) -> str:
     norm = " ".join(full_query.strip().lower().split())
     digest = hashlib.sha256(f"{norm}|{model_preset}".encode("utf-8")).hexdigest()[:32]
     snap = _runtime.get("snapshot") or "unknown"
-    return f"deeprag:v7:{snap}:{digest}"
+    return f"deeprag:v10:{snap}:{digest}"
 
 
 def _cache_get(key: str) -> Optional[Dict[str, Any]]:
@@ -733,7 +734,7 @@ def _execute_deep_rag(
     full_query = compose_query(req.query.strip(), supplements, max_chars)
 
     model_preset = req.model_preset or getattr(client.config, "model", None) or DEFAULT_MODEL_PRESET
-    ckey = _cache_key(full_query, str(model_preset))
+    ckey = _cache_key(full_query, f"{model_preset}|legal_only={req.legal_only}")
 
     if req.use_cache:
         _progress("Đang kiểm tra bộ nhớ đệm tri thức (Redis Cache)...")
@@ -752,7 +753,7 @@ def _execute_deep_rag(
         _progress("Đang lập kế hoạch truy vấn pháp lý & phân tích thuật ngữ hải quan...")
         plan_started = time.perf_counter()
         try:
-            plan = planner.plan(full_query)
+            plan = planner.plan(full_query, legal_only=True) if req.legal_only else planner.plan(full_query)
         except Exception as plan_exc:
             logger.warning("QueryPlanner warning (falling back to raw query): %s", plan_exc)
             plan = None
@@ -847,14 +848,21 @@ def _execute_deep_rag(
                         hs_candidates = [enriched_rec, *hs_candidates[:5]]
                     break
 
+    classification_levels = sorted({
+        goal["level"]
+        for goal in context.get("request", {}).get("objectives", [])
+        if goal["kind"] == "CLASSIFY" and goal["level"] in {4, 6, 8}
+    })
     payload: Dict[str, Any] = {
         "success": True,
         "status": status,
         "valid": bool(validation.get("valid")),
         "answer_text": str(ans_obj.get("answer") or ""),
         "recommended_hs_code": recommended_hs,
+        "classification_levels": classification_levels,
         "hs_candidates": hs_candidates,
         "missing_information": missing_info,
+        "followups": list(ans_obj.get("followups") or []),
         "missing_legal_evidence": missing_legal,
         "diagnostics": diagnostics,
         "sources": formatted_sources,
@@ -995,8 +1003,6 @@ def deep_rag_stream(req: DeepRagRequest) -> StreamingResponse:
     """NDJSON stream emitting live progress steps followed by the final DeepRAG result."""
 
     def _gen() -> Generator[str, None, None]:
-        events: List[str] = []
-
         # Yield progress lines synchronously via a queue-free generator bridge
         import queue
 

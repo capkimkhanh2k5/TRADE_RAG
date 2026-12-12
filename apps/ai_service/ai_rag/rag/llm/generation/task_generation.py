@@ -1,6 +1,7 @@
 """Goal-scoped answers with one batched review and a shared bounded call budget."""
 
 import json
+import logging
 import re
 from copy import deepcopy
 from time import perf_counter
@@ -36,6 +37,8 @@ from rag.prompts.generation.task_answering import (
 )
 from rag.prompts.schemas.answer import bind_registry_schema
 from rag.retrieval.request_plan import referenced_codes
+
+logger = logging.getLogger(__name__)
 
 MAX_ANSWER_CALLS = 8  # Shared by draft/review repairs and the optional recovery round.
 
@@ -103,6 +106,13 @@ class TaskRun:
                         allow_fallback=self.allow_fallback if not attempt else False,
                     )
             except LLMError as exc:
+                logger.warning(
+                    "TaskRun LLM error in phase=%s status=%s code=%s model=%s",
+                    phase,
+                    exc.status,
+                    exc.error_code,
+                    exc.model,
+                )
                 self.calls.append(
                     {
                         "phase": phase,
@@ -113,7 +123,11 @@ class TaskRun:
                         "request_contract": schema_contract(schema, "provider_request_failed"),
                     }
                 )
-                if attempt < total_attempts - 1 and self.remaining > reserve:
+                timed_out = exc.error_code == "transport_timeout" or any(
+                    f.get("error_code") == "transport_timeout"
+                    for f in getattr(exc, "prior_failures", ())
+                )
+                if not timed_out and attempt < total_attempts - 1 and self.remaining > reserve:
                     from time import sleep
                     sleep(2)
                     continue
@@ -305,28 +319,7 @@ def review_jobs(rows: list[dict], context: dict) -> tuple[list[dict], dict]:
 def _canonical_quotes(raw: dict, scoped: dict) -> dict:
     """Replace model quotes by the authentic user slices they refer to, when one exists."""
     statements = {s["id"]: s["text"] for s in scoped["user_context"]["statements"]}
-    from rag.llm.contracts.obligations import statement_role
     from rag.llm.validation.answer import LEGAL_INFORMATION, _folded
-
-    asserted_ids = [
-        sid
-        for sid, text in statements.items()
-        if statement_role(text) == "ASSERTED" and not LEGAL_INFORMATION.search(_folded(text))
-    ]
-    sources = {}
-    for s in scoped.get("sources", []):
-        if "evidence_id" in s:
-            sources[s["evidence_id"]] = s
-        if "label" in s:
-            sources[s["label"]] = s
-
-    from rag.llm.validation.quantitative import _quantities, _proves
-
-    req_labels = {
-        label
-        for cand in scoped.get("candidate_evidence", [])
-        for label in cand.get("required_citation_labels", [])
-    }
 
     review = deepcopy(raw)
     for key in ["condition_checks", "candidate_assessments", "branch_checks"]:
@@ -335,37 +328,6 @@ def _canonical_quotes(raw: dict, scoped: dict) -> dict:
                 check["evidence_ids"] = [eid for eid in check["evidence_ids"] if not (isinstance(eid, str) and eid.startswith("U"))]
             if "decisive_evidence_ids" in check:
                 check["decisive_evidence_ids"] = [eid for eid in check["decisive_evidence_ids"] if not (isinstance(eid, str) and eid.startswith("U"))]
-            eid = check.get("evidence_id")
-            source = sources.get(eid) or sources.get(check.get("source_label"))
-            if source and check.get("assessment") == "SATISFIED":
-                thresholds = _quantities(source.get("text", ""))
-                if thresholds:
-                    matching_facts = []
-                    has_proof = True
-                    for thresh in thresholds:
-                        proved_by = []
-                        candidates_to_check = check.get("fact_ids", []) or asserted_ids
-                        for sid in candidates_to_check:
-                            stext = statements.get(sid, "")
-                            fact_quantities = _quantities(stext, facts=True)
-                            for fq in fact_quantities:
-                                if fq.dimension == thresh.dimension and _proves(fq, thresh):
-                                    proved_by.append(sid)
-                        if not proved_by:
-                            has_proof = False
-                            break
-                        matching_facts.extend(proved_by)
-                    if not has_proof:
-                        source_label = source.get("label", "")
-                        if source_label not in req_labels:
-                            check["assessment"] = "NOT_APPLICABLE"
-                            check["fact_ids"] = []
-                            check["user_quotes"] = []
-                        else:
-                            check["assessment"] = "MISSING_PRODUCT_INFO"
-                    elif not check.get("fact_ids") and matching_facts:
-                        check["fact_ids"] = list(dict.fromkeys(matching_facts))
-
             # Exclude legal quotes/statements from product facts
             if check.get("fact_ids"):
                 check["fact_ids"] = [
@@ -373,22 +335,6 @@ def _canonical_quotes(raw: dict, scoped: dict) -> dict:
                     for sid in check["fact_ids"]
                     if sid in statements and not LEGAL_INFORMATION.search(_folded(statements[sid]))
                 ]
-            if (
-                check.get("assessment") in {"SATISFIED", "RULED_OUT", "CONTRADICTED"}
-                and not check.get("fact_ids")
-                and asserted_ids
-            ):
-                check["fact_ids"] = [asserted_ids[0]]
-            if not check.get("evidence_ids") and check.get("code"):
-                cand_code = check["code"]
-                matched_eids = [
-                    s["evidence_id"]
-                    for s in scoped.get("sources", [])
-                    if s.get("code") == cand_code
-                    or (s.get("code") and cand_code.startswith(s["code"]))
-                ]
-                if matched_eids:
-                    check["evidence_ids"] = [matched_eids[0]]
             texts = [statements[sid] for sid in check.get("fact_ids", []) if sid in statements]
             if check.get("user_quotes"):
                 cleaned_quotes = [
@@ -501,24 +447,6 @@ def _review_payload(value: dict, context: dict, scopes: dict) -> tuple[dict, lis
             continue
         raw = deepcopy(value_row["review"])
         grouped = raw.pop("candidate_group_assessments", [])
-        survivors = [
-            c
-            for g in grouped
-            if g.get("assessment") == "POSSIBLE"
-            for c in g.get("codes", [])
-            if c in selection
-        ]
-        ruled_out = {
-            c
-            for g in grouped
-            if g.get("assessment") == "RULED_OUT"
-            for c in g.get("codes", [])
-        }
-        if raw.get("status") == "REJECTED" and len(survivors) == 1 and code in ruled_out:
-            winner = survivors[0]
-            code = winner
-            value_row["selected_code"] = winner
-            raw["status"] = "SUPPORTED"
         candidate = next(c for c in scoped["candidate_evidence"] if c["code"] == code)
         raw["candidate_assessments"].extend(
             {**{k: v for k, v in group.items() if k != "codes"}, "code": peer}
@@ -541,31 +469,6 @@ def _review_payload(value: dict, context: dict, scopes: dict) -> tuple[dict, lis
                     and not b.get("fact_ids")
                 )
             ]
-        sources = {s["label"]: s for s in scoped.get("sources", context.get("sources", []))}
-        rule_labels = [
-            l
-            for l in candidate.get("required_citation_labels", [])
-            if l in context.get("application_rule_labels", []) and l in sources
-        ]
-        present_eids = {c.get("evidence_id") for c in raw.get("condition_checks", [])}
-        for rlabel in rule_labels:
-            reid = sources[rlabel]["evidence_id"]
-            if reid not in present_eids:
-                branch_facts = [
-                    fid
-                    for b in raw.get("branch_checks", [])
-                    if b.get("assessment") == "KNOWN"
-                    for fid in b.get("fact_ids", [])
-                ]
-                if branch_facts:
-                    raw.setdefault("condition_checks", []).append(
-                        {
-                            "evidence_id": reid,
-                            "assessment": "SATISFIED",
-                            "fact_ids": branch_facts,
-                            "user_quotes": [],
-                        }
-                    )
         from rag.llm.review.proof_resolution import resolve_review
 
         raw = resolve_review(raw, scoped)
@@ -1197,7 +1100,7 @@ def _execute_review_batch(rows: list[dict], context: dict, run: TaskRun) -> tupl
             _unreviewed_fallback(
                 r,
                 scopes[r["result_id"]][0] if r["result_id"] in scopes else context,
-                "Kiểm tra kết luận chưa hoàn tất hợp lệ; xem diagnostic lỗi hệ thống.",
+                "Chưa hoàn tất thẩm định các điều kiện phân loại của mặt hàng này.",
             )
             if r["result_id"] in scopes or any(j["result_id"] == r["result_id"] for j in analyses)
             else r,

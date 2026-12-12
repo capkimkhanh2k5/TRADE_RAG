@@ -282,3 +282,14 @@ def test_retrieval_cache_invalidates_configuration_and_does_not_save_failed_plan
     assert retrieval_for(case, r, tmp_path)[1] is False
     assert retrieval_for(case, r, tmp_path)[1] is False
     assert len(calls) == 4
+
+
+def test_legal_scope_is_separate_from_original_question_and_cache():
+    p, calls = planner({"terms": []})
+    question = "Kiểm tra vận đơn và căn cứ phân loại lô vải."
+    p.plan(question)
+    p.plan(question, legal_only=True)
+    p.plan(question, legal_only=True)
+    assert len(calls) == 2
+    assert calls[0][0][0]["content"] != calls[1][0][0]["content"]
+    assert json.loads(calls[1][0][1]["content"]) == {"question": question}

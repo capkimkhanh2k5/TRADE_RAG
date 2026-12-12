@@ -90,3 +90,87 @@ def test_residual_branch_cannot_be_released_by_assuming_its_ckd_peer_is_ruled_ou
     assert out["answer"]["status"] == "MISSING_PRODUCT_INFO"
     assert not out["answer"]["suggested_hs_code"]
     assert len(out["answer"]["hs_candidates"]) == 2
+
+
+
+def test_clarifications_merge_by_shared_source_condition_across_wordings():
+    from rag.llm.evidence.evidence import merge_followups
+
+    reviewed = {
+        "attribute": "khối lượng toàn bộ",
+        "question": "Hàng nặng bao nhiêu?",
+        "condition_ids": ["P1"],
+        "source_ids": ["source-a"],
+    }
+    alternate = {
+        "attribute": "trọng lượng",
+        "question": "Cho biết trọng lượng theo thiết kế?",
+        "condition_ids": ["P1"],
+        "source_ids": ["source-b"],
+    }
+    voltage = {"attribute": "điện áp", "question": "Điện áp định mức bao nhiêu?"}
+    assert merge_followups([reviewed, alternate, voltage]) == [
+        {**reviewed, "source_ids": ["source-a", "source-b"]},
+        voltage,
+    ]
+
+
+def test_clarifications_keep_distinct_attributes_from_the_same_source():
+    from rag.llm.evidence.evidence import merge_followups
+
+    questions = [
+        {"attribute": "chất liệu", "question": "Chất liệu là gì?", "source_ids": ["S1"]},
+        {"attribute": "công dụng", "question": "Công dụng là gì?", "source_ids": ["S1"]},
+    ]
+    assert merge_followups(questions) == questions
+
+
+def test_quote_normalization_does_not_attach_unrelated_user_facts_or_sources():
+    from rag.llm.generation.task_generation import _canonical_quotes
+
+    facts = {"user_context": {"statements": [{"id": "U1", "text": "Hàng mới 100%."}]}}
+    check = {"assessment": "SATISFIED", "code": "1001", "fact_ids": [], "evidence_ids": []}
+    review = _canonical_quotes({"condition_checks": [check]}, facts)
+    assert review["condition_checks"][0]["fact_ids"] == []
+    assert review["condition_checks"][0]["evidence_ids"] == []
+
+
+def test_ancestor_review_uses_sources_linked_to_the_ancestor_not_leaf_conditions():
+    from rag.llm.review.prerequisites import parent_review
+
+    def node(code, label):
+        return {"code": code, "level": len(code), "evidence_labels": [label]}
+
+    def candidate(code, chain, labels, notes, contexts):
+        return {
+            "code": code,
+            "wording_label": labels[0],
+            "hierarchy": {"status": "VERIFIED", "chain": chain},
+            "required_citation_labels": labels,
+            "related_note_labels": notes,
+            "context_labels": contexts,
+        }
+
+    heading_a, heading_b = node("1001", "S1"), node("1002", "S2")
+    parent = candidate("1001", [heading_a], ["S1", "S3"], ["S3"], [])
+    a = candidate("100110", [heading_a, node("100110", "S4")],
+                  ["S1", "S4", "S6"], ["S5"], ["S6"])
+    b = candidate("100210", [heading_b, node("100210", "S7")],
+                  ["S2", "S7"], [], [])
+    row = {
+        "result_id": "R1", "objective_id": "G1", "item_id": "I1",
+        "kind": "CLASSIFY", "status": "RECOMMENDATION", "valid": True,
+        "level": 6, "suggested_hs_code": a["code"],
+    }
+    context = {
+        "candidate_evidence": [a, b],
+        "ancestor_evidence": {parent["code"]: parent},
+        "sources": [{"label": f"S{i}"} for i in range(1, 8)],
+        "request": {"objectives": [{"id": "G1", "level": 6}]},
+    }
+    job, scope = parent_review(row, context)
+    assert job["level"] == 4
+    actual = next(c for c in scope["candidate_evidence"] if c["code"] == parent["code"])
+    assert actual["required_citation_labels"] == ["S1", "S3"]
+    assert actual["related_note_labels"] == ["S3"]
+    assert actual["note_scope_required"]

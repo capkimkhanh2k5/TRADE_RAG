@@ -1,6 +1,6 @@
 """Bounded, independently reviewed candidates; no probabilistic confidence scores."""
 
-from rag.llm.evidence.evidence import unique_clarifications
+from rag.llm.evidence.evidence import merge_followups
 from rag.llm.review.candidate_ranking import rank_candidates
 from rag.llm.validation.application_rules import rule_name
 from rag.llm.validation.task_validation import item_context
@@ -162,12 +162,6 @@ def collapse_rows(
             or ruled_out(r)
             for r in members
         )
-        if not unique and len(supported_codes) == 1:
-            attempted_recommendations = {
-                r.get("suggested_hs_code") for r in members if r.get("status") == "RECOMMENDATION"
-            }
-            if len(attempted_recommendations) == 1:
-                unique = True
         if not unique:
             # Inconsistent independent reviews are not several valid recommendations.
             records = [r for r in records if r["evidence_status"] != "SUPPORTED"]
@@ -177,30 +171,18 @@ def collapse_rows(
             merged = supported[0]
         else:
             valid_members = [r for r in members if r.get("review_valid")]
-            structured = unique_clarifications(
+            followups = merge_followups(
                 [q for r in valid_members for q in r.get("review_clarifications", [])]
-            )
-            draft_missing = [
-                q["question"]
-                for q in row.get("draft_clarifications", [])
-                if isinstance(q, dict) and "question" in q
-            ] + [
-                q for q in row.get("missing_information", []) if isinstance(q, str) and q.strip()
-            ]
-            missing = list(
-                dict.fromkeys(
-                    [
-                        *[q["question"] for q in structured],
-                        *[
-                            q
-                            for r in valid_members
-                            if not r.get("review_clarifications")
-                            for q in r["missing_information"]
-                        ],
-                        *draft_missing,
+                or row.get("draft_clarifications", [])
+                or [
+                    {"question": q}
+                    for q in [
+                        *[q for r in valid_members for q in r["missing_information"]],
+                        *row.get("missing_information", []),
                     ]
-                )
+                ]
             )
+            missing = [q["question"] for q in followups]
             legal = list(
                 dict.fromkeys(
                     g for r in members if r.get("review_valid") for g in r["missing_legal_evidence"]
@@ -254,6 +236,7 @@ def collapse_rows(
                 "failure_kind": "" if is_clean_stop else row.get("failure_kind", ""),
                 "citations": list(references.values()) if status == "REQUIRES_REVIEW" else [],
                 "missing_information": missing if status == "MISSING_PRODUCT_INFO" else [],
+                "followups": followups if status == "MISSING_PRODUCT_INFO" else [],
                 "missing_legal_evidence": legal if status == "INSUFFICIENT_LEGAL_EVIDENCE" else [],
             }
         output.append(

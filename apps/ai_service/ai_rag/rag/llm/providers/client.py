@@ -132,6 +132,8 @@ class RAGClient:
                 recoverable |= isinstance(exc, ContextBudgetError)
                 recoverable |= exc.status == 400 and exc.error_code == "json_validate_failed"
                 if not allow_fallback or not recoverable:
+                    if failures:
+                        exc.prior_failures = list(failures)
                     raise
                 failures.append(
                     {
@@ -149,7 +151,11 @@ class RAGClient:
                         ),
                     }
                 )
-        result = self.fallback.complete(messages, schema, allow_fallback=True)
+        try:
+            result = self.fallback.complete(messages, schema, allow_fallback=True)
+        except LLMError as exc:
+            exc.prior_failures = list(failures)
+            raise
         return {
             **result,
             "provider": "groq",
