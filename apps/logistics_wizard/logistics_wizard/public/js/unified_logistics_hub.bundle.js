@@ -4632,30 +4632,6 @@ class EmbeddedLogisticsAICopilot {
         $list.html(html);
     }
 
-    suggest_chips_for_question(qText) {
-        const lower = String(qText || '').toLowerCase();
-        const chips = [];
-        if (lower.includes('nguyên chiếc') || lower.includes('khung gầm') || lower.includes('rời') || lower.includes('lắp ráp') || lower.includes('trạng thái') || lower.includes('ckd')) {
-            chips.push('Xe nguyên chiếc hoàn chỉnh (CBU)', 'Bộ linh kiện tháo rời (CKD)', 'Khung gầm lắp động cơ');
-        }
-        if (lower.includes('chỗ') || lower.includes('người') || lower.includes('hành khách')) {
-            chips.push('7 chỗ ngồi (kể cả lái xe)', '5 chỗ ngồi (kể cả lái xe)', 'Từ 10 chỗ ngồi trở lên');
-        }
-        if (lower.includes('khoang chở hành lý') || lower.includes('sedan') || lower.includes('van') || lower.includes('kiểu dáng') || lower.includes('thể thao')) {
-            chips.push('SUV / Station wagon (có khoang chở hành lý chung, không phải Sedan/Van)', 'Ô tô kiểu Sedan', 'Ô tô van / chở hàng');
-        }
-        if (lower.includes('động cơ') || lower.includes('điện') || lower.includes('nhiên liệu') || lower.includes('hybrid') || lower.includes('xăng')) {
-            chips.push('Chạy thuần điện (BEV)', 'Hybrid xăng-điện (PHEV/HEV)', 'Động cơ đốt trong (xăng/diesel)');
-        }
-        if (lower.includes('mới') || lower.includes('qua sử dụng') || lower.includes('tình trạng')) {
-            chips.push('Mới 100%', 'Đã qua sử dụng');
-        }
-        if (lower.includes('công suất') || lower.includes('dung tích') || lower.includes('xi lanh')) {
-            chips.push('Động cơ điện thuần (không có dung tích xi-lanh)', 'Dung tích dưới 1.500 cc', 'Dung tích trên 2.000 cc');
-        }
-        return Array.from(new Set(chips)).slice(0, 3);
-    }
-
     render_user_message_html(rawText) {
         const txt = String(rawText || '').trim();
         if (txt.startsWith('[Bổ sung thông tin]')) {
@@ -4741,41 +4717,18 @@ class EmbeddedLogisticsAICopilot {
             `;
         }
 
-        const optionsHtml = item.options.map((opt, oIdx) => {
-            const selected = item.mode === 'preset' && item.value === opt;
-            return `
-                <button type="button" class="lw-ag-opt-row${selected ? ' is-selected' : ''}" data-step="${step}" data-val="${frappe.utils.escape_html(opt)}">
-                    <span class="lw-ag-opt-num">${oIdx + 1}</span>
-                    <span class="lw-ag-radio" aria-hidden="true"></span>
-                    <span class="lw-ag-opt-text">${frappe.utils.escape_html(opt)}</span>
-                </button>
-            `;
-        }).join('');
-
-        const otherNum = item.options.length + 1;
-        const otherSelected = item.mode === 'other' && String(item.value || '').trim().length > 0;
-        const otherVal = item.mode === 'other' ? item.value : '';
-        const otherPlaceholder = item.options.length > 0
-            ? 'Khác — nhập câu trả lời của bạn...'
-            : 'Nhập câu trả lời của bạn...';
-
         $container.html(`
             ${stepperHtml}
             <div class="lw-ag-question-text">${frappe.utils.escape_html(item.question)}</div>
-            <div class="lw-ag-options">
-                ${optionsHtml}
-                <div class="lw-ag-opt-row lw-ag-opt-other${otherSelected ? ' is-selected' : ''}" data-step="${step}">
-                    <span class="lw-ag-opt-num">${otherNum}</span>
-                    <span class="lw-ag-radio" aria-hidden="true"></span>
-                    <input
-                        type="text"
-                        class="lw-ag-other-input"
-                        data-step="${step}"
-                        value="${frappe.utils.escape_html(otherVal)}"
-                        placeholder="${otherPlaceholder}"
-                        autocomplete="off"
-                    />
-                </div>
+            <div class="lw-ag-opt-row lw-ag-opt-other${item.value.trim() ? ' is-selected' : ''}">
+                <input
+                    type="text"
+                    class="lw-ag-other-input"
+                    data-step="${step}"
+                    value="${frappe.utils.escape_html(item.value)}"
+                    placeholder="Nhập câu trả lời của bạn..."
+                    autocomplete="off"
+                />
             </div>
         `);
         this.sync_send_button_state();
@@ -4795,14 +4748,12 @@ class EmbeddedLogisticsAICopilot {
         if (pending.length > 0 && !this.forceNextNewQuestion) {
             this.clarifyState = pending.map(qText => ({
                 question: String(qText).trim(),
-                options: this.suggest_chips_for_question(qText),
-                mode: '',
                 value: '',
             }));
             this.clarifyStep = 0;
             this.render_clarification_dock();
             $dock.slideDown(150, () => {
-                if (!this.clarifyState[0].options.length) {
+                if (this.clarifyState.length) {
                     this.$el('.lw-ag-other-input[data-step="0"]').focus();
                 }
                 this.scroll_to_bottom();
@@ -4843,7 +4794,7 @@ class EmbeddedLogisticsAICopilot {
             combined = extraTxt;
         }
         if (combined) {
-            this.send_message(combined);
+            this.send_message(combined, pairs.map(p => ({question: p.q, answer: p.ans})), extraTxt);
         }
     }
 
@@ -5323,38 +5274,14 @@ class EmbeddedLogisticsAICopilot {
             self.render_clarification_dock();
         });
 
-        // Antigravity Clarification Stepper: Select numbered preset radio option
-        $root.off('click' + ns, '.lw-ag-opt-row:not(.lw-ag-opt-other)').on('click' + ns, '.lw-ag-opt-row:not(.lw-ag-opt-other)', function () {
-            const step = Number($(this).data('step') || 0);
-            const val = String($(this).data('val') || '').trim();
-            if (!Array.isArray(self.clarifyState) || !self.clarifyState[step] || !val) return;
-            self.clarifyState[step].mode = 'preset';
-            self.clarifyState[step].value = val;
-            self.render_clarification_dock();
-
-            // Auto-advance to next unanswered question if multi-question
-            if (self.clarifyState.length > 1) {
-                const nextUnanswered = self.clarifyState.findIndex((st, i) => i > step && !String(st.value || '').trim());
-                if (nextUnanswered >= 0) {
-                    setTimeout(() => {
-                        self.clarifyStep = nextUnanswered;
-                        self.render_clarification_dock();
-                    }, 180);
-                }
-            }
-        });
-
-        // Clicking anywhere on "Khác" row focuses its inline input
         $root.off('click' + ns, '.lw-ag-opt-other').on('click' + ns, '.lw-ag-opt-other', function () {
             $(this).find('.lw-ag-other-input').focus();
         });
 
-        // Typing into "Khác" inline input selects custom mode & activates unified bottom Send button
         $root.off('input' + ns, '.lw-ag-other-input').on('input' + ns, '.lw-ag-other-input', function () {
             const step = Number($(this).data('step') || 0);
             const val = String($(this).val() || '');
             if (!Array.isArray(self.clarifyState) || !self.clarifyState[step]) return;
-            self.clarifyState[step].mode = 'other';
             self.clarifyState[step].value = val;
             self.$el('.lw-ag-opt-row').removeClass('is-selected');
             if (val.trim()) {
@@ -5363,7 +5290,6 @@ class EmbeddedLogisticsAICopilot {
             self.sync_send_button_state();
         });
 
-        // Enter inside "Khác" input advances to next unanswered question or submits via unified Send flow
         $root.off('keydown' + ns, '.lw-ag-other-input').on('keydown' + ns, '.lw-ag-other-input', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -5655,7 +5581,7 @@ class EmbeddedLogisticsAICopilot {
         });
     }
 
-    send_message(prompt) {
+    send_message(prompt, clarificationAnswers = [], clarificationNotes = "") {
         if (!prompt || this.activeRequestId) return;
 
         this.$el('.lw-copilot-welcome-box').hide();
@@ -5775,6 +5701,8 @@ class EmbeddedLogisticsAICopilot {
                     session_id: self.sessionId || undefined,
                     request_id: requestId,
                     forced_action: forcedAction,
+                    clarification_answers: clarificationAnswers.length ? JSON.stringify(clarificationAnswers) : undefined,
+                    clarification_notes: clarificationAnswers.length ? clarificationNotes : undefined,
                     attachments: self.attachments.length ? JSON.stringify(self.attachments) : undefined
                 },
                 callback: function (r) {

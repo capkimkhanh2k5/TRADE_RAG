@@ -549,6 +549,7 @@ def decode_task_answer(value: dict, context: dict) -> tuple[list[dict], list[str
 
 
 def render_task_answer(rows: list[dict], context: dict) -> dict:
+    from rag.llm.evidence.evidence import merge_followups
     from rag.llm.generation.shortlist import render_candidates
 
     required = [r for r in rows if r["required"]] or rows
@@ -562,23 +563,44 @@ def render_task_answer(rows: list[dict], context: dict) -> dict:
         "ANSWERED",
     )
     items = {i["id"]: i["anchor"] for i in context["request"]["items"]}
-    parts, citations = [], {}
+    parts, citations, followups = [], {}, []
     for row in rows:
         title = items.get(row["item_id"], "")
+        if row["status"] == "MISSING_PRODUCT_INFO":
+            pending = row["missing_information"]
+            by_question = {
+                q["question"]: q
+                for key in ("draft_clarifications", "review_clarifications", "followups")
+                for q in row.get(key, [])
+            }
+            followups.extend(
+                {
+                    "question": q["question"],
+                    "attribute": q.get("attribute", ""),
+                    "item": title,
+                }
+                for q in merge_followups(
+                    [by_question.get(question, {"question": question}) for question in pending]
+                )
+            )
         text = (f"{title}: " if title else "") + row["answer"]
         if row["status"] == "RECOMMENDATION" and row.get("review_valid"):
             text += f" Mã HS {row['level']} số đề xuất: {row['suggested_hs_code']}."
         candidates = row.get("hs_candidates", [])
         if candidates:
-            text += "\n" + render_candidates(
-                candidates, ask_questions=status == "MISSING_PRODUCT_INFO"
-            )
+            text += "\n" + render_candidates(candidates, ask_questions=False)
             for candidate in candidates:
                 for c in candidate["citations"]:
                     citations[c["label"]] = c
         parts.append(text)
         for c in row["citations"]:
             citations[c["label"]] = c
+    question_items: dict[str, set[str]] = {}
+    for followup in followups:
+        question_items.setdefault(followup["question"], set()).add(followup["item"])
+    for followup in followups:
+        if followup["item"] and len(question_items[followup["question"]]) > 1:
+            followup["question"] = f"{followup['item']} — {followup['question']}"
     single = (
         rows[0]
         if len(rows) == 1 and rows[0].get("review_valid") and rows[0]["level"] == 8
@@ -594,11 +616,9 @@ def render_task_answer(rows: list[dict], context: dict) -> dict:
         else "",
         "alternatives": [],
         "citations": list(citations.values()),
-        "missing_information": list(
-            dict.fromkeys(q for r in rows for q in r["missing_information"])
-        )
-        if status == "MISSING_PRODUCT_INFO"
-        else [],
+        "missing_information": list(dict.fromkeys(q["question"] for q in followups))
+        if status == "MISSING_PRODUCT_INFO" else [],
+        "followups": followups if status == "MISSING_PRODUCT_INFO" else [],
         "missing_legal_evidence": list(
             dict.fromkeys(g for r in rows for g in r["missing_legal_evidence"])
         )

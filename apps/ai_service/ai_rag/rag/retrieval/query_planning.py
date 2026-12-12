@@ -70,10 +70,10 @@ class QueryPlanner:
             }
         )
 
-    def plan(self, query: str) -> dict:
+    def plan(self, query: str, *, legal_only: bool = False) -> dict:
         tick = time.perf_counter()
         fingerprint = self.fingerprint()
-        key = digest({"query": query, "fingerprint": fingerprint})
+        key = digest({"query": query, "fingerprint": fingerprint, "legal_only": legal_only})
         if key in self._cache:
             self._cache.move_to_end(key)
             return {
@@ -84,8 +84,16 @@ class QueryPlanner:
         result = {**raw_query_plan(query), "fingerprint": fingerprint}
         try:
             caller = getattr(self.client, "complete_aux", None)
+            instructions = QUERY_PLANNING_PROMPT
+            if legal_only:
+                instructions += (
+                    "\nTrong yêu cầu kết hợp ERP, chỉ lập mục tiêu cần đối chiếu nguồn pháp lý "
+                    "hoặc phân loại hàng hóa. Chi phí, vận đơn, trạng thái chứng từ và các dữ liệu "
+                    "tác nghiệp do ERP xử lý. Dùng dữ kiện ERP được cấp để nhận diện mặt hàng; "
+                    "giữ nguyên văn anchor từ câu hỏi hoặc ngữ cảnh được cấp."
+                )
             plan_messages = [
-                {"role": "system", "content": QUERY_PLANNING_PROMPT},
+                {"role": "system", "content": instructions},
                 {
                     "role": "user",
                     "content": json.dumps({"question": query}, ensure_ascii=False),
@@ -115,7 +123,7 @@ class QueryPlanner:
         except (ValueError, ValidationError, KeyError, TypeError):
             result.update(**raw_query_plan(query), error={"error_code": "invalid_query_plan"})
             result["status"] = "FALLBACK_RAW"
-        return self._finish_plan(query, result, tick)
+        return self._finish_plan(query, result, tick, legal_only=legal_only)
 
     def plan_turn(
         self,
@@ -264,10 +272,12 @@ class QueryPlanner:
             }
         return {**cls._expanded_plan(query, terms), "request": request}
 
-    def _finish_plan(self, query: str, result: dict, tick: float) -> dict:
+    def _finish_plan(
+        self, query: str, result: dict, tick: float, *, legal_only: bool = False
+    ) -> dict:
         result["elapsed_ms"] = (time.perf_counter() - tick) * 1000
         if result["status"] != "FALLBACK_RAW":
-            key = digest({"query": query, "fingerprint": result["fingerprint"]})
+            key = digest({"query": query, "fingerprint": result["fingerprint"], "legal_only": legal_only})
             self._cache[key] = deepcopy(result)
             self._cache.move_to_end(key)
             if len(self._cache) > 64:

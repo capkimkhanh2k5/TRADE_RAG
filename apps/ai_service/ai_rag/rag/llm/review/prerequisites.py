@@ -52,14 +52,10 @@ def parent_review(row: dict, context: dict) -> tuple[dict, dict] | None:
         if not chain or not all(n.get("evidence_labels") for n in chain):
             return None
         labels = list(dict.fromkeys(label for n in chain for label in n["evidence_labels"]))
-        existing = candidates.get(code)
-        notes = (
-            set(child.get("defining_note_labels", []))
-            | set(child.get("related_note_labels", []))
-            | set(child.get("context_labels", []))
-        )
-        if code in parents:
-            notes.update(parents[code]["related_note_labels"])
+        existing = context.get("ancestor_evidence", {}).get(code) or candidates.get(code)
+        if existing and existing["hierarchy"]["status"] != "VERIFIED":
+            # The leaf still has to pass its own complete graph-backed review.
+            return None
         if existing:
             parent = deepcopy(existing)
         else:
@@ -74,7 +70,6 @@ def parent_review(row: dict, context: dict) -> tuple[dict, dict] | None:
                 "related_note_labels": [],
                 "hierarchy": {**child["hierarchy"], "chain": chain},
             }
-        parent["related_note_labels"] = sorted(set(parent.get("related_note_labels", [])) | notes)
         parent["note_scope_required"] = True
         if any(
             label not in sources

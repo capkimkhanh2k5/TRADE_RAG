@@ -4672,6 +4672,8 @@ def ask_ai_copilot(
     attachments=None,
     business_task=None,
     context_document=None,
+    clarification_answers=None,
+    clarification_notes=None,
 ):
     """
     Agentic 4-Branch Logistics AI Copilot entrypoint:
@@ -4693,6 +4695,8 @@ def ask_ai_copilot(
             attachments=attachments,
             business_task=business_task,
             context_document=context_document,
+            clarification_answers=clarification_answers,
+            clarification_notes=clarification_notes,
         )
     except Exception as exc:
         logger.exception("Failed in ask_ai_copilot: %s", exc)

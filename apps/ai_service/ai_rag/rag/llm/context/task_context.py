@@ -50,7 +50,7 @@ def task_candidates(question: str, result: dict, request: dict, graph) -> list[d
 def prepare_task_context(
     question: str, result: dict, task: str, config, graph, request: dict
 ) -> dict:
-    from rag.llm.context.builder import prepare_context
+    from rag.llm.context.builder import _candidate_evidence, prepare_context
     from rag.llm.validation.application_rules import assembly_rule_rows
 
     candidates = task_candidates(question, result, request, graph)
@@ -94,6 +94,17 @@ def prepare_task_context(
         internal["_requirements_scopes"] = scopes
     context = prepare_context(question, internal, task, config, graph)
     context["query_plan"] = result.get("query_plan", {})
+    if graph is not None:
+        ancestors = {
+            sid: graph.records[sid]
+            for candidate in candidates
+            for sid in graph.ancestors(candidate["id"])
+            if sid in graph.records and len(graph.records[sid].get("code") or "") in {4, 6}
+        }
+        context["ancestor_evidence"] = {
+            item["code"]: item
+            for item in _candidate_evidence(list(ancestors.values()), context["sources"], graph)
+        }
     context["application_rule_labels"] = [
         s["label"]
         for s in context["sources"]

@@ -3,7 +3,7 @@
 import re
 
 from rag.llm.review.disambiguation import disambiguation_errors, review_scope
-from rag.llm.validation.answer import _folded, match_user_quote, schema_errors
+from rag.llm.validation.answer import _folded, _normalized, match_user_quote, schema_errors
 from rag.llm.validation.quantitative import _proves, _quantities
 from rag.prompts.schemas.answer import (
     MODEL_ANSWER_SCHEMA,
@@ -158,6 +158,33 @@ def unique_clarifications(items: list[dict]) -> list[dict]:
         if key not in seen:
             result.append(item)
             seen.add(key)
+    return result
+
+
+
+def merge_followups(items: list[dict]) -> list[dict]:
+    """Merge questions for one product by attribute or verified predicate identity."""
+    result: list[dict] = []
+    for item in items:
+        question = item["question"].strip()
+        if not question:
+            continue
+        attribute = _folded(_normalized(item.get("attribute", "")))
+        condition_ids = set(item.get("condition_ids", []))
+        for existing in result:
+            if (
+                attribute and attribute == _folded(_normalized(existing.get("attribute", "")))
+                or condition_ids.intersection(existing.get("condition_ids", []))
+                or _folded(_normalized(question)).rstrip("?.")
+                == _folded(_normalized(existing["question"])).rstrip("?.")
+            ):
+                for key in ("condition_ids", "source_ids", "evidence_ids"):
+                    refs = [*existing.get(key, []), *item.get(key, [])]
+                    if refs:
+                        existing[key] = list(dict.fromkeys(refs))
+                break
+        else:
+            result.append({**item, "question": question})
     return result
 
 

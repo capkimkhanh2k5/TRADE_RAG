@@ -215,3 +215,18 @@ def test_consistent_measurement_subject_and_valid_non_negative_bounds_remain_acc
 ):
     review, sources = supported(source, quote)
     assert not quantitative_grounding_errors(review, sources, {"S1"})
+
+
+@pytest.mark.parametrize(("seats", "is_supported"), [(7, False), (10, True), (11, True)])
+def test_passenger_count_uses_the_postfix_bound(seats, is_supported):
+    review, sources = supported(
+        source="Xe có động cơ chở 10 người trở lên, kể cả lái xe.",
+        quote=f"Xe có {seats} chỗ.",
+    )
+    assert (not quantitative_grounding_errors(review, sources, {"S1"})) == is_supported
+
+
+@pytest.mark.parametrize(("mass", "is_supported"), [("10,000", True), ("10,100", False)])
+def test_laptop_decimal_comma_at_inclusive_limit(mass, is_supported):
+    review, sources = supported(quote=f"Máy tính xách tay nặng chính xác {mass} kg.")
+    assert (not quantitative_grounding_errors(review, sources, {"S1"})) == is_supported

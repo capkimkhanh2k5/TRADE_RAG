@@ -10,6 +10,49 @@ services:
     deploy:
       restart_policy:
         condition: on-failure
+    command:
+      - bash
+      - -c
+      - |
+        APP_PUB=/home/frappe/frappe-bench/apps/logistics_wizard/logistics_wizard/public
+        if [ -d "$$APP_PUB" ]; then
+          rm -rf /home/frappe/frappe-bench/assets/logistics_wizard
+          ln -s "$$APP_PUB" /home/frappe/frappe-bench/assets/logistics_wizard
+          python3 - <<'PY'
+        import json, os
+
+        assets_dir = "/home/frappe/frappe-bench/assets"
+        dist_dir = "/home/frappe/frappe-bench/apps/logistics_wizard/logistics_wizard/public/dist"
+        for fname, subdirs, prefix in (
+            ("assets.json", ("js", "css"), ""),
+            ("assets-rtl.json", ("css-rtl",), "rtl_"),
+        ):
+            jpath = os.path.join(assets_dir, fname)
+            data = {}
+            if os.path.exists(jpath):
+                with open(jpath) as f:
+                    data = json.load(f)
+            for k in list(data.keys()):
+                if "logistics_wizard" in str(data[k]):
+                    del data[k]
+            for subdir in subdirs:
+                subpath = os.path.join(dist_dir, subdir)
+                if not os.path.isdir(subpath):
+                    continue
+                files = sorted(
+                    (f for f in os.listdir(subpath) if not f.endswith(".map") and len(f.rsplit(".", 2)) == 3),
+                    key=lambda f: os.path.getmtime(os.path.join(subpath, f)),
+                )
+                for f in files:
+                    parts = f.rsplit(".", 2)
+                    base_name = parts[0] + "." + parts[2]
+                    data[prefix + base_name] = f"/assets/logistics_wizard/dist/{subdir}/{f}"
+            with open(jpath, "w") as f:
+                json.dump(data, f, indent=4)
+        PY
+          (cd /home/frappe/frappe-bench && bench --site logistics.local clear-cache) >/dev/null 2>&1 || true
+        fi
+        exec /usr/local/bin/start.sh
     volumes:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
@@ -24,12 +67,12 @@ services:
       RAG_DB_PORT: "5432"
       RAG_GRAPH_ENGINE: apache_age
       CLIPROXYAPI_BASE_URL: http://cliproxyapi:8317/v1
-      CLIPROXYAPI_REASONING_EFFORT: ${CLIPROXYAPI_REASONING_EFFORT:-high}
+      CLIPROXYAPI_REASONING_EFFORT: ${CLIPROXYAPI_REASONING_EFFORT:-medium}
       CLIPROXYAPI_AUX_MODEL: ${CLIPROXYAPI_AUX_MODEL:-gemini-3.5-flash-lite}
       CLIPROXYAPI_AUX_REASONING_EFFORT: ${CLIPROXYAPI_AUX_REASONING_EFFORT:-low}
-      CLIPROXYAPI_FALLBACK_MODEL: ${CLIPROXYAPI_FALLBACK_MODEL:-gemini-3.8-flash-tiered}
-      CLIPROXYAPI_FALLBACK_REASONING_EFFORT: ${CLIPROXYAPI_FALLBACK_REASONING_EFFORT:-high}
-      CLIPROXYAPI_TIMEOUT_SECONDS: "60"
+      CLIPROXYAPI_FALLBACK_MODEL: ${CLIPROXYAPI_FALLBACK_MODEL:-gemini-3.5-flash-lite}
+      CLIPROXYAPI_FALLBACK_REASONING_EFFORT: ${CLIPROXYAPI_FALLBACK_REASONING_EFFORT:-low}
+      CLIPROXYAPI_TIMEOUT_SECONDS: "90"
       CLIPROXYAPI_TRANSPORT_RETRIES: "0"
       GUNICORN_TIMEOUT: "600"
       COPILOT_FAST_LLM_MODEL: ${COPILOT_FAST_LLM_MODEL:-gemini-3.5-flash-lite}
@@ -372,12 +415,12 @@ services:
       RAG_DB_PORT: "5432"
       RAG_GRAPH_ENGINE: apache_age
       CLIPROXYAPI_BASE_URL: http://cliproxyapi:8317/v1
-      CLIPROXYAPI_REASONING_EFFORT: ${CLIPROXYAPI_REASONING_EFFORT:-high}
+      CLIPROXYAPI_REASONING_EFFORT: ${CLIPROXYAPI_REASONING_EFFORT:-medium}
       CLIPROXYAPI_AUX_MODEL: ${CLIPROXYAPI_AUX_MODEL:-gemini-3.5-flash-lite}
       CLIPROXYAPI_AUX_REASONING_EFFORT: ${CLIPROXYAPI_AUX_REASONING_EFFORT:-low}
-      CLIPROXYAPI_FALLBACK_MODEL: ${CLIPROXYAPI_FALLBACK_MODEL:-gemini-3.8-flash-tiered}
-      CLIPROXYAPI_FALLBACK_REASONING_EFFORT: ${CLIPROXYAPI_FALLBACK_REASONING_EFFORT:-high}
-      CLIPROXYAPI_TIMEOUT_SECONDS: "60"
+      CLIPROXYAPI_FALLBACK_MODEL: ${CLIPROXYAPI_FALLBACK_MODEL:-gemini-3.5-flash-lite}
+      CLIPROXYAPI_FALLBACK_REASONING_EFFORT: ${CLIPROXYAPI_FALLBACK_REASONING_EFFORT:-low}
+      CLIPROXYAPI_TIMEOUT_SECONDS: "90"
       CLIPROXYAPI_TRANSPORT_RETRIES: "0"
       RAG_REDIS_CACHE_URL: redis://redis-cache:6379/1
       RAG_PREWARM_CASCADE: "true"
@@ -412,8 +455,9 @@ services:
       COPILOT_FAST_LLM_MODEL: ${COPILOT_FAST_LLM_MODEL:-gemini-3.5-flash-lite}
       COPILOT_FAST_LLM_FALLBACK_MODEL: ${COPILOT_FAST_LLM_FALLBACK_MODEL:-gemini-3.1-flash-lite}
       AI_AGENT_BALANCED_MODEL: ${AI_AGENT_BALANCED_MODEL:-gemini-3.8-flash-tiered}
-      CLIPROXYAPI_REASONING_EFFORT: ${CLIPROXYAPI_REASONING_EFFORT:-high}
-      CLIPROXYAPI_FALLBACK_MODEL: ${CLIPROXYAPI_FALLBACK_MODEL:-gemini-3.8-flash-tiered}
+      CLIPROXYAPI_REASONING_EFFORT: ${CLIPROXYAPI_REASONING_EFFORT:-medium}
+      CLIPROXYAPI_FALLBACK_MODEL: ${CLIPROXYAPI_FALLBACK_MODEL:-gemini-3.5-flash-lite}
+      CLIPROXYAPI_FALLBACK_REASONING_EFFORT: ${CLIPROXYAPI_FALLBACK_REASONING_EFFORT:-low}
       AI_AGENT_SERVICE_TOKEN: ${AI_AGENT_SERVICE_TOKEN:-lw-internal-agent-v1}
       AI_AGENT_TOTAL_DEADLINE_S: ${AI_AGENT_TOTAL_DEADLINE_S:-30}
     ports:

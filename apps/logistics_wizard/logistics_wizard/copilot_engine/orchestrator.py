@@ -113,6 +113,7 @@ def _call_deep_rag_stream(
         "query": query,
         "supplements": supplements,
         "erp_context": erp_context,
+        "legal_only": route == "HYBRID_ERP_RAG",
         "use_cache": True,
     }
     try:
@@ -462,6 +463,7 @@ def _format_deep_rag_html(
     parts: List[str] = []
     status = str(rag_res.get("status") or "")
     raw_hs_code = rag_res.get("recommended_hs_code")
+    requested_levels = rag_res.get("classification_levels") or []
     hs_digits = _hs_digits_only(raw_hs_code)
     hs_formatted = _format_hs8_code(hs_digits) if len(hs_digits) in {4, 6, 8} else ""
     hs_banner_labels = {
@@ -489,8 +491,8 @@ def _format_deep_rag_html(
             '<span class="lw-rag-banner-icon" aria-hidden="true">'
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>'
             '</span>'
-            '<div><strong>Cần bổ sung thêm thông số hàng hóa để chốt mã HS 8 chữ số</strong>'
-            '<div class="lw-rag-banner-sub">Vui lòng trả lời câu hỏi ở ô bổ sung phía dưới để hệ thống chốt mã HS đề xuất và đối chiếu Top 3 mã liên quan.</div></div>'
+            '<div><strong>Cần bổ sung thêm thông số để phân loại hàng hóa</strong>'
+            '<div class="lw-rag-banner-sub">Vui lòng trả lời câu hỏi ở ô bổ sung phía dưới.</div></div>'
             '</div>'
         )
 
@@ -506,7 +508,12 @@ def _format_deep_rag_html(
     # ONLY show 1 recommended + up to 3 related strictly 8-digit leaf HS comparison cards AFTER product info is sufficient!
     raw_cands = list(rag_res.get("hs_candidates") or [])
     hs8_cands = [c for c in raw_cands if len(_hs_digits_only(c.get("hs_code"))) == 8]
-    if hs8_cands and status not in {"ANSWERED", "MISSING_PRODUCT_INFO"} and len(hs_digits) not in {4, 6}:
+    if (
+        hs8_cands
+        and status not in {"ANSWERED", "MISSING_PRODUCT_INFO"}
+        and len(hs_digits) not in {4, 6}
+        and (not requested_levels or 8 in requested_levels)
+    ):
         selected_cands = _select_hs_comparison_candidates(hs8_cands, hs_digits, max_related=3)
         has_rec_in_selected = bool(
             len(hs_digits) == 8 and any(_hs_digits_only(c.get("hs_code")) == hs_digits for c in selected_cands)
@@ -651,7 +658,7 @@ def _fallback_hs_advisor(query: str) -> Dict[str, Any]:
     """Safe degraded fallback to local ai_hs_advisor if ai-rag-service container is down."""
     from logistics_wizard.customs_engine.ai_hs_advisor import recommend_hs_codes
 
-    res = recommend_hs_codes(item_description=query, top_k=3, use_llm=True, prefer_postgres=True)
+    res = recommend_hs_codes(item_description=query, top_k=3, use_llm=False, prefer_postgres=True)
     cands = [
         {
             "hs_code": c.get("hs_code"),
@@ -660,14 +667,6 @@ def _fallback_hs_advisor(query: str) -> Dict[str, Any]:
         }
         for c in (res.get("candidates") or [])[:3]
     ]
-    primary = res.get("primary_recommendation") or {}
-    llm_reason = res.get("llm_reasoning") or {}
-    rationale = llm_reason.get("gir_rationale_vi") if isinstance(llm_reason, dict) else ""
-    answer_txt = rationale or (
-        f"Đề xuất mã HS **{primary.get('hs_code')}**: {primary.get('description', '')}"
-        if primary.get("hs_code")
-        else "Chưa tìm thấy mã HS phù hợp."
-    )
     sources = [
         {
             "id": str(n.get("id") or f"note-{idx}"),
@@ -678,10 +677,10 @@ def _fallback_hs_advisor(query: str) -> Dict[str, Any]:
     ]
     return {
         "success": True,
-        "status": "RECOMMENDATION" if primary.get("hs_code") else "REQUIRES_REVIEW",
-        "valid": True,
-        "answer_text": answer_txt,
-        "recommended_hs_code": primary.get("hs_code"),
+        "status": "REQUIRES_REVIEW",
+        "valid": False,
+        "answer_text": "DeepRAG chưa hoàn tất thẩm định. Các mã truy xuất được chỉ là ứng viên.",
+        "recommended_hs_code": None,
         "hs_candidates": cands,
         "missing_information": [],
         "missing_legal_evidence": [],
@@ -718,6 +717,58 @@ def _parse_attachments(raw: Any) -> List[Dict[str, Any]]:
     return out
 
 
+
+_CLARIFICATION_HEADER = "[Bổ sung thông tin]"
+
+
+def _plain_user_message(text: str) -> str:
+    """Read supplements saved by clients that included UI labels in their message."""
+    if not text.startswith(_CLARIFICATION_HEADER + "\n"):
+        return text
+    facts = []
+    for line in text.splitlines()[1:]:
+        line = line.strip()
+        if line.startswith("• Câu hỏi:"):
+            continue
+        if line.startswith("↳ Trả lời:"):
+            value = line.removeprefix("↳ Trả lời:").strip()
+            if value:
+                facts.append(value)
+        elif line:
+            facts.append(line)
+    return "\n".join(dict.fromkeys(facts))
+
+
+def _structured_clarification(
+    raw: Any, pending: List[str], followups: List[Dict[str, str]], notes: Any,
+) -> str:
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return ""
+    if not isinstance(raw, list):
+        return ""
+    by_question = {f["question"]: f for f in followups}
+    facts = []
+    for choice in raw:
+        if not isinstance(choice, dict):
+            continue
+        question, answer = choice.get("question"), choice.get("answer")
+        if not isinstance(question, str) or question not in pending:
+            continue
+        if not isinstance(answer, str) or not answer.strip():
+            continue
+        followup = by_question.get(question, {})
+        label = " — ".join(p for p in (followup.get("item"), followup.get("attribute")) if p)
+        facts.append(f"{label}: {answer.strip()}" if label else answer.strip())
+    if not facts:
+        return ""
+    if isinstance(notes, str) and notes.strip():
+        facts.append(notes.strip())
+    return "\n".join(dict.fromkeys(facts))
+
+
 def handle_copilot_query(
     *,
     query: str,
@@ -729,6 +780,8 @@ def handle_copilot_query(
     attachments: Optional[Any] = None,
     business_task: Optional[str] = None,
     context_document: Optional[str] = None,
+    clarification_answers: Any = None,
+    clarification_notes: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Main 4-branch Agentic Copilot entrypoint with isolated per-session memory and optional attachments."""
     if business_task:
@@ -777,7 +830,29 @@ def handle_copilot_query(
     else:
         session_doc = create_new_session(case_id=resolved_case_id, user=user)
     working_state = get_working_state(session_doc)
-    sliding_window = get_sliding_window(session_doc)
+    display_message = q
+    supplied_facts = _structured_clarification(
+        clarification_answers,
+        working_state.get("pending_questions") or [],
+        (working_state.get("last_facts") or {}).get("followups") or [],
+        clarification_notes,
+    )
+    q = supplied_facts or _plain_user_message(q)
+    if not q:
+        return {"success": False, "error": "Chưa có dữ kiện bổ sung."}
+    if working_state.get("active_question") and (
+        supplied_facts or display_message.startswith(_CLARIFICATION_HEADER + "\n")
+    ):
+        forced_action = forced_action or "FOLLOW_UP"
+    working_state["supplements"] = [
+        plain for text in working_state.get("supplements") or []
+        if (plain := _plain_user_message(text))
+    ]
+    sliding_window = [
+        {**turn, "content": _plain_user_message(turn["content"])}
+        if turn["role"] == "user" else turn
+        for turn in get_sliding_window(session_doc)
+    ]
     try:
         frappe.db.commit()
     except Exception:
@@ -811,7 +886,9 @@ def handle_copilot_query(
         forced_action=forced_action,
     )
     route = routing["route"]
-    turn_action = routing["turn_action"]
+    turn_action = (
+        forced_action if forced_action in {"NEW_QUESTION", "FOLLOW_UP"} else routing["turn_action"]
+    )
     route_conf = float(routing.get("route_confidence") or 0.0)
     sub_tools = dict(routing.get("sub_tools") or {})
     router_engine = routing.get("router_engine", "Quyet-1.0-Small")
@@ -868,6 +945,7 @@ def handle_copilot_query(
     cache_hit = False
     rag_status = ""
     new_pending_questions: List[str] = []
+    new_followups: List[Dict[str, str]] = []
     last_facts: Dict[str, Any] = dict(working_state.get("last_facts") or {})
     last_facts["attachments"] = active_attachments
     llm_meta: Dict[str, Any] = {}
@@ -1147,6 +1225,7 @@ def handle_copilot_query(
         )
         if rag_res.get("status") == "MISSING_PRODUCT_INFO":
             new_pending_questions = list(rag_res.get("missing_information") or [])
+            new_followups = list(rag_res.get("followups") or [])
         last_facts["deep_rag"] = {
             "status": rag_res.get("status"),
             "recommended_hs_code": rag_res.get("recommended_hs_code"),
@@ -1282,6 +1361,7 @@ def handle_copilot_query(
         sources.extend(enriched_rag_sources)
         if rag_res.get("status") == "MISSING_PRODUCT_INFO":
             new_pending_questions = list(rag_res.get("missing_information") or [])
+            new_followups = list(rag_res.get("followups") or [])
 
         _emit_progress(
             req_id,
@@ -1332,6 +1412,7 @@ def handle_copilot_query(
         )
 
     # 5. Persist turn + updated Working State into MariaDB
+    last_facts["followups"] = new_followups
     new_working_state = {
         "active_question": active_question,
         "supplements": supplements[-6:],
@@ -1345,7 +1426,7 @@ def handle_copilot_query(
     try:
         saved_id = save_turn(
             session_doc,
-            user_message=q,
+            user_message=display_message,
             assistant_html=answer_html,
             route_used=route,
             confidence=route_conf,
@@ -1367,7 +1448,7 @@ def handle_copilot_query(
         "success": True,
         "request_id": req_id,
         "session_id": persisted_session_id,
-        "query": q,
+        "query": display_message,
         "case_id": resolved_case_id,
         "route": route,
         "route_label": ROUTE_LABELS_VI.get(route, route),

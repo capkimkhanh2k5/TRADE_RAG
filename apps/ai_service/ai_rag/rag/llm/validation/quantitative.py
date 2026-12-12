@@ -98,6 +98,7 @@ _QUANTITY = re.compile(
     + r")(?!\w)",
     re.IGNORECASE,
 )
+_BOUND_AFTER_UNIT = re.compile(r"\s+tr(?:ở|o)\s+(?P<bound>lên|len|xuống|xuong)\b", re.I)
 _UNCERTAIN = re.compile(
     r"\b(?:khong\s+(?:biet|ro|chac)|chua\s+(?:biet|ro|xac\s+nhan)|co\s+the|"
     r"gia\s+su|neu|khoang|uoc\s+chung|not\s+sure|unknown|uncertain|maybe|might|"
@@ -240,7 +241,8 @@ def _quantities(text: str, *, facts: bool = False) -> list[_Quantity]:
     found = []
     for match in _QUANTITY.finditer(text):
         operator_text = match["operator"]
-        if not facts and operator_text is None:
+        suffix = _BOUND_AFTER_UNIT.match(text, match.end()) if not operator_text else None
+        if not facts and operator_text is None and suffix is None:
             continue
         before = text[: match.start()].strip().lower()
         if facts and re.search(r"(?:không\s+phải|khong\s+phai|not|isn't|wasn't)\s*$", before):
@@ -253,6 +255,8 @@ def _quantities(text: str, *, facts: bool = False) -> list[_Quantity]:
             ),
             "=",
         )
+        if suffix:
+            operator = ">=" if _fold(suffix["bound"]) == "len" else "<="
         unit = match["unit"]
         if unit in _CASE_UNITS:
             dimension, scale = _CASE_UNITS[unit]
@@ -263,7 +267,10 @@ def _quantities(text: str, *, facts: bool = False) -> list[_Quantity]:
         value = _number(match["number"])
         value = value * Decimal(scale) if value is not None and scale is not None else None
         attribute, subject = _attribution(text[: match.start()], dimension)
-        found.append(_Quantity(dimension, operator, value, match[0].strip(), attribute, subject))
+        end = suffix.end() if suffix else match.end()
+        found.append(
+            _Quantity(dimension, operator, value, text[match.start():end].strip(), attribute, subject)
+        )
     return found
 
 
