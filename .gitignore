@@ -49,4 +49,5 @@ apps/logistics_wizard/logistics_wizard/public/dist/
 
 # Local RAG database dumps & HuggingFace caches (share via GitHub Releases / Drive)
 backups/rag/
+**/backups/*
 .hf_cache/
