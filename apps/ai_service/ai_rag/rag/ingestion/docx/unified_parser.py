@@ -46,7 +46,13 @@ class UnifiedDOCXParser:
 
         # 3. Dispatch to specialized parser with fallback chain
         nodes: list[ASTNode] = []
+        resolved_doc_no = document_no
+        resolved_title: Optional[str] = None
         if doc_type in (DocType.HS_NOMENCLATURE, DocType.TARIFF_SCHEDULE):
+            extracted_no, extracted_title = HSParser.extract_document_header(pkg)
+            if not resolved_doc_no and extracted_no:
+                resolved_doc_no = extracted_no
+            resolved_title = extracted_title
             nodes = HSParser.parse(pkg)
             if not nodes:
                 nodes = LegalParser.parse(pkg)
@@ -68,7 +74,7 @@ class UnifiedDOCXParser:
             nodes=nodes,
             document_id=doc_id,
             document_type=doc_type,
-            document_no=document_no,
+            document_no=resolved_doc_no,
         )
 
         # 5. Validate AST and Chunks
@@ -78,7 +84,8 @@ class UnifiedDOCXParser:
             filename=pkg.filename,
             file_sha256=pkg.sha256,
             document_type=doc_type,
-            document_no=document_no,
+            document_no=resolved_doc_no,
+            title=resolved_title,
             nodes=nodes,
             chunks=chunks,
             validation_issues=issues,
@@ -86,5 +93,7 @@ class UnifiedDOCXParser:
                 "detection_confidence": confidence,
                 "detection_hints": hints,
                 "document_id": doc_id,
+                "document_no": resolved_doc_no,
+                "title": resolved_title,
             },
         )

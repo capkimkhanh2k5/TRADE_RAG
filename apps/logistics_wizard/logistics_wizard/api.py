@@ -4197,17 +4197,13 @@ def rag_staging_upload_docx(file_name=None, file_base64=None, file_path=None, do
         with open(tmp_path, "wb") as tmp:
             tmp.write(file_bytes)
 
-        if not document_no or not str(document_no).strip():
-            inferred_no = os.path.splitext(safe_name)[0]
-            if inferred_no.upper().startswith("TEST-"):
-                inferred_no = f"DOC-{inferred_no}"
-            document_no = inferred_no
+        explicit_doc_no = str(document_no).strip() if (document_no and str(document_no).strip()) else None
 
         from rag.ingestion.staging.staging_service import StagingService
         service = StagingService()
         upload_result = service.upload_and_parse(
             file_path=tmp_path,
-            document_no=document_no,
+            document_no=explicit_doc_no,
             document_type=document_type,
             effective_from=effective_from,
             effective_to=effective_to,
@@ -4215,6 +4211,41 @@ def rag_staging_upload_docx(file_name=None, file_base64=None, file_path=None, do
         )
         doc_id = upload_result.get("document_id")
         doc_detail = service.get_document(doc_id)
+        if isinstance(doc_detail, dict):
+            detected_summary = {
+                "sections": [],
+                "chapters": [],
+                "section_codes": [],
+                "chapter_codes": [],
+            }
+            try:
+                nodes = service.get_nodes(doc_id) or []
+                seen_sec = set()
+                seen_chap = set()
+                for n in nodes:
+                    ntype = str(n.get("node_type") or "").upper()
+                    code = str(n.get("code") or "").strip()
+                    title = str(n.get("title") or "").strip()
+                    if ntype == "PART":
+                        label = title if title else (f"Phần {code}" if code else "")
+                        if label and label not in seen_sec:
+                            seen_sec.add(label)
+                            detected_summary["sections"].append(label)
+                        if code and code not in detected_summary["section_codes"]:
+                            detected_summary["section_codes"].append(code)
+                    elif ntype == "CHAPTER":
+                        if code and title and not title.lower().startswith("chương"):
+                            label = f"Chương {code}: {title}"
+                        else:
+                            label = title or (f"Chương {code}" if code else "")
+                        if label and label not in seen_chap:
+                            seen_chap.add(label)
+                            detected_summary["chapters"].append(label)
+                        if code and code not in detected_summary["chapter_codes"]:
+                            detected_summary["chapter_codes"].append(code)
+            except Exception:
+                pass
+            doc_detail["detected_summary"] = detected_summary
         return {"success": True, "document_id": doc_id, "upload_info": upload_result, "data": doc_detail}
     except Exception as exc:
         logger.exception("Failed to upload and parse DOCX to staging: %s", exc)

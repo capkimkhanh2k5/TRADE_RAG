@@ -243,7 +243,7 @@ def build_corpus() -> dict:
                 )
             },
         }
-        if row["id"] not in node_ids and dataset == "tt31":
+        if row["id"] not in node_ids and dataset == "tt31" and row.get("role") != "context":
             nodes.append({"id": row["id"], "metadata": row["metadata"]})
             node_ids.add(row["id"])
     by_code = {r["code"]: r["id"] for r in rows if r["dataset"] == "tt31" and r.get("code")}

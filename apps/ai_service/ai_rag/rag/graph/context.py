@@ -5,7 +5,6 @@ from collections import defaultdict, deque
 from functools import lru_cache
 from typing import Any
 
-from rag.chunking.corpus import load_corpus
 from rag.graph.legal_evidence import (
     BINDING_VERSION,
     CONSOLIDATED_ROW,
@@ -448,6 +447,8 @@ class GraphContext:
 
 @lru_cache(maxsize=1)
 def load_hierarchy_catalog() -> dict[str, dict[str, Any]]:
+    from rag.chunking.corpus import load_corpus
+
     bundle = load_corpus()
     graph = GraphContext(bundle["records"], bundle["nodes"], bundle["edges"])
     return {r["code"]: r for r in graph.candidate_views().values()}

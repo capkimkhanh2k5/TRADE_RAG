@@ -530,7 +530,7 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- MODAL WIZARD: THÊM TRI THỨC 4 BƯỚC         -->
+    <!-- MODAL WIZARD: THÊM TRI THỨC 3 BƯỚC         -->
     <!-- ========================================== -->
     <div class="rag-modal-backdrop" id="rag-modal-wizard">
         <div class="rag-modal-dialog">
@@ -548,15 +548,11 @@
                 </div>
                 <div class="rag-wizard-step" id="step-nav-2">
                     <span class="rag-wizard-step-num">2</span>
-                    <span>Metadata</span>
+                    <span>Xác nhận Metadata &amp; Cấu hình</span>
                 </div>
                 <div class="rag-wizard-step" id="step-nav-3">
                     <span class="rag-wizard-step-num">3</span>
-                    <span>Cấu hình Chunks</span>
-                </div>
-                <div class="rag-wizard-step" id="step-nav-4">
-                    <span class="rag-wizard-step-num">4</span>
-                    <span>Indexing & Hoàn tất</span>
+                    <span>Hoàn tất &amp; Xem trước</span>
                 </div>
             </div>
 
@@ -571,27 +567,12 @@
                         <button type="button" class="rag-btn-secondary" id="btn-browse-file">Chọn tệp DOCX từ máy tính</button>
                     </div>
 
-                    <div style="margin-top: 14px; padding: 12px 14px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; font-size: 12px; color: #475569;">
-                        <strong><i class="fa fa-lightbulb-o text-warning"></i> Thử nhanh với tài liệu mẫu thực tế:</strong>
-                        <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 8px;">
-                            <button type="button" class="btn-preset-sample rag-btn-secondary" data-sample="data/raw/ThongTu_85-2026_TT-BTC.docx" data-docno="85/2026/TT-BTC" style="font-size: 11px; padding: 4px 10px;">
-                                <i class="fa fa-file-word-o text-primary"></i> Thông tư 85/2026/TT-BTC
-                            </button>
-                            <button type="button" class="btn-preset-sample rag-btn-secondary" data-sample="data/raw/docx/TT31-Section-XVII.docx" data-docno="TT31-Phần-XVII" style="font-size: 11px; padding: 4px 10px;">
-                                <i class="fa fa-file-word-o text-primary"></i> Biểu thuế TT31 Phần XVII
-                            </button>
-                            <button type="button" class="btn-preset-sample rag-btn-secondary" data-sample="data/raw/docx/02_2024_TT-BTTTT_m_605048.docx" data-docno="02/2024/TT-BTTTT" style="font-size: 11px; padding: 4px 10px;">
-                                <i class="fa fa-file-word-o text-primary"></i> Thông tư 02/2024/TT-BTTTT
-                            </button>
-                        </div>
-                    </div>
-
                     <div id="wizard-selected-file-info" style="margin-top: 16px; display: none;" class="rag-card">
                         <div style="display: flex; align-items: center; justify-content: space-between;">
                             <div style="display: flex; align-items: center; gap: 10px;">
                                 <i class="fa fa-file-word-o text-primary" style="font-size: 24px;"></i>
                                 <div>
-                                    <strong id="wizard-filename">ThongTu_85-2026_TT-BTC.docx</strong>
+                                    <strong id="wizard-filename">document.docx</strong>
                                     <div style="font-size: 11px; color: #64748b;" id="wizard-filesize">DOCX Package</div>
                                 </div>
                             </div>
@@ -600,10 +581,13 @@
                     </div>
                 </div>
 
-                <!-- STEP 2: Metadata -->
+                <!-- STEP 2: Xác nhận Metadata & Cấu hình Chunks (Merged) -->
                 <div id="wizard-step-2" class="wizard-pane" style="display: none;">
                     <div class="rag-form-group">
-                        <label class="rag-form-label">Loại tri thức nghiệp vụ:</label>
+                        <label class="rag-form-label" style="display: flex; align-items: center; justify-content: space-between;">
+                            <span>Loại tri thức nghiệp vụ:</span>
+                            <span id="wizard-detected-type-badge" class="rag-badge rag-badge-success" style="font-size: 11px;">Tự động nhận diện</span>
+                        </label>
                         <div style="display: flex; gap: 20px;">
                             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
                                 <input type="radio" name="wizard_doc_type" value="legal" checked> 
@@ -621,7 +605,7 @@
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                             <div class="rag-form-group">
                                 <label class="rag-form-label">Số / Ký hiệu văn bản *</label>
-                                <input type="text" class="rag-form-input" id="wizard-legal-number" value="85/2026/TT-BTC">
+                                <input type="text" class="rag-form-input" id="wizard-legal-number" value="">
                             </div>
                             <div class="rag-form-group">
                                 <label class="rag-form-label">Loại văn bản *</label>
@@ -654,52 +638,41 @@
                     <div id="form-hs-fields" style="display: none;">
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                             <div class="rag-form-group">
-                                <label class="rag-form-label">Phần (Section) *</label>
-                                <select class="rag-form-input" id="wizard-hs-section">
-                                    <option value="XVI" selected>Phần XVI: Máy móc & Thiết bị điện (Chương 84, 85)</option>
-                                    <option value="XVII">Phần XVII: Phương tiện vận tải (Chương 86, 87, 88, 89)</option>
-                                    <option value="XIV">Phần XIV: Kim loại quý, đá quý (Chương 71)</option>
-                                </select>
+                                <label class="rag-form-label">Số / Ký hiệu văn bản *</label>
+                                <input type="text" class="rag-form-input" id="wizard-hs-doc-no" value="">
                             </div>
                             <div class="rag-form-group">
                                 <label class="rag-form-label">Phiên bản Danh mục HS *</label>
                                 <input type="text" class="rag-form-input" id="wizard-hs-version" value="AHTN 2022 / WCO 2022">
                             </div>
                         </div>
+                        <div class="rag-form-group">
+                            <label class="rag-form-label">Phần / Chương nhận diện được *</label>
+                            <input type="text" class="rag-form-input" id="wizard-hs-scope" value="" placeholder="Tự động trích xuất từ tài liệu...">
+                        </div>
                     </div>
 
-                    <div class="rag-form-group" style="margin-top: 12px; background: #f8fafc; padding: 12px; border-radius: 8px;">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600;">
-                            <input type="checkbox" id="wizard-initial-retrieval" checked>
-                            <span>Cho phép RAG truy xuất ngay sau khi Indexing thành công</span>
-                        </label>
-                        <p style="font-size: 11px; color: #64748b; margin: 4px 0 0 24px;">Nếu bỏ chọn, tài liệu vẫn được vector hóa nhưng ở trạng thái Tạm ngắt (Muted) để kiểm thử nội bộ.</p>
-                    </div>
-                </div>
-
-                <!-- STEP 3: Chunking Config -->
-                <div id="wizard-step-3" class="wizard-pane" style="display: none;">
-                    <div class="rag-form-group">
+                    <div class="rag-form-group" style="margin-top: 8px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
                         <label class="rag-form-label">Chiến lược bóc tách cấu trúc (Chunking Strategy):</label>
                         <div style="display: flex; flex-direction: column; gap: 10px;">
-                            <div style="border: 1px solid #bae6fd; background: #f0f9ff; padding: 14px; border-radius: 8px;">
-                                <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer;">
+                            <div id="card-chunk-legal" style="border: 1px solid #bae6fd; background: #f0f9ff; padding: 12px 14px; border-radius: 8px;">
+                                <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer; margin: 0;">
                                     <input type="radio" name="wizard_chunk_strategy" value="legal_natural" checked>
                                     <div>
-                                        <strong style="color: #0284c7;">Bóc tách theo đơn vị pháp lý hoàn chỉnh (Khuyên dùng)</strong>
-                                        <div style="font-size: 12px; color: #334155; margin-top: 4px;">
-                                            Tự động chia tách theo ranh giới tự nhiên: Điều > Khoản > Điểm. Tuyệt đối không cắt vụn theo token cơ học làm mất tính liên kết của quy phạm pháp luật.
+                                        <strong style="color: #0284c7;">Bóc tách theo đơn vị pháp lý hoàn chỉnh</strong>
+                                        <div style="font-size: 12px; color: #334155; margin-top: 3px;">
+                                            Tự động chia tách theo ranh giới tự nhiên: Điều &gt; Khoản &gt; Điểm, bảo toàn liên kết quy phạm pháp luật.
                                         </div>
                                     </div>
                                 </label>
                             </div>
-                            <div style="border: 1px solid #e2e8f0; background: #ffffff; padding: 14px; border-radius: 8px;">
-                                <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer;">
+                            <div id="card-chunk-hs" style="border: 1px solid #e2e8f0; background: #ffffff; padding: 12px 14px; border-radius: 8px;">
+                                <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer; margin: 0;">
                                     <input type="radio" name="wizard_chunk_strategy" value="hs_hierarchy">
                                     <div>
-                                        <strong style="color: #0f172a;">Phân cấp Danh mục HS & Chú giải (Hierarchy HS)</strong>
-                                        <div style="font-size: 12px; color: #64748b; margin-top: 4px;">
-                                            Giữ nguyên cấu trúc cây Section → Chapter → Heading (4 số) → Subheading (6-8 số) và các Chú giải (Legal Notes).
+                                        <strong style="color: #0f172a;">Phân cấp Danh mục HS &amp; Chú giải (Hierarchy HS)</strong>
+                                        <div style="font-size: 12px; color: #64748b; margin-top: 3px;">
+                                            Giữ nguyên cấu trúc cây Section → Chapter → Heading (4 số) → Subheading (6–8 số) và các Chú giải (Legal Notes).
                                         </div>
                                     </div>
                                 </label>
@@ -707,42 +680,27 @@
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px;">
-                        <div class="rag-form-group">
-                            <label class="rag-form-label">Mô hình nhúng (Embedding Model):</label>
-                            <input type="text" class="rag-form-input" value="BGE-M3 (Dense 1024-dim + Sparse Lexical)" disabled style="background: #f1f5f9;">
-                        </div>
-                        <div class="rag-form-group">
-                            <label class="rag-form-label">Cơ chế truy xuất kết hợp (Hybrid Search):</label>
-                            <input type="text" class="rag-form-input" value="Dense Vector + BM25 Lexical + Cross-Encoder" disabled style="background: #f1f5f9;">
-                        </div>
+                    <div id="wizard-staging-summary-note" style="margin-top: 12px; background: #f0f9ff; border: 1px solid #bae6fd; padding: 10px 12px; border-radius: 8px; font-size: 12px; color: #0369a1;">
+                        <i class="fa fa-shield"></i> Tài liệu được đưa vào <strong>Vùng đệm Staging (Human-in-the-loop)</strong> để rà soát &amp; phê duyệt trước khi xuất bản Snapshot chính thức.
                     </div>
                 </div>
 
-                <!-- STEP 4: Indexing Progress & Preview -->
-                <div id="wizard-step-4" class="wizard-pane" style="display: none;">
-                    <div style="text-align: center; padding: 20px 0;">
+                <!-- STEP 3: Hoàn tất & Xem trước toàn bộ Chunks thật -->
+                <div id="wizard-step-3" class="wizard-pane" style="display: none;">
+                    <div style="text-align: center; padding: 12px 0;">
                         <div id="wizard-indexing-spinner">
-                            <i class="fa fa-circle-o-notch fa-spin text-primary" style="font-size: 40px; margin-bottom: 16px; color: #0284c7;"></i>
-                            <h4 style="font-size: 16px; font-weight: 700; margin: 0 0 8px 0;" id="wizard-progress-title">Đang bóc tách & Tạo Vector Embeddings...</h4>
-                            <p style="font-size: 13px; color: #64748b;" id="wizard-progress-desc">Đã xử lý 84/142 Điều khoản (Tiến trình 60%)</p>
+                            <i class="fa fa-circle-o-notch fa-spin text-primary" style="font-size: 32px; margin-bottom: 10px; color: #0284c7;"></i>
+                            <h4 style="font-size: 16px; font-weight: 700; margin: 0 0 6px 0;" id="wizard-progress-title">Đang hoàn tất bóc tách vào Vùng đệm Staging...</h4>
+                            <p style="font-size: 13px; color: #64748b; margin: 0;" id="wizard-progress-desc">Đang kiểm tra và chuẩn hóa cấu trúc phân cấp...</p>
                         </div>
-                        <div style="width: 100%; height: 10px; background: #e2e8f0; border-radius: 5px; overflow: hidden; margin: 16px 0;">
-                            <div id="wizard-progressbar" style="width: 60%; height: 100%; background: #10b981; transition: width 0.3s;"></div>
+                        <div style="width: 100%; height: 8px; background: #e2e8f0; border-radius: 5px; overflow: hidden; margin: 14px 0 6px 0;">
+                            <div id="wizard-progressbar" style="width: 35%; height: 100%; background: #10b981; transition: width 0.3s;"></div>
                         </div>
                     </div>
 
-                    <div id="wizard-preview-chunks" style="margin-top: 16px;">
-                        <h5 style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 8px;">Xem trước Chunks vừa tạo:</h5>
-                        <div class="rag-chunk-card" style="margin-bottom: 8px;">
-                            <div class="rag-chunk-header">
-                                <span class="rag-chunk-id">TT85-A8-1</span>
-                                <span class="rag-chunk-path">Điều 8 > Khoản 1 (Máy móc chưa lắp ráp)</span>
-                                <span class="rag-badge rag-badge-success">P0 - Cốt lõi</span>
-                            </div>
-                            <div class="rag-chunk-body" style="font-size: 12px;">
-                                "Hàng hóa là máy móc, thiết bị ở dạng chưa lắp ráp hoặc tháo rời được phân loại theo quy tắc GIR 2(a)..."
-                            </div>
+                    <div id="wizard-chunks-preview-container" style="margin-top: 12px;">
+                        <div style="font-size: 12px; color: #64748b; text-align: center; padding: 16px;">
+                            Đang tải danh sách Chunks thực tế vừa bóc tách...
                         </div>
                     </div>
                 </div>

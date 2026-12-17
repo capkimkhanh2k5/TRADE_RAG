@@ -85,6 +85,13 @@ def approve_all_chunks(
     )
 
 
+def validate_hierarchy(doc_id: str, include_pending: bool = True) -> dict[str, Any]:
+    return StagingService.validate_staging_hierarchy(
+        doc_id=doc_id,
+        include_pending=include_pending,
+    )
+
+
 def create_approved_snapshot(
     doc_id: str,
     user: str = "api_user",

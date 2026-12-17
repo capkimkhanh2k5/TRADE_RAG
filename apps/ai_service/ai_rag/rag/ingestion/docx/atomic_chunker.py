@@ -62,8 +62,10 @@ class AtomicChunker:
                 chunk_id = f"{chunk_id}_{chunk_idx}"
             seen_chunk_ids.add(chunk_id)
 
-            # Auto-detect administrative boilerplate provisions vs substantive rules
-            if is_boilerplate_content(node.title, node.source_text):
+            # Auto-detect administrative boilerplate provisions vs substantive legal rules
+            if namespace == "legal_classification" and is_boilerplate_content(
+                node.title, node.source_text
+            ):
                 role = "boilerplate"
 
             # Compose rich embedding text containing complete ancestral breadcrumbs
@@ -82,6 +84,7 @@ class AtomicChunker:
                 chunk_id=chunk_id,
                 document_id=document_id,
                 node_id=node.id,
+                parent_node_id=node.parent_id,
                 chunk_index=chunk_idx,
                 chunk_type=chunk_type,
                 canonical_anchor=node.canonical_anchor,
@@ -101,6 +104,8 @@ class AtomicChunker:
                     "document_no": document_no,
                     "document_key": doc_slug,
                     "node_type": node.node_type.value,
+                    "parent_node_id": node.parent_id,
+                    "title": node.title,
                     "canonical_anchor": node.canonical_anchor,
                     "is_boilerplate": (role == "boilerplate"),
                 },
@@ -117,11 +122,16 @@ class AtomicChunker:
         nt = node.node_type
 
         # Biểu thuế / HS Nomenclature
+        if nt == NodeType.CHAPTER and document_type in (
+            DocType.HS_NOMENCLATURE,
+            DocType.TARIFF_SCHEDULE,
+        ):
+            return ChunkType.TARIFF_ENTRY, "scope", "hs_classification"
         if nt == NodeType.AHTN_ENTRY:
             return ChunkType.TARIFF_ENTRY, "candidate", "hs_classification"
         if nt == NodeType.HEADING:
             return ChunkType.TARIFF_ENTRY, "candidate", "hs_classification"
-        if nt == NodeType.SUBHEADING:
+        if nt in (NodeType.SUBHEADING, NodeType.BRANCH_CONTEXT):
             return ChunkType.TARIFF_ENTRY, "context", "hs_classification"
         if nt == NodeType.CHAPTER_NOTE:
             return ChunkType.CHAPTER_NOTE, "evidence", "hs_classification"

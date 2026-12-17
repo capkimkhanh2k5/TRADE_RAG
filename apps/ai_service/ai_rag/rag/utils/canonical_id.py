@@ -164,6 +164,10 @@ def generate_canonical_chunk_id(
             clean_anchor = re.sub(r"[^0-9a-zA-Z]+", "_", canonical_anchor).strip("_")
             return f"hs:{doc_slug}:chap_note_{clean_anchor}"
 
+        if "SUBHEADING_NOTE" in nt_name and canonical_anchor:
+            clean_anchor = re.sub(r"[^0-9a-zA-Z]+", "_", canonical_anchor).strip("_")
+            return f"hs:{doc_slug}:sub_note_{clean_anchor}"
+
         if doc_slug == "gir":
             clean_anchor = re.sub(r"[^0-9a-zA-Z]+", "_", canonical_anchor or str(node_order)).strip("_")
             return f"hs:gir:rule_{clean_anchor}"

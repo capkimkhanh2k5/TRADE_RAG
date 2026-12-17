@@ -365,3 +365,53 @@ def test_ancestor_review_uses_sources_linked_to_the_ancestor_not_leaf_conditions
     assert actual["required_citation_labels"] == ["S1", "S3"]
     assert actual["related_note_labels"] == ["S3"]
     assert actual["note_scope_required"]
+
+
+@pytest.mark.parametrize(
+    "query,expected_facts",
+    [
+        (
+            "Phân loại mã HS cho đồng hồ đeo tay chạy pin điện tử chỉ có mặt hiển thị cơ học, vỏ bằng thép không gỉ",
+            [
+                "đồng hồ đeo tay chạy pin điện tử chỉ có mặt hiển thị cơ học",
+                "vỏ bằng thép không gỉ",
+            ],
+        ),
+        (
+            "Tra cứu mã HS của máy biến áp khô 50 kVA",
+            ["máy biến áp khô 50 kVA"],
+        ),
+        (
+            "Xác định mã số HS 8 số đối với sản phẩm xe đạp khung nhôm",
+            ["xe đạp khung nhôm"],
+        ),
+        (
+            "HS code for stainless steel quartz wristwatch",
+            ["stainless steel quartz wristwatch"],
+        ),
+    ],
+)
+def test_classification_leadin_preserves_product_facts(query, expected_facts):
+    from rag.llm.evidence.evidence import bind_user_context
+    from rag.llm.evidence.proof_contract import product_fact_ids
+
+    uc = bind_user_context(query)
+    allowed_ids = set(product_fact_ids(uc))
+    allowed_texts = {s["text"] for s in uc["statements"] if s["id"] in allowed_ids}
+    for fact in expected_facts:
+        assert fact in allowed_texts, f"Expected {fact!r} in allowed_texts={allowed_texts}"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Hãy xác định mã HS và căn cứ pháp lý.",
+        "Hãy tìm quy định về máy này",
+        "Thiết bị này có đáp ứng điều kiện không?",
+    ],
+)
+def test_classification_leadin_keeps_non_product_questions_filtered(query):
+    from rag.llm.evidence.evidence import bind_user_context
+    from rag.llm.evidence.proof_contract import product_fact_ids
+
+    assert product_fact_ids(bind_user_context(query)) == []
