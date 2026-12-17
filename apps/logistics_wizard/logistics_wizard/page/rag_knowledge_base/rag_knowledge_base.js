@@ -29,7 +29,6 @@ class RagAdminCenterController {
             activeDrawerTab: 'chunks',
             drawerChunkFilterStatus: 'all',
             drawerChunkSearch: '',
-            selectedPresetSample: null,
             selectedFile: null,
             currentUploadedDoc: null,
             wizardStep: 1,
@@ -674,36 +673,16 @@ class RagAdminCenterController {
         });
 
         this.$root.on('change', 'input[name="wizard_doc_type"]', function () {
-            const docType = $(this).val();
-            if (docType === 'legal') {
-                self.$root.find('#form-legal-fields').show();
-                self.$root.find('#form-hs-fields').hide();
-            } else {
-                self.$root.find('#form-legal-fields').hide();
-                self.$root.find('#form-hs-fields').show();
-            }
+            self.sync_wizard_type_and_strategy($(this).val());
+        });
+
+        this.$root.on('change', 'input[name="wizard_chunk_strategy"]', function () {
+            self.update_chunk_card_styles($(this).val());
         });
 
         this.$root.on('click', '#btn-browse-file', function (e) {
             e.preventDefault();
             self.$root.find('#wizard-file-input').click();
-        });
-
-        // Preset Samples
-        this.$root.on('click', '.btn-preset-sample', function (e) {
-            e.preventDefault();
-            const sampleId = $(this).data('sample-id');
-            const samplePath = $(this).data('sample-path');
-            const sampleName = $(this).text().trim();
-            self.state.selectedPresetSample = { id: sampleId, path: samplePath, name: sampleName };
-            self.state.selectedFile = null;
-
-            self.$root.find('.btn-preset-sample').removeClass('active').css({ 'border-color': '#cbd5e1', 'background': '#fff', 'color': '#334155' });
-            $(this).addClass('active').css({ 'border-color': '#0284c7', 'background': '#f0f9ff', 'color': '#0369a1' });
-
-            self.$root.find('#wizard-selected-file-info').show();
-            self.$root.find('#wizard-filename').text(sampleName);
-            self.$root.find('#wizard-filesize').text('DOCX mẫu hệ thống (Server Path)');
         });
 
         // Drag & Drop
@@ -723,8 +702,7 @@ class RagAdminCenterController {
             if (files && files.length > 0) {
                 const file = files[0];
                 self.state.selectedFile = file;
-                self.state.selectedPresetSample = null;
-                self.$root.find('.btn-preset-sample').removeClass('active').css({ 'border-color': '#cbd5e1', 'background': '#fff', 'color': '#334155' });
+                self.state.currentUploadedDoc = null;
                 self.$root.find('#wizard-selected-file-info').show();
                 self.$root.find('#wizard-filename').text(file.name);
                 self.$root.find('#wizard-filesize').text(`${(file.size / (1024 * 1024)).toFixed(2)} MB`);
@@ -735,8 +713,7 @@ class RagAdminCenterController {
             const file = e.target.files[0];
             if (file) {
                 self.state.selectedFile = file;
-                self.state.selectedPresetSample = null;
-                self.$root.find('.btn-preset-sample').removeClass('active').css({ 'border-color': '#cbd5e1', 'background': '#fff', 'color': '#334155' });
+                self.state.currentUploadedDoc = null;
                 self.$root.find('#wizard-selected-file-info').show();
                 self.$root.find('#wizard-filename').text(file.name);
                 self.$root.find('#wizard-filesize').text(`${(file.size / (1024 * 1024)).toFixed(2)} MB`);
@@ -1455,6 +1432,13 @@ class RagAdminCenterController {
 
     open_wizard_modal() {
         this.state.wizardStep = 1;
+        this.state.selectedFile = null;
+        this.state.currentUploadedDoc = null;
+        this.$root.find('#wizard-file-input').val('');
+        this.$root.find('#wizard-selected-file-info').hide();
+        this.$root.find('#wizard-chunks-preview-container').html(
+            '<div style="font-size: 12px; color: #64748b; text-align: center; padding: 16px;">Đang tải danh sách Chunks thực tế vừa bóc tách...</div>'
+        );
         this.update_wizard_ui();
         this.$root.find('#rag-modal-wizard').addClass('active');
     }
@@ -1463,10 +1447,36 @@ class RagAdminCenterController {
         this.$root.find('#rag-modal-wizard').removeClass('active');
     }
 
+    update_chunk_card_styles(strategy) {
+        const isHs = strategy === 'hs_hierarchy';
+        this.$root.find('#card-chunk-hs').css({
+            'border-color': isHs ? '#bae6fd' : '#e2e8f0',
+            'background': isHs ? '#f0f9ff' : '#ffffff'
+        }).find('strong').css('color', isHs ? '#0284c7' : '#0f172a');
+        this.$root.find('#card-chunk-legal').css({
+            'border-color': !isHs ? '#bae6fd' : '#e2e8f0',
+            'background': !isHs ? '#f0f9ff' : '#ffffff'
+        }).find('strong').css('color', !isHs ? '#0284c7' : '#0f172a');
+    }
+
+    sync_wizard_type_and_strategy(docType) {
+        const isHs = docType === 'hs';
+        const strategy = isHs ? 'hs_hierarchy' : 'legal_natural';
+        if (isHs) {
+            this.$root.find('#form-legal-fields').hide();
+            this.$root.find('#form-hs-fields').show();
+        } else {
+            this.$root.find('#form-legal-fields').show();
+            this.$root.find('#form-hs-fields').hide();
+        }
+        this.$root.find(`input[name="wizard_chunk_strategy"][value="${strategy}"]`).prop('checked', true);
+        this.update_chunk_card_styles(strategy);
+    }
+
     wizard_next() {
         const self = this;
         if (this.state.wizardStep === 1) {
-            if (!this.state.currentUploadedDoc && (this.state.selectedFile || this.state.selectedPresetSample)) {
+            if (!this.state.currentUploadedDoc) {
                 this.upload_and_parse_wizard_doc(() => {
                     self.state.wizardStep = 2;
                     self.update_wizard_ui();
@@ -1475,17 +1485,17 @@ class RagAdminCenterController {
             }
             this.state.wizardStep = 2;
             this.update_wizard_ui();
-        } else if (this.state.wizardStep < 4) {
+        } else if (this.state.wizardStep < 3) {
             this.state.wizardStep++;
             this.update_wizard_ui();
-            if (this.state.wizardStep === 4) {
+            if (this.state.wizardStep === 3) {
                 this.simulate_wizard_indexing();
             }
         } else {
             this.show_toast('✓ Tài liệu đã được ghi nhận vào Vùng đệm Staging! Đang chuyển đến danh sách Chờ duyệt.');
             this.close_wizard_modal();
             this.fetch_staged_documents();
-        this.fetch_dashboard_metrics();
+            this.fetch_dashboard_metrics();
             this.state.activeKnowledgeFilterTab = 'staging';
             this.$root.find('.rag-tab-btn').removeClass('active');
             this.$root.find('[data-tab-type="staging"]').addClass('active');
@@ -1505,7 +1515,7 @@ class RagAdminCenterController {
         this.$root.find('.wizard-pane').hide();
         this.$root.find(`#wizard-step-${step}`).show();
 
-        for (let i = 1; i <= 4; i++) {
+        for (let i = 1; i <= 3; i++) {
             const $stepNav = this.$root.find(`#step-nav-${i}`);
             if (i <= step) {
                 $stepNav.addClass('active');
@@ -1520,9 +1530,9 @@ class RagAdminCenterController {
         if (step === 1) {
             $btnPrev.css('visibility', 'hidden');
             $btnNext.html('Tiếp tục <i class="fa fa-arrow-right"></i>');
-        } else if (step === 4) {
+        } else if (step === 3) {
             $btnPrev.css('visibility', 'hidden');
-            $btnNext.html('<i class="fa fa-check"></i> Hoàn tất & Lưu vào Vùng đệm');
+            $btnNext.html('<i class="fa fa-check"></i> Hoàn tất &amp; Mở Vùng đệm Staging');
         } else {
             $btnPrev.css('visibility', 'visible');
             $btnNext.html('Tiếp tục <i class="fa fa-arrow-right"></i>');
@@ -1535,67 +1545,80 @@ class RagAdminCenterController {
         const $title = this.$root.find('#wizard-progress-title');
         const $desc = this.$root.find('#wizard-progress-desc');
         const $previewContainer = this.$root.find('#wizard-chunks-preview-container');
+        const $spinner = this.$root.find('#wizard-indexing-spinner .fa-circle-o-notch');
 
-        $bar.css('width', '35%');
-        $title.text('Đang phân tích cấu trúc OpenXML & AST Tree...');
-        $desc.text('Kiểm tra và chuẩn hóa cấu trúc phân cấp...');
+        $spinner.addClass('fa-spin').removeClass('fa-check-circle').css('color', '#0284c7');
+        $bar.css('width', '45%');
+        $title.text('Đang chuẩn hóa cây phân cấp & danh sách Chunks...');
+        $desc.text('Đang đồng bộ từ Vùng đệm Staging...');
 
         const doc = this.state.currentUploadedDoc;
-        const totalChunks = (doc && doc.total_chunks) || 48;
-
-        setTimeout(() => {
-            $bar.css('width', '80%');
-            $title.text('Tạo Atomic Chunks & Lưu trữ Staging Area...');
-            $desc.text(`Đã tạo thành công ${totalChunks} chunks ngữ cảnh tự nhiên...`);
-        }, 600);
+        const totalChunks = (doc && doc.total_chunks) || 0;
 
         setTimeout(() => {
             $bar.css('width', '100%');
+            $spinner.removeClass('fa-circle-o-notch fa-spin').addClass('fa-check-circle').css('color', '#10b981');
             $title.text('Hoàn Tất Bóc Tách Vào Vùng Đệm (Staging)!');
             $desc.text(`Tổng cộng ${totalChunks} Chunks đang ở trạng thái CHỜ DUYỆT (Human-in-the-loop).`);
 
-            // If real document, fetch real preview chunks
             const uploadedDocId = doc && (doc.id || doc.document_id);
             if (uploadedDocId && typeof frappe !== 'undefined' && frappe.call) {
                 frappe.call({
                     method: 'logistics_wizard.api.rag_staging_get_chunks',
-                    args: { doc_id: uploadedDocId, limit: 3 },
+                    args: { doc_id: uploadedDocId, limit: Math.max(500, totalChunks || 100) },
                     callback: (r) => {
                         if (r && r.message && r.message.success && Array.isArray(r.message.data) && r.message.data.length > 0) {
+                            const chunks = r.message.data;
                             if ($previewContainer.length) {
                                 let previewHtml = `
-                                    <div style="margin-top:16px; text-align:left;">
-                                        <div style="font-size:12px; font-weight:700; color:#334155; margin-bottom:8px;">Bản xem trước Chunks thực tế vừa bóc tách:</div>
+                                    <div style="text-align:left;">
+                                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                            <span style="font-size:12px; font-weight:700; color:#334155; text-transform:uppercase;">
+                                                Xem trước toàn bộ ${chunks.length} Chunks vừa bóc tách (cuộn để xem):
+                                            </span>
+                                            <span class="rag-badge rag-badge-success">${chunks.length} Chunks</span>
+                                        </div>
+                                        <div id="wizard-chunks-scroll-list" style="max-height:240px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
                                 `;
-                                r.message.data.forEach(c => {
+                                chunks.forEach((c, idx) => {
+                                    const rawText = c.source_text || c.edited_text || '';
+                                    const snippet = rawText.length > 260 ? `${rawText.substring(0, 260)}...` : rawText;
+                                    const headerCode = c.code || c.canonical_anchor || `Chunk ${idx + 1}`;
+                                    const chunkType = c.chunk_type || 'chunk';
                                     previewHtml += `
-                                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px; margin-bottom:8px; font-size:12px;">
-                                            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-                                                <span style="font-weight:600; color:#0284c7;">${c.code || c.canonical_anchor || 'Chunk'}</span>
+                                        <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; padding:10px; margin-bottom:8px; font-size:12px;">
+                                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                                                <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                                                    <span style="font-weight:700; color:#64748b;">#${idx + 1}</span>
+                                                    <span style="font-weight:600; color:#0284c7;">${self.escape_html(headerCode)}</span>
+                                                    <span style="font-size:11px; color:#64748b; background:#f1f5f9; padding:1px 6px; border-radius:4px;">${self.escape_html(chunkType)}</span>
+                                                </div>
                                                 <span class="rag-badge rag-badge-warning">Chờ duyệt</span>
                                             </div>
-                                            <div style="color:#1e293b; line-height:1.5;">${self.escape_html((c.source_text || '').substring(0, 150))}...</div>
+                                            <div style="color:#1e293b; line-height:1.5; white-space:pre-wrap;">${self.escape_html(snippet)}</div>
                                         </div>
                                     `;
                                 });
-                                previewHtml += `</div>`;
+                                previewHtml += `</div></div>`;
                                 $previewContainer.html(previewHtml);
                             }
+                        } else if ($previewContainer.length) {
+                            $previewContainer.html('<div style="font-size:12px; color:#64748b; text-align:center; padding:14px;">Không có dữ liệu xem trước từ Staging.</div>');
                         }
                     }
                 });
             }
-        }, 1200);
+        }, 350);
     }
 
     upload_and_parse_wizard_doc(onSuccess) {
         const self = this;
         const $btnNext = this.$root.find('#btn-wizard-next');
 
-        if (!this.state.selectedFile && !this.state.selectedPresetSample) {
+        if (!this.state.selectedFile) {
             frappe.msgprint({
                 title: 'Yêu cầu tệp DOCX',
-                message: 'Vui lòng chọn tệp DOCX từ máy tính hoặc bấm chọn một tài liệu mẫu.',
+                message: 'Vui lòng chọn hoặc kéo thả tệp DOCX từ máy tính.',
                 indicator: 'orange'
             });
             return;
@@ -1610,21 +1633,33 @@ class RagAdminCenterController {
                 callback: (r) => {
                     $btnNext.prop('disabled', false).html('Tiếp tục <i class="fa fa-arrow-right"></i>');
                     if (r && r.message && r.message.success) {
-                        const parsedData = r.message.data;
+                        const parsedData = r.message.data || {};
                         self.state.currentUploadedDoc = parsedData;
 
-                        // Pre-fill Step 2
-                        if (parsedData.document_no) {
-                            self.$root.find('#wizard-doc-no').val(parsedData.document_no);
-                        }
-                        if (parsedData.effective_from) {
-                            self.$root.find('#wizard-effective-date').val(parsedData.effective_from.slice(0, 10));
-                        }
-                        if (parsedData.document_type === 'HS_NOMENCLATURE') {
-                            self.$root.find('input[name="wizard_doc_type"][value="hs"]').prop('checked', true).trigger('change');
-                        } else {
-                            self.$root.find('input[name="wizard_doc_type"][value="legal"]').prop('checked', true).trigger('change');
-                        }
+                        const isHs = parsedData.document_type === 'HS_NOMENCLATURE';
+                        const docNo = parsedData.document_no || parsedData.filename || '';
+                        self.$root.find('#wizard-hs-doc-no').val(docNo);
+                        self.$root.find('#wizard-legal-number').val(docNo);
+
+                        const summary = parsedData.detected_summary || {};
+                        const secText = Array.isArray(summary.sections) && summary.sections.length
+                            ? summary.sections.join(', ')
+                            : '';
+                        const chapText = Array.isArray(summary.chapters) && summary.chapters.length
+                            ? summary.chapters.join(', ')
+                            : '';
+                        const scopeText = [secText, chapText].filter(Boolean).join(' · ') || 'Danh mục Biểu thuế XNK';
+                        self.$root.find('#wizard-hs-scope').val(scopeText);
+
+                        self.$root.find('#wizard-detected-type-badge').text(
+                            isHs ? 'Tự động nhận diện: Danh mục HS' : 'Tự động nhận diện: Văn bản Pháp quy'
+                        );
+                        self.$root.find('#wizard-staging-summary-note').html(
+                            `<i class="fa fa-shield"></i> Hệ thống đã tự động phân tích và bóc tách <strong>${parsedData.total_chunks || 0} Chunks</strong> &amp; <strong>${parsedData.total_nodes || 0} AST Nodes</strong> vào <strong>Vùng đệm Staging (Human-in-the-loop)</strong>.`
+                        );
+
+                        self.$root.find(`input[name="wizard_doc_type"][value="${isHs ? 'hs' : 'legal'}"]`).prop('checked', true);
+                        self.sync_wizard_type_and_strategy(isHs ? 'hs' : 'legal');
 
                         self.show_toast(`✓ Bóc tách thành công ${parsedData.total_chunks} Chunks & ${parsedData.total_nodes} AST Nodes!`);
                         if (onSuccess) onSuccess(parsedData);
@@ -1639,23 +1674,16 @@ class RagAdminCenterController {
             });
         };
 
-        if (this.state.selectedPresetSample) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            const base64Data = e.target.result;
             doUpload({
-                file_path: this.state.selectedPresetSample.path,
+                file_name: self.state.selectedFile.name,
+                file_base64: base64Data,
                 user: (frappe.session && frappe.session.user) || 'administrator'
             });
-        } else if (this.state.selectedFile) {
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                const base64Data = e.target.result;
-                doUpload({
-                    file_name: self.state.selectedFile.name,
-                    file_base64: base64Data,
-                    user: (frappe.session && frappe.session.user) || 'administrator'
-                });
-            };
-            reader.readAsDataURL(this.state.selectedFile);
-        }
+        };
+        reader.readAsDataURL(this.state.selectedFile);
     }
 
     escape_html(str) {
