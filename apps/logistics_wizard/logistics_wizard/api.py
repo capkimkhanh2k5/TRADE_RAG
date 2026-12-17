@@ -4197,17 +4197,13 @@ def rag_staging_upload_docx(file_name=None, file_base64=None, file_path=None, do
         with open(tmp_path, "wb") as tmp:
             tmp.write(file_bytes)
 
-        if not document_no or not str(document_no).strip():
-            inferred_no = os.path.splitext(safe_name)[0]
-            if inferred_no.upper().startswith("TEST-"):
-                inferred_no = f"DOC-{inferred_no}"
-            document_no = inferred_no
+        explicit_doc_no = str(document_no).strip() if (document_no and str(document_no).strip()) else None
 
         from rag.ingestion.staging.staging_service import StagingService
         service = StagingService()
         upload_result = service.upload_and_parse(
             file_path=tmp_path,
-            document_no=document_no,
+            document_no=explicit_doc_no,
             document_type=document_type,
             effective_from=effective_from,
             effective_to=effective_to,

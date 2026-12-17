@@ -3,7 +3,7 @@
 import re
 
 from rag.llm.review.disambiguation import disambiguation_errors, review_scope
-from rag.llm.validation.answer import _folded, _normalized, match_user_quote, schema_errors
+from rag.llm.validation.answer import _folded, _folded_index, _normalized, match_user_quote, schema_errors
 from rag.llm.validation.quantitative import _proves, _quantities
 from rag.prompts.schemas.answer import (
     MODEL_ANSWER_SCHEMA,
@@ -59,6 +59,26 @@ def model_candidate(candidate: dict, sources: list[dict]) -> dict:
     return project(candidate)
 
 
+_CLASSIFICATION_LEADIN_RE = re.compile(
+    r"^\s*(?:"
+    r"(?:(?:hay|can|nho|xin|vui long|toi muon|chung toi muon|can duoc)\s+){0,3}"
+    r"(?:(?:phan loai|xac dinh|tra cuu|tim|tu van|ap|de xuat|kiem tra|ho tro(?:\s+(?:phan loai|ap))?)\s+)?"
+    r"(?:(?:hang hoa|san pham)\s+(?:theo\s+)?)?"
+    r"(?:ma(?:\s+so)?\s*(?:hs|ahtn|hang(?: hoa)?|bieu thue)|hs(?:\s+code)?|ahtn)"
+    r"(?:\s+\d+\s*(?:chu\s+)?so)?"
+    r"(?:\s*(?:chinh xac|la gi|la bao nhieu))?"
+    r"\s*(?:(?:cho|cua|doi voi|voi)\s+|:\s*)"
+    r"(?:(?:san pham|mat hang|hang hoa|lo hang)\s+)?"
+    r"|"
+    r"(?:(?:please|can you|could you|help(?:\s+me)?)\s+)?"
+    r"(?:(?:classify|determine|find|check|lookup|look up|what is(?:\s+the)?)\s+)?"
+    r"(?:the\s+)?(?:hs|ahtn|tariff)(?:\s+code)?(?:\s*\(\d+\s*digits?\))?"
+    r"\s*(?:for|of)\s+"
+    r"(?:(?:the\s+)?(?:product|item|goods)\s+)?"
+    r")"
+)
+
+
 def bind_user_context(question: str) -> dict:
     """Preserve human turns and literal clauses; assign IDs without classifying products."""
     turns = re.split(r"\n\nThông tin người dùng bổ sung ở lượt \d+: ", question)
@@ -83,6 +103,25 @@ def bind_user_context(question: str) -> dict:
                 end = pos + len(tail.rstrip())
                 if start < end:
                     spans.add((start, end))
+
+            # Strip classification request lead-ins ("Phân loại mã HS cho ...", "HS code for ...")
+            # so product facts remain selectable without legal-request noise.
+            derived_spans: set[tuple[int, int]] = set()
+            for start, end in list(spans):
+                segment = text[start:end]
+                folded, origin = _folded_index(segment)
+                lead = _CLASSIFICATION_LEADIN_RE.match(folded)
+                if lead and lead.end() < len(origin):
+                    sub_start = start + origin[lead.end()]
+                    while sub_start < end and text[sub_start].isspace():
+                        sub_start += 1
+                    sub_end = end
+                    while sub_end > sub_start and text[sub_end - 1].isspace():
+                        sub_end -= 1
+                    if sub_start < sub_end:
+                        derived_spans.add((sub_start, sub_end))
+            spans.update(derived_spans)
+
         seen: set[str] = set()
         for start, end in sorted(spans):
             quote = text[start:end]

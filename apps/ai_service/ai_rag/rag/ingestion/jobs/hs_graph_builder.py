@@ -10,7 +10,6 @@ import json
 import re
 from typing import Any, Optional
 
-from rag.graph.context import GraphContext
 from rag.utils.canonical_id import normalize_document_key
 from rag.utils.files import digest
 
@@ -688,6 +687,8 @@ class HSGraphBuilder:
         combined_edges: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """Validate staged HS structure via GraphContext.hs_hierarchy() and structural checks."""
+        from rag.graph.context import GraphContext
+
         doc_meta = document_meta or {}
         staged_nodes = staged_nodes or []
 
