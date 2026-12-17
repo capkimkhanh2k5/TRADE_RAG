@@ -23,6 +23,7 @@ class NodeType(str, Enum):
     SUBHEADING_NOTE = "SUBHEADING_NOTE"
     HEADING = "HEADING"
     SUBHEADING = "SUBHEADING"
+    BRANCH_CONTEXT = "BRANCH_CONTEXT"
     AHTN_ENTRY = "AHTN_ENTRY"
     ARTICLE = "ARTICLE"
     CLAUSE = "CLAUSE"
@@ -134,6 +135,7 @@ class ParsedChunk:
     node_id: str
     chunk_index: int
     chunk_type: ChunkType
+    parent_node_id: Optional[str] = None
     canonical_anchor: Optional[str] = None
     code: Optional[str] = None
     level: Optional[int] = None
@@ -155,6 +157,7 @@ class ParsedChunk:
             "chunk_id": self.chunk_id,
             "document_id": self.document_id,
             "node_id": self.node_id,
+            "parent_node_id": self.parent_node_id,
             "chunk_index": self.chunk_index,
             "chunk_type": self.chunk_type.value,
             "canonical_anchor": self.canonical_anchor,

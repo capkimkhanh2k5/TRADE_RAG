@@ -245,6 +245,16 @@ def tariff_bundle(source: dict, data: dict) -> tuple[list[dict], list[dict], lis
             if node["metadata"]["section"] == section:
                 nodes[node["id"]] = node
         edges.extend(e for e in graph["edges"] if e["metadata"]["section"] == section)
+        # Drop disconnected legacy context nodes superseded by PDF_CTX while preserving rows list
+        connected_ids = {e["source"] for e in edges} | {e["target"] for e in edges}
+        for nid in [
+            k
+            for k, n in nodes.items()
+            if (n.get("metadata") or {}).get("role") == "context"
+            and ":PDF_CTX:" not in k
+            and k not in connected_ids
+        ]:
+            del nodes[nid]
     unique: dict[tuple, dict] = {}
     for e in edges:
         key = (e["source"], e["relation"], e["target"])

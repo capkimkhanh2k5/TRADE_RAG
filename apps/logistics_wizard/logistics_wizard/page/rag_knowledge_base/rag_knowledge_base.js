@@ -2010,6 +2010,43 @@ class RagAdminCenterController {
         });
     }
 
+    sync_graph_filter_options(elements) {
+        const nodes = (elements && elements.nodes) || [];
+        const $secSel = this.$root.find('#rag-graph-filter-section');
+        const $chapSel = this.$root.find('#rag-graph-filter-chapter');
+
+        const existingSec = new Set($secSel.find('option').map((_, el) => String(el.value)).get());
+        const existingChap = new Set($chapSel.find('option').map((_, el) => String(el.value)).get());
+
+        const formatOptionLabel = (prefixLabel, fallbackPrefix, codeVal, d) => {
+            const base = (d.label && !/^[0-9IVXLCDM]+$/.test(String(d.label).trim()))
+                ? String(d.label).trim()
+                : `${fallbackPrefix} ${codeVal}`;
+            const rawFull = String(d.full_title || d.description || '').trim();
+            const cleanedDesc = rawFull
+                .replace(new RegExp(`^${fallbackPrefix}\\s*${codeVal}\\s*[:—\\-–]*\\s*`, 'i'), '')
+                .trim();
+            if (cleanedDesc && !cleanedDesc.startsWith(base)) {
+                const shortDesc = cleanedDesc.length > 36 ? cleanedDesc.slice(0, 35).trim() + '…' : cleanedDesc;
+                return `${base} (${shortDesc})`;
+            }
+            return base;
+        };
+
+        nodes.forEach((item) => {
+            const d = (item && item.data) || {};
+            if (d.type === 'section' && d.section && !existingSec.has(String(d.section))) {
+                const secVal = String(d.section);
+                existingSec.add(secVal);
+                $secSel.append($('<option>', { value: secVal, text: formatOptionLabel(d.label, 'Phần', secVal, d) }));
+            } else if (d.type === 'chapter' && d.chapter && !existingChap.has(String(d.chapter))) {
+                const chVal = String(d.chapter);
+                existingChap.add(chVal);
+                $chapSel.append($('<option>', { value: chVal, text: formatOptionLabel(d.label, 'Chương', chVal, d) }));
+            }
+        });
+    }
+
     fetch_and_render_graph(params) {
         const self = this;
         const $indicator = this.$root.find('#rag-graph-loading-indicator');
@@ -2029,6 +2066,7 @@ class RagAdminCenterController {
                 callback: (r) => {
                     $indicator.fadeOut(150);
                     if (r && r.message && r.message.success) {
+                        self.sync_graph_filter_options(r.message.elements);
                         self.render_cytoscape(r.message.elements, r.message.engine);
                     } else {
                         self.render_fallback_graph();

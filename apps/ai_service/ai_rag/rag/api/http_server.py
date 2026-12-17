@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Callable, Dict, Generator, List, Optional
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from config.settings import DEFAULT_MODEL_PRESET
@@ -970,8 +970,9 @@ def reload_runtime() -> Dict[str, Any]:
 
 
 @app.post("/ingest-snapshot")
-def ingest_snapshot(req: IngestSnapshotRequest) -> Dict[str, Any]:
+def ingest_snapshot(req: IngestSnapshotRequest) -> Any:
     """Run IngestionOrchestrator with the warm BGE-M3 Embedder and hot-reload the active snapshot."""
+    from rag.ingestion.jobs.hs_graph_builder import HierarchyValidationError
     from rag.ingestion.jobs.ingestion_orchestrator import IngestionOrchestrator
 
     with _rag_lock:
@@ -979,11 +980,25 @@ def ingest_snapshot(req: IngestSnapshotRequest) -> Dict[str, Any]:
             staged_document_id=req.staged_document_id,
             snapshot_id=req.snapshot_id,
         )
-        result = IngestionOrchestrator.execute_job(
-            job_id=job_id,
-            activate_snapshot=req.activate_snapshot,
-            embedder=_runtime.get("embedder"),
-        )
+        try:
+            result = IngestionOrchestrator.execute_job(
+                job_id=job_id,
+                activate_snapshot=req.activate_snapshot,
+                embedder=_runtime.get("embedder"),
+            )
+        except HierarchyValidationError as exc:
+            report = exc.validation_report or {}
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "success": False,
+                    "job_id": job_id,
+                    "error_code": "HS_HIERARCHY_INVALID",
+                    "message": str(exc),
+                    "invalid_items": report.get("invalid_items", []),
+                    "summary": report,
+                },
+            )
         reload_info = _reload_runtime_locked() if req.activate_snapshot else None
         return {
             "success": True,

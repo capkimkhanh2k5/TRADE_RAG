@@ -5,6 +5,7 @@ Handles transactional outbox, BGE-M3 embedding, pgvector writing, Apache AGE syn
 import datetime
 import json
 import logging
+import re
 import uuid
 from typing import Any, Optional
 
@@ -17,6 +18,7 @@ from config.settings import ROOT
 from rag.embedding.bge_m3 import Embedder
 from rag.embedding.validation import validate_vectors
 from rag.graph.age_adapter import escape_cypher
+from rag.ingestion.jobs.hs_graph_builder import HierarchyValidationError, HSGraphBuilder
 from rag.utils.canonical_id import normalize_document_key
 from rag.utils.files import digest
 from rag.vectordb.postgres import connect, counts, ingest
@@ -129,7 +131,37 @@ class IngestionOrchestrator:
                 if not snap:
                     raise ValueError(f"Snapshot not found: {job['snapshot_id']}")
 
-                staged_records = snap["snapshot_data"]
+                staged_doc_row = conn.execute(
+                    "SELECT * FROM rag.staged_documents WHERE id = %s",
+                    (job["staged_document_id"],),
+                ).fetchone()
+
+                raw_snap_data = snap["snapshot_data"]
+                if isinstance(raw_snap_data, dict):
+                    staged_records = list(raw_snap_data.get("chunks") or [])
+                    staged_nodes = list(raw_snap_data.get("nodes") or [])
+                    doc_meta = dict(raw_snap_data.get("document") or {})
+                else:
+                    staged_records = list(raw_snap_data or [])
+                    staged_nodes = []
+                    doc_meta = {}
+
+                if staged_doc_row:
+                    sd = dict(staged_doc_row)
+                    doc_meta.setdefault("id", str(sd["id"]))
+                    doc_meta.setdefault("filename", sd.get("filename"))
+                    doc_meta.setdefault("file_sha256", str(sd.get("file_sha256") or "").strip())
+                    doc_meta.setdefault("document_type", sd.get("document_type"))
+                    doc_meta.setdefault("document_no", sd.get("document_no"))
+                    doc_meta.setdefault("title", (sd.get("metadata") or {}).get("title"))
+
+                # Backward-compatible recovery of staged_nodes for v1 snapshots
+                if not staged_nodes:
+                    db_nodes = conn.execute(
+                        "SELECT * FROM rag.staged_nodes WHERE document_id = %s ORDER BY node_order ASC",
+                        (job["staged_document_id"],),
+                    ).fetchall()
+                    staged_nodes = [_clean_row(dict(n)) for n in db_nodes]
 
                 # 2. Fetch current active snapshot to build cumulative records
                 active = conn.execute("SELECT snapshot, profile FROM rag.active").fetchone()
@@ -163,85 +195,57 @@ class IngestionOrchestrator:
                         ).fetchall()
                     ]
 
-            # 3. Format staged chunks into official canonical records
-            new_records: list[dict] = []
-            new_nodes: list[dict] = []
-            new_edges: list[dict] = []
+            # 3. Format staged chunks & AST nodes into official canonical records + Graph
+            built = HSGraphBuilder.build_records_and_graph(
+                staged_chunks=staged_records,
+                staged_nodes=staged_nodes,
+                document_meta=doc_meta,
+                existing_nodes_for_refs=existing_nodes,
+            )
+            new_records: list[dict] = built["records"]
+            new_nodes: list[dict] = built["nodes"]
+            new_edges: list[dict] = built["edges"]
+            is_hs_doc: bool = bool(built["is_hs"])
 
-            for r in staged_records:
-                raw_id = str(r["id"])
-                # Strip UUID prefix if present: e.g. "3b544f65-...:legal:tt85_2026:art_1" -> "legal:tt85_2026:art_1"
-                if ":" in raw_id:
-                    pfx, rest = raw_id.split(":", 1)
-                    record_id = rest if len(pfx) == 36 and "-" in pfx else raw_id
-                else:
-                    record_id = raw_id
-
-                node_id = r["node_id"]
-                loc = r.get("source_location") or {}
-                meta = r.get("metadata") or {}
-                raw_doc_no = meta.get("document_no") or r.get("metadata", {}).get("document_no")
-                dataset_slug = normalize_document_key(raw_doc_no, default_fallback="docx_staged")
-
-                rec = {
-                    "id": record_id,
-                    "dataset": dataset_slug,
-                    "role": r["role"],
-                    "code": r.get("code"),
-                    "level": r.get("level"),
-                    "chapter": r.get("code", "")[:2] if (r.get("level") == 8 and r.get("code")) else None,
-                    "heading": r.get("code", "")[:4] if (r.get("level") == 8 and r.get("code")) else None,
-                    "source_text": r["source_text"],
-                    "embedding_text": r["embedding_text"],
-                    "lexical_text": r["embedding_text"],
-                    "metadata": {**meta, "document_key": dataset_slug},
-                    "locator": loc,
-                    "effective_from": meta.get("effective_from"),
-                    "effective_to": meta.get("effective_to"),
-                    "namespace": r["namespace"],
-                    "chunk_type": r["chunk_type"],
-                    "section": meta.get("section"),
-                    "hs6": r.get("code", "")[:6] if (r.get("level") == 8 and r.get("code")) else None,
-                    "ahtn8": r.get("code") if r.get("level") == 8 else None,
-                    "source": loc,
-                    "legal_status": meta.get("legal_status", "VALID"),
-                    "input_hash": digest(r["embedding_text"]),
-                }
-                new_records.append(rec)
-
-                # Node for graph
-                new_nodes.append(
-                    {
-                        "id": record_id,
-                        "metadata": {
-                            "type": r["chunk_type"],
-                            "code": r.get("code"),
-                            "label": r.get("code") or r.get("breadcrumb", "")[-40:],
-                            "description": r["source_text"][:200],
-                            "document_key": dataset_slug,
-                            **meta,
-                        },
-                    }
-                )
-
-            # Idempotency / Document Scope Replacement:
-            # Purge existing chunks and nodes that belong to the documents being replaced
+            # Idempotency / Document & Chapter Scope Replacement:
+            staged_doc_id = str(job["staged_document_id"])
             target_datasets = {r["dataset"] for r in new_records if r.get("dataset")}
+            new_record_ids = {r["id"] for r in new_records}
+            new_node_ids = {n["id"] for n in new_nodes}
+            target_chapters = {r["chapter"] for r in new_records if r.get("chapter")}
+
+            purged_existing_chunks = []
+            purged_chunk_ids: set[str] = set()
             target_prefixes = {
                 ":".join(r["id"].split(":", 2)[:2]) + ":"
                 for r in new_records
                 if r.get("id") and r["id"].count(":") >= 2
             }
 
-            purged_existing_chunks = []
             for c in existing_chunks:
                 c_dataset = c.get("dataset")
                 c_id = c.get("id", "")
-                if c_dataset in target_datasets:
-                    continue
-                if any(c_id.startswith(pfx) for pfx in target_prefixes):
-                    continue
-                purged_existing_chunks.append(c)
+                c_meta = c.get("metadata") or {}
+                c_staged_doc_id = c_meta.get("staged_document_id")
+
+                if is_hs_doc and target_chapters:
+                    should_purge = (
+                        c_id in new_record_ids
+                        or (staged_doc_id and c_staged_doc_id == staged_doc_id)
+                        or (c_dataset in target_datasets and c.get("chapter") in target_chapters)
+                    )
+                else:
+                    should_purge = (
+                        c_id in new_record_ids
+                        or (staged_doc_id and c_staged_doc_id == staged_doc_id)
+                        or (c_dataset in target_datasets)
+                        or any(c_id.startswith(pfx) for pfx in target_prefixes)
+                    )
+
+                if should_purge:
+                    purged_chunk_ids.add(c_id)
+                else:
+                    purged_existing_chunks.append(c)
 
             combined_by_id = {c["id"]: c for c in purged_existing_chunks}
             for rec in new_records:
@@ -255,21 +259,110 @@ class IngestionOrchestrator:
                 if "lexical_text" not in c:
                     c["lexical_text"] = c.get("embedding_text") or c.get("source_text") or ""
 
-            # Combined graph nodes with replacement
+            # Combined graph nodes with scoped replacement
             purged_existing_nodes = []
             for n in existing_nodes:
                 n_id = n.get("id", "")
-                if any(n_id.startswith(pfx) for pfx in target_prefixes):
-                    continue
-                purged_existing_nodes.append(n)
+                n_md = n.get("metadata") or {}
+                n_doc_key = n_md.get("document_key")
+                n_chap = n_md.get("chapter")
+                n_type = n_md.get("type")
+                n_staged_doc_id = n_md.get("staged_document_id")
+
+                if is_hs_doc and target_chapters:
+                    should_purge_node = (
+                        n_id in new_node_ids
+                        or n_id in purged_chunk_ids
+                        or (staged_doc_id and n_staged_doc_id == staged_doc_id)
+                        or (
+                            n_doc_key in target_datasets
+                            and n_chap in target_chapters
+                            and n_type != "section"
+                        )
+                    )
+                else:
+                    should_purge_node = (
+                        n_id in new_node_ids
+                        or n_id in purged_chunk_ids
+                        or (staged_doc_id and n_staged_doc_id == staged_doc_id)
+                        or (n_doc_key in target_datasets)
+                        or any(n_id.startswith(pfx) for pfx in target_prefixes)
+                    )
+
+                if not should_purge_node:
+                    purged_existing_nodes.append(n)
+
+            purged_node_ids = {n["id"] for n in existing_nodes} - {
+                n["id"] for n in purged_existing_nodes
+            }
 
             nodes_by_id = {n["id"]: n for n in purged_existing_nodes}
             for n in new_nodes:
                 nodes_by_id[n["id"]] = n
             combined_nodes = list(nodes_by_id.values())
 
-            # Edges
-            combined_edges = list(existing_edges)
+            # Combined graph edges with idempotent edge purge & dedup
+            valid_node_ids = set(nodes_by_id.keys())
+            new_edge_keys = {(e["source"], e["relation"], e["target"]) for e in new_edges}
+            edge_map: dict[tuple[str, str, str], dict] = {}
+            for e in existing_edges:
+                src, rel, tgt = e.get("source"), e.get("relation"), e.get("target")
+                if not src or not tgt or not rel:
+                    continue
+                if src in purged_node_ids or tgt in purged_node_ids:
+                    continue
+                if src not in valid_node_ids or tgt not in valid_node_ids:
+                    continue
+                key = (src, rel, tgt)
+                if key not in new_edge_keys and key not in edge_map:
+                    edge_map[key] = e
+
+            for e in new_edges:
+                src, rel, tgt = e["source"], e["relation"], e["target"]
+                if src in valid_node_ids and tgt in valid_node_ids and src != tgt:
+                    edge_map[(src, rel, tgt)] = e
+
+            combined_edges = list(edge_map.values())
+
+            # Hard Verification Gate (Fail-Fast BEFORE Embedding & Publication)
+            hierarchy_report: Optional[dict[str, Any]] = None
+            if is_hs_doc:
+                hierarchy_report = HSGraphBuilder.verify_hs_hierarchy(
+                    staged_chunks=new_records,
+                    staged_nodes=staged_nodes,
+                    document_meta=doc_meta,
+                    combined_records=combined_chunks,
+                    combined_nodes=combined_nodes,
+                    combined_edges=combined_edges,
+                )
+                if not hierarchy_report["valid"]:
+                    with connect() as conn, conn.transaction():
+                        conn.execute(
+                            """
+                            UPDATE rag.ingestion_jobs
+                            SET status = 'FAILED',
+                                stage = 'HIERARCHY_VERIFY',
+                                error_code = 'HS_HIERARCHY_INVALID',
+                                error_message = %s,
+                                finished_at = clock_timestamp()
+                            WHERE id = %s
+                            """,
+                            (json.dumps(hierarchy_report, ensure_ascii=False), job_id),
+                        )
+                        conn.execute(
+                            """
+                            UPDATE rag.staged_documents
+                            SET status = 'IN_REVIEW',
+                                metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('hierarchy_validation', %s::jsonb)
+                            WHERE id = %s
+                            """,
+                            (Jsonb(hierarchy_report), job["staged_document_id"]),
+                        )
+                    failed_codes = [item["code"] for item in hierarchy_report["invalid_items"][:10]]
+                    raise HierarchyValidationError(
+                        f"Publish blocked: HS hierarchy verification failed for {hierarchy_report['invalid_hs8']} entries ({', '.join(failed_codes)}).",
+                        hierarchy_report,
+                    )
 
             # Compute new snapshot ID
             snapshot_manifest = {
@@ -411,7 +504,12 @@ class IngestionOrchestrator:
                     "UPDATE rag.ingestion_jobs SET stage = 'GRAPH_SYNC' WHERE id = %s",
                     (job_id,),
                 )
-                cls._sync_age_graph(conn, new_nodes, new_edges)
+                age_sync_stats = cls._sync_age_graph(
+                    conn,
+                    new_nodes,
+                    new_edges,
+                    purged_node_ids=purged_node_ids,
+                )
 
             # 7. Verification stage
             with connect() as conn:
@@ -480,15 +578,32 @@ class IngestionOrchestrator:
                     (job_id,),
                 )
 
-            logger.info("Ingestion Job %s completed successfully. Published snapshot: %s", job_id, new_snapshot_id)
+            logger.info(
+                "Ingestion Job %s completed successfully. Published snapshot: %s | new_nodes=%d | new_edges=%d | age=%s",
+                job_id,
+                new_snapshot_id,
+                len(new_nodes),
+                len(new_edges),
+                age_sync_stats,
+            )
             return {
                 "job_id": job_id,
                 "status": "COMPLETED",
                 "new_snapshot_id": new_snapshot_id,
                 "total_active_chunks": len(combined_chunks),
                 "counts": verified_counts,
+                "graph_stats": {
+                    "new_nodes": len(new_nodes),
+                    "new_edges": len(new_edges),
+                    "purged_nodes": len(purged_node_ids),
+                    **age_sync_stats,
+                },
+                "hierarchy_verification": hierarchy_report,
             }
 
+        except HierarchyValidationError:
+            logger.warning("Ingestion Job %s blocked by HS Hierarchy Verification Gate", job_id)
+            raise
         except Exception as exc:
             logger.exception("Ingestion Job %s failed: %s", job_id, exc)
             with connect() as conn:
@@ -502,36 +617,166 @@ class IngestionOrchestrator:
                 )
             raise
 
+    @staticmethod
+    def _cypher_str(value: Any) -> str:
+        return escape_cypher(value).replace("$$", "$ $")
+
     @classmethod
     def _sync_age_graph(
         cls,
         conn: psycopg.Connection,
         new_nodes: list[dict],
         new_edges: list[dict],
-    ) -> None:
-        """Appends new vertices and edges into Apache AGE graph."""
-        if not new_nodes:
-            return
+        *,
+        purged_node_ids: set[str] | None = None,
+    ) -> dict[str, int]:
+        """Synchronize vertices (typed labels) and typed edges into Apache AGE graph."""
+        if not new_nodes and not new_edges and not purged_node_ids:
+            return {"age_nodes_synced": 0, "age_edges_synced": 0, "age_nodes_purged": 0}
+
+        allowed_labels = {
+            "Section",
+            "Chapter",
+            "Heading",
+            "Subheading",
+            "TariffNode",
+            "BranchContext",
+            "LegalNote",
+            "LegalDocument",
+            "LegalArticle",
+        }
+        new_node_ids = {n["id"] for n in new_nodes}
+        stale_delete_ids = sorted((purged_node_ids or set()) - new_node_ids)
+
+        nodes_synced = 0
+        edges_synced = 0
+        nodes_purged = 0
 
         with conn.transaction():
             conn.execute("LOAD 'age';")
             conn.execute("SET search_path = ag_catalog, '$user', public;")
 
+            # 1. Remove genuinely deleted stale vertices (preserving edges to unrelated chapters)
+            for stale_id in stale_delete_ids:
+                sid_esc = cls._cypher_str(stale_id)
+                with conn.transaction():
+                    conn.execute(
+                        f"SELECT * FROM cypher('customs_tariff_graph', $$ MATCH (v {{id: '{sid_esc}'}}) DETACH DELETE v $$) as (v agtype);"
+                    )
+                    nodes_purged += 1
+
+            # 1b. Ensure required vertex labels exist
+            existing_labels = {
+                r["name"]
+                for r in conn.execute(
+                    """
+                    SELECT name FROM ag_catalog.ag_label
+                    WHERE graph = (SELECT graphid FROM ag_catalog.ag_graph WHERE name = 'customs_tariff_graph')
+                    """
+                ).fetchall()
+            }
             for n in new_nodes:
-                nid = escape_cypher(n["id"])
-                lbl = escape_cypher(n["metadata"].get("label", nid))
-                typ = escape_cypher(n["metadata"].get("type", "item"))
-                code = escape_cypher(n["metadata"].get("code", ""))
-                desc = escape_cypher(str(n["metadata"].get("description", ""))[:200])
+                raw_lbl = str((n.get("metadata") or {}).get("age_label") or "TariffNode")
+                vlabel = raw_lbl if raw_lbl in allowed_labels else "TariffNode"
+                if vlabel not in existing_labels:
+                    conn.execute("SELECT ag_catalog.create_vlabel('customs_tariff_graph', %s);", (vlabel,))
+                    existing_labels.add(vlabel)
+
+            # 2. Ensure global root exists (avoid ON CREATE SET unsupported by AGE Cypher)
+            if "TariffRoot" not in existing_labels:
+                conn.execute("SELECT ag_catalog.create_vlabel('customs_tariff_graph', 'TariffRoot');")
+                existing_labels.add("TariffRoot")
+            has_root = conn.execute(
+                "SELECT * FROM cypher('customs_tariff_graph', $$ MATCH (r:TariffRoot {id: 'ROOT_CUSTOMS_TARIFF'}) RETURN r $$) as (r agtype);"
+            ).fetchone()
+            if not has_root:
+                conn.execute(
+                    """
+                    SELECT * FROM cypher('customs_tariff_graph', $$
+                        CREATE (r:TariffRoot {id: 'ROOT_CUSTOMS_TARIFF', type: 'root', label: 'Danh mục Biểu thuế Hải quan'})
+                        RETURN r
+                    $$) as (r agtype);
+                    """
+                )
+
+            # 3. Merge vertices with proper AGE label & rich metadata attributes
+            top_root_targets: list[str] = []
+            for n in new_nodes:
+                md = n.get("metadata") or {}
+                raw_label = str(md.get("age_label") or "TariffNode")
+                vlabel = raw_label if raw_label in allowed_labels else "TariffNode"
+
+                nid = cls._cypher_str(n["id"])
+                lbl = cls._cypher_str(md.get("label") or n["id"])
+                typ = cls._cypher_str(md.get("type") or "item")
+                code = cls._cypher_str(md.get("code") or "")
+                chap = cls._cypher_str(md.get("chapter") or "")
+                sec = cls._cypher_str(md.get("section") or "")
+                doc_key = cls._cypher_str(md.get("document_key") or "")
+                desc = cls._cypher_str(str(md.get("description") or "")[:200])
+                lvl = md.get("level")
+                lvl_clause = f", v.level = {int(lvl)}" if isinstance(lvl, int) else ""
 
                 cypher = f"""
                 SELECT * FROM cypher('customs_tariff_graph', $$
-                    MERGE (v:TariffNode {{id: '{nid}'}})
-                    ON CREATE SET v.label = '{lbl}', v.type = '{typ}', v.code = '{code}', v.description = '{desc}'
+                    MERGE (v:{vlabel} {{id: '{nid}'}})
+                    SET v.label = '{lbl}',
+                        v.type = '{typ}',
+                        v.code = '{code}',
+                        v.chapter = '{chap}',
+                        v.section = '{sec}',
+                        v.document_key = '{doc_key}',
+                        v.description = '{desc}'{lvl_clause}
                     RETURN v
                 $$) as (v agtype);
                 """
-                try:
-                    conn.execute(cypher)
-                except Exception as e:
-                    logger.debug("AGE node sync skipped or failed for %s: %s", nid, e)
+                conn.execute(cypher)
+                nodes_synced += 1
+                if vlabel in ("Section", "LegalDocument"):
+                    top_root_targets.append(n["id"])
+
+            # 4. Attach top-level Section / LegalDocument vertices to ROOT_CUSTOMS_TARIFF
+            if "CONTAINS" not in existing_labels:
+                conn.execute("SELECT ag_catalog.create_elabel('customs_tariff_graph', 'CONTAINS');")
+                existing_labels.add("CONTAINS")
+            for top_id in top_root_targets:
+                tid_esc = cls._cypher_str(top_id)
+                conn.execute(
+                    f"""
+                    SELECT * FROM cypher('customs_tariff_graph', $$
+                        MATCH (r:TariffRoot {{id: 'ROOT_CUSTOMS_TARIFF'}}), (s {{id: '{tid_esc}'}})
+                        MERGE (r)-[e:CONTAINS]->(s)
+                        RETURN e
+                    $$) as (e agtype);
+                    """
+                )
+
+            # 5. Merge all typed graph edges
+            for e in new_edges:
+                src = cls._cypher_str(e["source"])
+                tgt = cls._cypher_str(e["target"])
+                rel = re.sub(r"[^A-Z0-9_]", "_", str(e.get("relation") or "").upper()).strip("_")
+                if not rel or rel[0].isdigit():
+                    rel = "RELATED_TO"
+                if rel not in existing_labels:
+                    conn.execute("SELECT ag_catalog.create_elabel('customs_tariff_graph', %s);", (rel,))
+                    existing_labels.add(rel)
+                eid = cls._cypher_str(e.get("id") or "")
+                doc_key = cls._cypher_str((e.get("metadata") or {}).get("document_key") or "")
+
+                cypher_edge = f"""
+                SELECT * FROM cypher('customs_tariff_graph', $$
+                    MATCH (a {{id: '{src}'}}), (b {{id: '{tgt}'}})
+                    MERGE (a)-[r:{rel}]->(b)
+                    SET r.id = '{eid}', r.document_key = '{doc_key}'
+                    RETURN r
+                $$) as (r agtype);
+                """
+                conn.execute(cypher_edge)
+                edges_synced += 1
+
+        return {
+            "age_nodes_synced": nodes_synced,
+            "age_edges_synced": edges_synced,
+            "age_nodes_purged": nodes_purged,
+        }
