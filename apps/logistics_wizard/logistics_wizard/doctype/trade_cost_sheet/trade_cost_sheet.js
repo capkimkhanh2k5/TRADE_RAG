@@ -50,8 +50,12 @@
                                 args:{invoice_text:vals.invoice_text,cost_sheet_name:frm.doc.name,default_currency:frm.doc.currency||'USD'},
                                 callback(r){
                                     const res=r&&r.message;
+                                    const notifyLabel='Bóc tách hóa đơn '+frm.doc.name;
                                     if(!res||!res.ok||!(res.items||[]).length){
                                         $preview.html('<div class="alert alert-danger" style="margin-top:8px;">'+frappe.utils.escape_html((res&&res.error)||'Không bóc tách được dòng chi phí.')+'</div>');
+                                        if(mgr && mgr.notifyReady && (!d.$wrapper || !d.$wrapper.is(':visible'))){
+                                            mgr.notifyReady(sessionKey, notifyLabel, {isError:true, indicator:'red'});
+                                        }
                                         return;
                                     }
                                     const esc=v=>frappe.utils.escape_html(String(v==null?'':v));
@@ -85,6 +89,9 @@
                                         d.hide();
                                         frappe.show_alert({message:`Đã thêm ${added} dòng chi phí bản nháp. Vui lòng kiểm tra và Lưu.`,indicator:'blue'});
                                     });
+                                    if(mgr && mgr.notifyReady && (!d.$wrapper || !d.$wrapper.is(':visible'))){
+                                        mgr.notifyReady(sessionKey, notifyLabel);
+                                    }
                                 }
                             });
                         }

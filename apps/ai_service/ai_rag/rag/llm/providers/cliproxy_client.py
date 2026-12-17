@@ -119,14 +119,25 @@ class CLIProxyClient:
     def models(self) -> list[dict]:
         return sorted(self._request("/models")["data"], key=lambda row: row["id"])
 
-    def complete(self, messages: list[dict], schema: dict, *, model: str | None = None) -> dict:
+    def complete(
+        self,
+        messages: list[dict],
+        schema: dict,
+        *,
+        model: str | None = None,
+        reasoning_effort: str | None = None,
+    ) -> dict:
         requested = model or self.config.model
         output_limit = self.config.max_output_tokens
         if output_limit is None and get_model_limits(requested) is None:
             output_limit = 8192
         budget = check_request_budget(messages, schema, requested, output_limit)
-        if self.config.aux_model and requested == self.config.aux_model:
+        if reasoning_effort and reasoning_effort.strip():
+            effort = reasoning_effort.strip()
+        elif self.config.aux_model and requested == self.config.aux_model:
             effort = self.config.aux_reasoning_effort
+        elif self.config.review_model and requested == self.config.review_model:
+            effort = self.config.review_reasoning_effort
         elif requested == self.config.fallback_model:
             effort = self.config.fallback_reasoning_effort
         else:

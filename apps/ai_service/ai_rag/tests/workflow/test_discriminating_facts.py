@@ -125,6 +125,197 @@ def test_clarifications_keep_distinct_attributes_from_the_same_source():
     assert merge_followups(questions) == questions
 
 
+def test_clarifications_merge_semantically_equivalent_questions_without_shared_ids():
+    from rag.llm.evidence.evidence import merge_followups
+
+    q1 = {
+        "attribute": "dạng nhập khẩu",
+        "question": "Xe ô tô VinFast VF 9 được nhập khẩu ở dạng linh kiện rời đồng bộ (CKD) hay dạng nguyên chiếc/loại khác?",
+        "condition_ids": ["S6"],
+        "source_ids": ["source-ckd"],
+    }
+    q2 = {
+        "attribute": "trạng thái lắp ráp",
+        "question": "Xe ô tô con VinFast VF 9 dự kiến nhập khẩu ở trạng thái nguyên chiếc (đã lắp ráp hoàn chỉnh) hay ở dạng bộ linh kiện rời chưa lắp ráp (CKD)?",
+        "condition_ids": ["S8"],
+        "source_ids": ["source-cbu"],
+    }
+    merged_with_anchor = merge_followups([q1, q2], item_anchor="xe ô tô con VinFast VF 9")
+    assert len(merged_with_anchor) == 1
+    assert merged_with_anchor[0]["condition_ids"] == ["S6", "S8"]
+    assert merged_with_anchor[0]["source_ids"] == ["source-ckd", "source-cbu"]
+
+    merged_without_anchor = merge_followups([q1, q2])
+    assert len(merged_without_anchor) == 1
+
+
+@pytest.mark.parametrize(
+    "q1,q2",
+    [
+        (
+            {
+                "attribute": "công nghệ cán",
+                "question": "Thép không gỉ 304 được cán nóng hay cán nguội?",
+                "condition_ids": ["C1"],
+            },
+            {
+                "attribute": "quy trình cán",
+                "question": "Sản phẩm thép không gỉ 304 dự kiến nhập khẩu ở dạng cán nguội hay cán nóng?",
+                "condition_ids": ["C2"],
+            },
+        ),
+        (
+            {
+                "attribute": "loại vải",
+                "question": "Áo sơ mi nam được may từ vải dệt thoi hay dệt kim?",
+                "condition_ids": ["C1"],
+            },
+            {
+                "attribute": "cấu trúc dệt",
+                "question": "Vui lòng xác nhận áo sơ mi nam làm từ dệt kim hay dệt thoi?",
+                "condition_ids": ["C2"],
+            },
+        ),
+        (
+            {
+                "attribute": "ngưỡng tải trọng",
+                "question": "Xe ô tô con VinFast VF 9 có tổng trọng lượng có tải > 5 tấn không?",
+                "condition_ids": ["W1"],
+            },
+            {
+                "attribute": "tải trọng thiết kế",
+                "question": "Tổng trọng lượng có tải (GVW) của xe ô tô con VinFast VF 9 có vượt quá 5 tấn không?",
+                "condition_ids": ["W2"],
+            },
+        ),
+    ],
+)
+def test_clarifications_merge_equivalent_questions_across_domains(q1, q2):
+    from rag.llm.evidence.evidence import merge_followups
+
+    assert len(merge_followups([q1, q2])) == 1
+
+
+@pytest.mark.parametrize(
+    "anchor,q1,q2",
+    [
+        (
+            "xe ô tô con VinFast VF 9",
+            {
+                "attribute": "dạng nhập khẩu",
+                "question": "Xe ô tô con VinFast VF 9 nhập khẩu nguyên chiếc hay dạng CKD?",
+                "condition_ids": ["S1"],
+            },
+            {
+                "attribute": "tải trọng",
+                "question": "Xe ô tô con VinFast VF 9 có tổng trọng lượng có tải toàn bộ vượt quá 5 tấn không?",
+                "condition_ids": ["S2"],
+            },
+        ),
+        (
+            "Thép không gỉ 304",
+            {
+                "attribute": "quy trình cán",
+                "question": "Thép không gỉ 304 được cán nóng hay cán nguội?",
+                "condition_ids": ["C1"],
+            },
+            {
+                "attribute": "độ dày",
+                "question": "Thép không gỉ 304 có độ dày bao nhiêu mm?",
+                "condition_ids": ["C2"],
+            },
+        ),
+        (
+            "Động cơ điện",
+            {
+                "attribute": "điện áp",
+                "question": "Động cơ điện hoạt động ở điện áp bao nhiêu V?",
+                "condition_ids": ["E1"],
+            },
+            {
+                "attribute": "dòng điện",
+                "question": "Động cơ điện có cường độ dòng điện định mức bao nhiêu A?",
+                "condition_ids": ["E2"],
+            },
+        ),
+        (
+            "Xe gắn máy",
+            {
+                "attribute": "công suất",
+                "question": "Xe gắn máy có công suất động cơ là bao nhiêu kW?",
+                "condition_ids": ["P1"],
+            },
+            {
+                "attribute": "dung tích",
+                "question": "Xe gắn máy có dung tích xi lanh là bao nhiêu cc?",
+                "condition_ids": ["P2"],
+            },
+        ),
+    ],
+)
+def test_clarifications_do_not_merge_distinct_attributes_or_units(anchor, q1, q2):
+    from rag.llm.evidence.evidence import merge_followups
+
+    assert len(merge_followups([q1, q2], item_anchor=anchor)) == 2
+    assert len(merge_followups([q1, q2])) == 2
+
+
+def test_review_model_routes_product_review_to_low_and_escalates_on_repair(monkeypatch):
+    import json
+    from config.settings import CLIProxyConfig
+    from rag.llm.generation.task_generation import TaskRun
+    from rag.llm.providers.client import RAGClient
+
+    cfg = CLIProxyConfig(
+        api_key="fixture-key",
+        model="gemini-4-hydrogen-medium",
+        reasoning_effort="medium",
+        review_model="gemini-4-hydrogen-low",
+        review_reasoning_effort="low",
+        fallback_model="gemini-3.5-flash-lite",
+        fallback_reasoning_effort="low",
+    )
+    client = RAGClient(cfg, allow_fallback=True)
+    assert client.fallback is None
+    assert client.review_model == "gemini-4-hydrogen-low"
+
+    sent_payloads = []
+
+    def fake_request(_path, payload):
+        sent_payloads.append(payload)
+        attempt_idx = len(sent_payloads)
+        content = (
+            json.dumps({"bad": True})
+            if attempt_idx == 1
+            else json.dumps({"ok": True})
+        )
+        return {
+            "model": payload["model"],
+            "choices": [{"message": {"content": content}, "finish_reason": "stop"}],
+        }
+
+    monkeypatch.setattr(client.primary, "_request", fake_request)
+
+    def checker(payload):
+        if payload.get("ok"):
+            return payload, []
+        return None, ["Cần kiểm tra lại với mức cao hơn."]
+
+    run = TaskRun(client, client.config.model, True, 6)
+    payload, decoded, errors = run.request(
+        [{"role": "user", "content": "Review candidate"}],
+        {"type": "object", "properties": {"ok": {"type": "boolean"}}},
+        checker,
+        "product_review",
+    )
+    assert not errors and payload == {"ok": True} and decoded == {"ok": True}
+    assert [(p["model"], p["reasoning_effort"]) for p in sent_payloads] == [
+        ("gemini-4-hydrogen-low", "low"),
+        ("gemini-4-hydrogen-medium", "medium"),
+    ]
+    assert run.model == "gemini-4-hydrogen-medium"
+
+
 def test_quote_normalization_does_not_attach_unrelated_user_facts_or_sources():
     from rag.llm.generation.task_generation import _canonical_quotes
 

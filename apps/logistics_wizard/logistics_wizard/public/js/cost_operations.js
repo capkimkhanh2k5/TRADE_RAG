@@ -61,8 +61,12 @@
                         type:'POST',
                         callback(r){
                             const res=r&&r.message;
+                            const notifyLabel='Bóc tách hóa đơn'+(sheetName?(' '+sheetName):(caseId?(' '+caseId):''));
                             if(!res||res.ok===false){
                                 $wrap.html('<div class="alert alert-danger" style="margin-top:8px;">'+esc((res&&res.error)||'Không thể bóc tách hóa đơn.')+'</div>');
+                                if(mgr && mgr.notifyReady && (!dialog.$wrapper || !dialog.$wrapper.is(':visible'))){
+                                    mgr.notifyReady(sessionKey, notifyLabel, {isError:true, indicator:'red'});
+                                }
                                 return;
                             }
                             const items=res.items||[];
@@ -119,6 +123,9 @@
                                     error(){applyBtn.prop('disabled',false);}
                                 });
                             });
+                            if(mgr && mgr.notifyReady && (!dialog.$wrapper || !dialog.$wrapper.is(':visible'))){
+                                mgr.notifyReady(sessionKey, notifyLabel);
+                            }
                         }
                     });
                 }

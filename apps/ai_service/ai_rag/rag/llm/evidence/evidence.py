@@ -162,8 +162,177 @@ def unique_clarifications(items: list[dict]) -> list[dict]:
 
 
 
-def merge_followups(items: list[dict]) -> list[dict]:
-    """Merge questions for one product by attribute or verified predicate identity."""
+_FOLLOWUP_BOILERPLATE_PHRASES = (
+    "vui long",
+    "cho biet",
+    "xac nhan",
+    "du kien",
+    "nhap khau",
+    "xuat khau",
+    "trang thai",
+    "san pham",
+    "mat hang",
+    "hang hoa",
+    "bao nhieu",
+    "nhu the nao",
+    "hay khong",
+    "co phai",
+    "loai khac",
+    "hoan chinh",
+    "bo sung",
+    "cung cap",
+    "thong tin",
+    "du lieu",
+    "thong so",
+    "theo thiet ke",
+    "theo tai lieu",
+    "please confirm",
+    "expected to be",
+    "intended for",
+)
+_BOILERPLATE_RE = re.compile(
+    r"\b(?:" + "|".join(re.escape(p) for p in sorted(_FOLLOWUP_BOILERPLATE_PHRASES, key=len, reverse=True)) + r")\b"
+)
+_FOLLOWUP_STOPWORDS = frozenset(
+    {
+        "la", "gi", "co", "khong", "hay", "hoac", "duoc", "cua", "va", "o",
+        "dang", "nay", "loai", "khac", "trong", "tu", "den", "voi", "de",
+        "khi", "da", "chua", "se", "can", "bo", "theo", "cac", "mot",
+        "nhung", "cho", "ve", "tren", "duoi", "tai", "bang", "the", "nao",
+        "nhu", "hang",
+        "is", "are", "was", "were", "be", "or", "and", "of", "a", "an",
+        "to", "for", "in", "on", "by", "with", "as", "at", "from",
+        "what", "which", "whether", "does", "do", "this", "that",
+        "imported", "exported", "product", "item", "goods",
+    }
+)
+_PREDICATE_MARKER_RE = re.compile(
+    r"\b(?:du kien|co phai|dung de|su dung|hoat dong|thuoc|duoc|nhap khau|xuat khau|"
+    r"co|la|is|are|was|were|has|have|uses|imported|exported)\b"
+)
+_ENTITY_OWNER_RE = re.compile(r"\b(?:cua|of)\b")
+_UNIT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "power",
+        re.compile(r"\b(?:kw|mw|hp|watt|watts|cong suat|ma luc)\b|\(\s*w\s*\)|\b\d+(?:[.,]\d+)?\s*w\b"),
+    ),
+    (
+        "voltage",
+        re.compile(r"\b(?:kv|volt|volts|dien ap|hieu dien the)\b|\(\s*[mk]?v\s*\)|\b\d+(?:[.,]\d+)?\s*[mk]?v\b|\bbao nhieu\s+v\b"),
+    ),
+    (
+        "current",
+        re.compile(r"\b(?:amp|amps|ampe|cuong do dong dien|dong dien)\b|\(\s*[mk]?a\s*\)|\b\d+(?:[.,]\d+)?\s*[mk]?a\b|\bbao nhieu\s+a\b"),
+    ),
+    ("displacement", re.compile(r"\b(?:cc|cm3|xi lanh|dung tich)\b")),
+    (
+        "mass",
+        re.compile(r"\b(?:kg|kilogram|gram|trong luong|khoi luong|gvw)\b|\(\s*(?:tan|kg|g)\s*\)|\b\d+(?:[.,]\d+)?\s*(?:tan|kg|g)\b|\bbao nhieu\s+(?:tan|kg)\b"),
+    ),
+    (
+        "length",
+        re.compile(r"\b(?:mm|cm|km|chieu dai|chieu rong|chieu cao|chieu day|duong kinh|do day)\b|\(\s*m\s*\)|\b\d+(?:[.,]\d+)?\s*m\b"),
+    ),
+    (
+        "energy",
+        re.compile(r"\b(?:kwh|wh|mah|dung luong pin)\b|\(\s*ah\s*\)|\b\d+(?:[.,]\d+)?\s*ah\b"),
+    ),
+    ("temperature", re.compile(r"\b(?:nhiet do|do c|celsius|kelvin)\b|°\s*c\b")),
+    ("frequency", re.compile(r"\b(?:hz|khz|mhz|ghz|tan so)\b")),
+    ("speed", re.compile(r"\b(?:rpm|vong/phut|km/h|toc do)\b")),
+    ("percentage", re.compile(r"%|\b(?:phan tram|ham luong|ty le)\b")),
+)
+
+
+def _discriminating_tokens(text: str, excluded: set[str] | frozenset[str] = frozenset()) -> set[str]:
+    folded = _folded(_normalized(text))
+    cleaned = _BOILERPLATE_RE.sub(" ", folded)
+    tokens = re.findall(r"[a-z0-9]+", cleaned)
+    return {
+        tok
+        for tok in tokens
+        if tok not in _FOLLOWUP_STOPWORDS
+        and tok not in excluded
+        and (len(tok) > 1 or tok.isdigit())
+    }
+
+
+def _unit_dimensions(text: str) -> set[str]:
+    folded = _folded(_normalized(text))
+    return {dim for dim, pattern in _UNIT_PATTERNS if pattern.search(folded)}
+
+
+def _subject_entity_tokens(question: str, excluded: set[str] | frozenset[str]) -> set[str]:
+    folded = _folded(_normalized(question))
+    match = _PREDICATE_MARKER_RE.search(folded)
+    if not match:
+        return set()
+    subject = folded[: match.start()].strip()
+    if not subject:
+        return set()
+    owner_parts = _ENTITY_OWNER_RE.split(subject)
+    entity_phrase = owner_parts[-1] if len(owner_parts) > 1 else subject
+    return _discriminating_tokens(entity_phrase, excluded)
+
+
+def _overlap_coeff(a: set[str], b: set[str]) -> float:
+    if not a or not b:
+        return 0.0
+    return len(a & b) / min(len(a), len(b))
+
+
+def _dice_coeff(a: set[str], b: set[str]) -> float:
+    if not a or not b:
+        return 0.0
+    return (2 * len(a & b)) / (len(a) + len(b))
+
+
+def _semantically_equivalent_followup(
+    item: dict, existing: dict, anchor_tokens: set[str]
+) -> bool:
+    item_q, existing_q = item.get("question", ""), existing.get("question", "")
+    dims_a, dims_b = _unit_dimensions(item_q), _unit_dimensions(existing_q)
+    if dims_a and dims_b and dims_a.isdisjoint(dims_b):
+        return False
+
+    attr_a = _discriminating_tokens(item.get("attribute", ""), anchor_tokens)
+    attr_b = _discriminating_tokens(existing.get("attribute", ""), anchor_tokens)
+    if _overlap_coeff(attr_a, attr_b) >= 0.75:
+        return True
+
+    tok_a = _discriminating_tokens(item_q, anchor_tokens)
+    tok_b = _discriminating_tokens(existing_q, anchor_tokens)
+    if not tok_a or not tok_b:
+        return False
+
+    # Remove shared product/subject entity tokens so unrelated attributes of the same
+    # long product phrase do not inflate similarity even when item_anchor is omitted.
+    subj_a = _subject_entity_tokens(item_q, anchor_tokens)
+    subj_b = _subject_entity_tokens(existing_q, anchor_tokens)
+    shared_entity = subj_a & subj_b
+    if (
+        len(shared_entity) >= 2
+        and _overlap_coeff(subj_a, subj_b) >= 0.70
+        and len(tok_a - shared_entity) >= 2
+        and len(tok_b - shared_entity) >= 2
+    ):
+        tok_a = tok_a - shared_entity
+        tok_b = tok_b - shared_entity
+
+    shared = tok_a & tok_b
+    if len(shared) < 2:
+        return False
+    overlap = _overlap_coeff(tok_a, tok_b)
+    if overlap >= 0.65 and _dice_coeff(tok_a, tok_b) >= 0.55:
+        return True
+    shared_sources = set(item.get("source_ids", [])) & set(existing.get("source_ids", []))
+    return bool(shared_sources) and overlap >= 0.50
+
+
+def merge_followups(items: list[dict], *, item_anchor: str = "") -> list[dict]:
+    """Merge questions for one product by attribute, predicate identity, or semantic equivalence."""
+    anchor_head = re.split(r"[,;.(]", item_anchor or "", maxsplit=1)[0]
+    anchor_tokens = _discriminating_tokens(anchor_head) if anchor_head.strip() else set()
     result: list[dict] = []
     for item in items:
         question = item["question"].strip()
@@ -177,6 +346,7 @@ def merge_followups(items: list[dict]) -> list[dict]:
                 or condition_ids.intersection(existing.get("condition_ids", []))
                 or _folded(_normalized(question)).rstrip("?.")
                 == _folded(_normalized(existing["question"])).rstrip("?.")
+                or _semantically_equivalent_followup(item, existing, anchor_tokens)
             ):
                 for key in ("condition_ids", "source_ids", "evidence_ids"):
                     refs = [*existing.get(key, []), *item.get(key, [])]

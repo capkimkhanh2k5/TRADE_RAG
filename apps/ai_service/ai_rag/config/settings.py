@@ -135,6 +135,8 @@ class CLIProxyConfig:
     model: str = MODEL_PRESETS[DEFAULT_MODEL_PRESET].model
     aux_model: str = ""
     aux_reasoning_effort: str = "low"
+    review_model: str = ""
+    review_reasoning_effort: str = "low"
     fallback_model: str = "gemini-3.8-flash-tiered"
     fallback_reasoning_effort: str = "high"
     max_output_tokens: int | None = None
@@ -165,14 +167,15 @@ class CLIProxyConfig:
         if not self.fallback_model.strip() or self.fallback_model == self.model:
             raise ValueError("CLIProxyAPI fallback model must be nonempty and distinct")
         if any(
-            value not in {"low", "medium", "high", "high"}
+            value not in {"low", "medium", "high"}
             for value in (
                 self.reasoning_effort,
                 self.fallback_reasoning_effort,
                 self.aux_reasoning_effort,
+                self.review_reasoning_effort,
             )
         ):
-            raise ValueError("CLIPROXYAPI_REASONING_EFFORT must be low, medium, high or high")
+            raise ValueError("CLIPROXYAPI_REASONING_EFFORT must be low, medium or high")
         if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0:
             raise ValueError("CLIPROXYAPI_TIMEOUT_SECONDS must be finite and positive")
         if (
@@ -208,6 +211,10 @@ class CLIProxyConfig:
             aux_model=os.getenv("CLIPROXYAPI_AUX_MODEL", cls.aux_model).strip(),
             aux_reasoning_effort=os.getenv(
                 "CLIPROXYAPI_AUX_REASONING_EFFORT", cls.aux_reasoning_effort
+            ).strip(),
+            review_model=os.getenv("CLIPROXYAPI_REVIEW_MODEL", cls.review_model).strip(),
+            review_reasoning_effort=os.getenv(
+                "CLIPROXYAPI_REVIEW_REASONING_EFFORT", cls.review_reasoning_effort
             ).strip(),
             fallback_model=os.getenv("CLIPROXYAPI_FALLBACK_MODEL", cls.fallback_model).strip(),
             fallback_reasoning_effort=os.getenv(
