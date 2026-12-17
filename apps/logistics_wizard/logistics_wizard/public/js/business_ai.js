@@ -1,5 +1,5 @@
 /* Dùng Copilot hiện có; mọi hành động được backend xác minh lại khi bấm. */
-(function(root, frappe) {
+(function (root, frappe) {
     'use strict';
     const esc = v => frappe.utils.escape_html(String(v == null ? '' : v));
     const AI_SPARKLE_SVG = '<svg class="lw-ai-sparkle-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2Z"/><path d="M19.5 2L20.4 4.6L23 5.5L20.4 6.4L19.5 9L18.6 6.4L16 5.5L18.6 4.6L19.5 2Z" opacity="0.85"/></svg>';
@@ -60,7 +60,7 @@
                     inst._config.backdrop = 'static';
                     inst._config.keyboard = false;
                 } else if (typeof dialog.$wrapper.modal === 'function') {
-                    dialog.$wrapper.modal({backdrop: 'static', keyboard: false, show: false});
+                    dialog.$wrapper.modal({ backdrop: 'static', keyboard: false, show: false });
                 }
             }
             if (typeof dialog.get_close_btn === 'function') {
@@ -74,8 +74,8 @@
             const docPart = opts.docLabel ? ` · <span class="text-muted">${esc(opts.docLabel)}</span>` : '';
             $wrap.html(
                 `<div class="m46-ai-modal-head">` +
-                    `<div>${badgeHtml}${titleSub}${docPart}</div>` +
-                    `<span class="tc-badge-soft">Đang phân tích…</span>` +
+                `<div>${badgeHtml}${titleSub}${docPart}</div>` +
+                `<span class="tc-badge-soft">Đang phân tích…</span>` +
                 `</div>` +
                 `<div class="m46-ai-section"><div class="text-muted"><i class="fa fa-spinner fa-spin"></i> ${esc(opts.loadingMessage || 'AI đang phân tích dữ liệu…')}</div></div>`
             );
@@ -112,7 +112,7 @@
         function buildDialog(opts) {
             const fields = Array.isArray(opts.fields) && opts.fields.length
                 ? opts.fields
-                : [{fieldname: 'ai_body', fieldtype: 'HTML'}];
+                : [{ fieldname: 'ai_body', fieldtype: 'HTML' }];
             const dialogOpts = {
                 title: opts.title,
                 size: opts.size || 'large',
@@ -147,7 +147,7 @@
                     enforceStaticBackdrop(rebuilt);
                     existing.dialog = rebuilt;
                     const $w = rebuilt.fields_dict[htmlField].$wrapper;
-                    const rerunFn = () => runOrReopen({...opts, forceRefresh: true});
+                    const rerunFn = () => runOrReopen({ ...opts, forceRefresh: true });
                     opts.renderFn(rebuilt, $w, existing.result, rerunFn);
                     attachRerunButton($w, rerunFn);
                     return rebuilt;
@@ -165,12 +165,14 @@
 
             const $wrap = dialog.fields_dict[htmlField].$wrapper;
             const runId = ((existing && existing.runId) || 0) + 1;
+            const storedOpts = { ...opts, forceRefresh: false };
             const entry = {
                 key,
                 runId,
                 status: 'loading',
                 dialog,
-                result: null
+                result: null,
+                opts: storedOpts
             };
             sessions.set(key, entry);
             applyTriggerState(resolveTrigger(), 'loading');
@@ -179,7 +181,7 @@
             dialog.show();
             enforceStaticBackdrop(dialog);
 
-            const rerunFn = () => runOrReopen({...opts, forceRefresh: true});
+            const rerunFn = () => runOrReopen({ ...storedOpts, forceRefresh: true });
 
             try {
                 const data = await opts.fetchFn();
@@ -192,11 +194,8 @@
                 opts.renderFn(dialog, $wrap, data, rerunFn);
                 attachRerunButton($wrap, rerunFn);
 
-                if (dialog.$wrapper && !dialog.$wrapper.is(':visible')) {
-                    frappe.show_alert({
-                        message: __('AI đã hoàn tất ({0}) — Bấm lại nút AI để xem kết quả.', [esc(opts.shortTitle || opts.title)]),
-                        indicator: 'blue'
-                    });
+                if (!dialog.$wrapper || !dialog.$wrapper.is(':visible')) {
+                    notifyReady(key, opts.shortTitle || opts.title);
                 }
             } catch (error) {
                 const cur = sessions.get(key);
@@ -210,8 +209,73 @@
                     `<div class="alert alert-danger" style="margin-bottom:10px;">${esc(error && error.message ? error.message : 'Không thể phân tích AI.')}</div>`
                 );
                 attachRerunButton($wrap, rerunFn);
+                if (!dialog.$wrapper || !dialog.$wrapper.is(':visible')) {
+                    notifyReady(key, opts.shortTitle || opts.title, { isError: true, indicator: 'red' });
+                }
             }
             return dialog;
+        }
+
+        function reopen(key) {
+            const entry = sessions.get(normalizeKey(key));
+            if (!entry) return null;
+            if (entry.dialog && entry.dialog.$wrapper && entry.dialog.$wrapper.closest('body').length) {
+                if (entry.opts && typeof entry.opts.onReopen === 'function') {
+                    entry.opts.onReopen(entry);
+                }
+                entry.dialog.show();
+                enforceStaticBackdrop(entry.dialog);
+                return entry.dialog;
+            }
+            if (entry.opts) {
+                return runOrReopen({ ...entry.opts, forceRefresh: false });
+            }
+            return null;
+        }
+
+        function notifyReady(key, label, notifyOpts = {}) {
+            const isError = Boolean(notifyOpts.isError);
+            const titleText = isError ? 'AI gặp lỗi' : 'AI đã hoàn tất';
+            const ctaText = isError
+                ? 'Xem chi tiết hoặc thử lại →'
+                : 'Xem kết quả suy luận →';
+            const labelHtml = label ? ` (${esc(label)})` : '';
+            const $content = root.jQuery(
+                `<div class="lw-ai-toast-clickable" role="button" tabindex="0" style="cursor:pointer;">` +
+                `<div><strong>${esc(titleText)}</strong>${labelHtml}</div>` +
+                `<div class="lw-ai-toast-cta" style="font-size:12px;margin-top:3px;color:${isError ? '#b91c1c' : '#0284c7'};font-weight:600;text-decoration:underline;">${esc(ctaText)}</div>` +
+                `</div>`
+            );
+            const $toast = frappe.show_alert(
+                {
+                    message: $content,
+                    indicator: notifyOpts.indicator || (isError ? 'red' : 'blue')
+                },
+                notifyOpts.seconds || 12
+            );
+            const handleOpen = (e) => {
+                if (root.jQuery(e.target).closest('.es-toast__close, .close, [aria-label="Close"]').length) {
+                    return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                reopen(key);
+                if ($toast && $toast.length) {
+                    const $close = $toast.find('.es-toast__close, .close').first();
+                    if ($close.length) {
+                        $close.trigger('click');
+                    } else {
+                        $toast.fadeOut(150, () => $toast.remove());
+                    }
+                }
+            };
+            $content.off('click.lwAiAlert keydown.lwAiAlert').on('click.lwAiAlert', handleOpen).on('keydown.lwAiAlert', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') handleOpen(e);
+            });
+            if ($toast && $toast.length) {
+                $toast.css('cursor', 'pointer').off('click.lwAiAlert').on('click.lwAiAlert', handleOpen);
+            }
+            return $toast;
         }
 
         function keepDialogSession(key, factoryFn) {
@@ -225,14 +289,14 @@
             const resetSession = () => {
                 const cur = sessions.get(k);
                 if (cur && cur.dialog) {
-                    try { cur.dialog.hide(); } catch (_) {}
+                    try { cur.dialog.hide(); } catch (_) { }
                 }
                 sessions.delete(k);
                 return keepDialogSession(k, factoryFn);
             };
-            const dialog = factoryFn({resetSession, enforceStaticBackdrop});
+            const dialog = factoryFn({ resetSession, enforceStaticBackdrop });
             if (dialog) {
-                sessions.set(k, {key: k, status: 'ready', dialog});
+                sessions.set(k, { key: k, status: 'ready', dialog });
                 dialog.show();
                 enforceStaticBackdrop(dialog);
             }
@@ -243,13 +307,13 @@
             sessions.delete(normalizeKey(key));
         }
 
-        return {runOrReopen, keepDialogSession, clearSession, getState, enforceStaticBackdrop, applyTriggerState, attachRerunButton};
+        return { runOrReopen, reopen, notifyReady, keepDialogSession, clearSession, getState, enforceStaticBackdrop, applyTriggerState, attachRerunButton };
     })();
 
     root.LogisticsAIModalManager = AIModalManager;
 
     async function call(method, args) {
-        const r = await frappe.call({method, args, type: 'POST'});
+        const r = await frappe.call({ method, args, type: 'POST' });
         if (r.exc || !r.message || r.message.success === false) {
             throw new Error(r.message?.error || 'Không xác minh được phản hồi máy chủ.');
         }
@@ -311,11 +375,11 @@
         if (!rawHtml) return '';
         const wrap = root.jQuery('<div>').html(rawHtml);
         const sections = [];
-        let current = {title: 'Phân tích & căn cứ dữ liệu', nodes: []};
-        wrap.contents().each(function() {
+        let current = { title: 'Phân tích & căn cứ dữ liệu', nodes: [] };
+        wrap.contents().each(function () {
             if (/^H[2-4]$/i.test(this.tagName || '')) {
                 if (current.nodes.length) sections.push(current);
-                current = {title: root.jQuery(this).text().trim() || 'Phân tích', nodes: []};
+                current = { title: root.jQuery(this).text().trim() || 'Phân tích', nodes: [] };
             } else {
                 current.nodes.push(this.outerHTML || esc(this.textContent || ''));
             }
@@ -389,7 +453,7 @@
             );
 
             if (!alreadyOnTargetCase) {
-                frappe.route_options = {case_id: action.case_id};
+                frappe.route_options = { case_id: action.case_id };
                 await frappe.set_route('trade-case-overview');
                 target = findVisibleSection(action.section);
                 controller = resolveActiveOverviewController(target);
@@ -402,7 +466,7 @@
 
             if (target) {
                 const focusBox = target.closest('.tc-card') || target;
-                focusBox.scrollIntoView({behavior: 'smooth', block: 'center'});
+                focusBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 const prevOutline = focusBox.style.outline;
                 const prevOffset = focusBox.style.outlineOffset;
                 const prevRadius = focusBox.style.borderRadius;
@@ -417,7 +481,7 @@
             }
             return;
         }
-        return root.LogisticsExceptionUI.executeStep({currentCaseId: action.case_id}, action);
+        return root.LogisticsExceptionUI.executeStep({ currentCaseId: action.case_id }, action);
     }
 
     async function isCaseClosed(caseId, opts = {}) {
@@ -428,7 +492,7 @@
                 const status = r?.message?.status;
                 if (status) return ['Closed', 'Completed'].includes(status);
             }
-        } catch (_) {}
+        } catch (_) { }
         return false;
     }
 
@@ -444,7 +508,7 @@
             shortTitle: labels[task] || caseId,
             size: 'large',
             htmlFieldname: 'analysis',
-            fields: [{fieldname: 'analysis', fieldtype: 'HTML'}],
+            fields: [{ fieldname: 'analysis', fieldtype: 'HTML' }],
             headerBadge: moduleBadges[task] || task,
             subtitle: caseId,
             docLabel: docKey,
@@ -464,18 +528,18 @@
                 if (result.case_id !== caseId || !result.business_analysis) {
                     throw new Error('Phản hồi AI không khớp hồ sơ.');
                 }
-                return {result, caseClosed};
+                return { result, caseClosed };
             },
             renderFn(dialog, box, payload) {
-                const {result, caseClosed} = payload;
+                const { result, caseClosed } = payload;
                 const data = result.business_analysis;
                 const statusText = caseClosed
                     ? 'Case đã đóng — Chỉ phân tích & tra cứu'
                     : (data.ai_available ? 'Đã sẵn sàng — chờ xác nhận' : 'AI chưa khả dụng');
                 const applyActions = caseClosed
                     ? []
-                    : (data.actions || []).map((a, i) => ({...a, _idx: i})).filter(a => !String(a.id || '').startsWith('nav:'));
-                const navActions = (data.actions || []).map((a, i) => ({...a, _idx: i})).filter(a => {
+                    : (data.actions || []).map((a, i) => ({ ...a, _idx: i })).filter(a => !String(a.id || '').startsWith('nav:'));
+                const navActions = (data.actions || []).map((a, i) => ({ ...a, _idx: i })).filter(a => {
                     if (!String(a.id || '').startsWith('nav:')) return false;
                     if (caseClosed && (a.kind === 'new' || a.kind === 'inspection' || a.id === 'nav:warehouse-count')) return false;
                     return true;
@@ -501,7 +565,7 @@
 
                 box.html(headerHtml(statusText, data.ai_available ? '' : 'danger') + noticeHtml + structureAnswer(result.answer) + applyHtml + navHtml + '<div id="m46-ai-apply-feedback"></div>');
 
-                box.off('click.m46Choice').on('click.m46Choice', '[data-ai-choice]', async function() {
+                box.off('click.m46Choice').on('click.m46Choice', '[data-ai-choice]', async function () {
                     const el = root.jQuery(this);
                     const action = data.actions[Number(el.attr('data-ai-choice'))];
                     if (caseClosed && !String(action.id || '').startsWith('nav:')) return;
@@ -531,7 +595,7 @@
         });
     }
 
-    root.jQuery(document).on('click.m46BusinessAI', '[data-business-ai],[data-business-step]', async function() {
+    root.jQuery(document).on('click.m46BusinessAI', '[data-business-ai],[data-business-step]', async function () {
         const el = root.jQuery(this);
         const task = el.attr('data-business-ai') || el.attr('data-task');
         const caseId = el.attr('data-case');
@@ -539,7 +603,7 @@
         if (el.attr('data-business-ai')) {
             try {
                 await open(task, caseId, el.attr('data-document'), {
-                    ...(closedAttr === '1' ? {closed: true} : {}),
+                    ...(closedAttr === '1' ? { closed: true } : {}),
                     triggerEl: el
                 });
             } catch (error) {
@@ -561,5 +625,5 @@
         }
     });
 
-    root.LogisticsBusinessAI = {open, button, controls, execute, structureAnswer, ensureHeaderRight, mountHeaderButton, AI_SPARKLE_SVG};
+    root.LogisticsBusinessAI = { open, button, controls, execute, structureAnswer, ensureHeaderRight, mountHeaderButton, AI_SPARKLE_SVG };
 })(window, frappe);

@@ -128,6 +128,11 @@ def collapse_rows(
     original: list[dict], reviewed: list[dict], groups: dict, context: dict
 ) -> list[dict]:
     by_id = {row["result_id"]: row for row in reviewed}
+    items_by_id = {
+        item["id"]: item.get("anchor", "")
+        for item in context.get("request", {}).get("items", [])
+        if "id" in item
+    }
     output = []
     for row in original:
         ids = groups.get(row["result_id"], [row["result_id"]])
@@ -180,7 +185,8 @@ def collapse_rows(
                         *[q for r in valid_members for q in r["missing_information"]],
                         *row.get("missing_information", []),
                     ]
-                ]
+                ],
+                item_anchor=items_by_id.get(row.get("item_id", ""), ""),
             )
             missing = [q["question"] for q in followups]
             legal = list(

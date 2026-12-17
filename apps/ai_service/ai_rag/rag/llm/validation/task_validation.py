@@ -580,7 +580,8 @@ def render_task_answer(rows: list[dict], context: dict) -> dict:
                     "item": title,
                 }
                 for q in merge_followups(
-                    [by_question.get(question, {"question": question}) for question in pending]
+                    [by_question.get(question, {"question": question}) for question in pending],
+                    item_anchor=title,
                 )
             )
         text = (f"{title}: " if title else "") + row["answer"]

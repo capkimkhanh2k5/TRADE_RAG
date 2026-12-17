@@ -99,6 +99,13 @@ def _dedupe(items: List[str]) -> List[str]:
     return [m for m in dict.fromkeys(x.strip() for x in items if x and x.strip())]
 
 
+def _env_flag(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 def resolve_cliproxy_models(*, fast: bool = False) -> List[str]:
     """Compatibility helper matching legacy fast/deep 2-tier CLIProxyAPI order."""
     primary = (os.getenv("CLIPROXYAPI_MODEL") or "gemini-4-hydrogen-high").strip()
@@ -153,6 +160,7 @@ def resolve_task_models(task: str, *, fast: Optional[bool] = None) -> Dict[str, 
     if task_override:
         cli_models = [task_override, *cli_models]
 
+    groq_enabled = _env_flag("AI_ENABLE_GROQ_FALLBACK", False)
     groq_m1 = (os.getenv("GROQ_MODEL") or "qwen/qwen3.8-27b").strip()
     groq_m2 = (os.getenv("GROQ_FALLBACK_MODEL") or "openai/gpt-oss-20b").strip()
 
@@ -161,7 +169,7 @@ def resolve_task_models(task: str, *, fast: Optional[bool] = None) -> Dict[str, 
         "tier": tier,
         "reasoning_effort": effort,
         "cliproxy_models": _dedupe(cli_models),
-        "groq_models": _dedupe([groq_m1, groq_m2]),
+        "groq_models": _dedupe([groq_m1, groq_m2]) if groq_enabled else [],
         "profile": profile,
     }
 
@@ -176,7 +184,12 @@ def get_service_settings() -> ServiceSettings:
             if cli_key:
                 break
 
-    groq_keys = _parse_groq_keys(os.getenv("GROQ_API_KEYS") or os.getenv("GROQ_API_KEY") or "")
+    groq_enabled = _env_flag("AI_ENABLE_GROQ_FALLBACK", False)
+    groq_keys = (
+        _parse_groq_keys(os.getenv("GROQ_API_KEYS") or os.getenv("GROQ_API_KEY") or "")
+        if groq_enabled
+        else ()
+    )
     groq_m1 = (os.getenv("GROQ_MODEL") or "qwen/qwen3.8-27b").strip()
     groq_m2 = (os.getenv("GROQ_FALLBACK_MODEL") or "openai/gpt-oss-20b").strip()
 
@@ -191,6 +204,6 @@ def get_service_settings() -> ServiceSettings:
         cliproxy_api_key=cli_key,
         groq_base_url="https://api.groq.com/openai/v1",
         groq_api_keys=groq_keys,
-        groq_models=tuple(_dedupe([groq_m1, groq_m2])),
+        groq_models=tuple(_dedupe([groq_m1, groq_m2])) if groq_enabled else (),
         default_total_deadline_s=max(2.0, deadline),
     )

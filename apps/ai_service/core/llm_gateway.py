@@ -130,8 +130,8 @@ def complete_task(
             if _remaining() < 0.05:
                 break
 
-    # 2. Fallback to Groq with multi-key rotation
-    if settings.groq_api_keys and _remaining() >= 0.05:
+    # 2. Fallback to Groq with multi-key rotation (only when explicitly enabled)
+    if settings.groq_api_keys and groq_models and _remaining() >= 0.05:
         for model in groq_models:
             if _remaining() < 0.05:
                 errors.append("deadline_exceeded")

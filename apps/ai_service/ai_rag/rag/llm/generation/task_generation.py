@@ -87,12 +87,23 @@ class TaskRun:
         terminal_errors: list[str] = []
         total_attempts = min(max_attempts, max(0, self.remaining - reserve))
         use_aux = phase not in {"answer", "product_review"} and callable(getattr(self.client, "complete_aux", None))
+        use_review = (
+            phase == "product_review"
+            and callable(getattr(self.client, "complete_review", None))
+            and bool(getattr(self.client, "review_model", None))
+        )
         for attempt in range(total_attempts):
             self.remaining -= 1
             tick = perf_counter()
             try:
                 if use_aux and not attempt:
                     generation = self.client.complete_aux(
+                        messages,
+                        schema,
+                        allow_fallback=self.allow_fallback,
+                    )
+                elif use_review and not attempt:
+                    generation = self.client.complete_review(
                         messages,
                         schema,
                         allow_fallback=self.allow_fallback,
@@ -132,7 +143,7 @@ class TaskRun:
                     sleep(2)
                     continue
                 return {}, None, [*terminal_errors, "Dịch vụ model chưa hoàn thành kiểm tra."]
-            if not use_aux:
+            if not use_aux and not use_review:
                 self.model = generation.get("model", self.model)
             entry = {**generation, "phase": phase, "elapsed_ms": (perf_counter() - tick) * 1000}
             entry.setdefault("request_contract", schema_contract(schema, "client_contract"))
