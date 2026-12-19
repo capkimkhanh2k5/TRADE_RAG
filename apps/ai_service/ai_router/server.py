@@ -12,6 +12,7 @@ import os
 import re
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException
@@ -158,6 +159,37 @@ def _extract_noul(entry: Any) -> tuple[bool, float]:
     return False, 0.0
 
 
+def _resolve_model_source(model_id: str) -> str:
+    """Resolve Quyet model from local HuggingFace cache first to avoid startup network timeouts."""
+    local_dir = Path(str(model_id)).expanduser()
+    if local_dir.is_dir():
+        return str(local_dir)
+
+    try:
+        from huggingface_hub import snapshot_download
+
+        local_path = snapshot_download(model_id, local_files_only=True)
+        snap = Path(local_path)
+        has_config = (snap / "quyet_config.json").is_file()
+        has_weights = any(
+            candidate.is_file()
+            for pattern in ("*.safetensors", "*.bin")
+            for candidate in snap.glob(pattern)
+        )
+        if has_config and has_weights:
+            logger.info("Resolved Quyet model '%s' from local cache: %s", model_id, local_path)
+            return local_path
+        logger.warning(
+            "Local cache for Quyet model '%s' at %s is incomplete; falling back to Hub resolution.",
+            model_id,
+            local_path,
+        )
+    except Exception as exc:
+        logger.info("Local cache miss for Quyet model '%s' (%s); falling back to Hub.", model_id, exc)
+
+    return model_id
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     t0 = time.perf_counter()
@@ -175,13 +207,14 @@ async def lifespan(_app: FastAPI):
             os.cpu_count(),
             torch.get_num_threads(),
         )
+        model_source = _resolve_model_source(MODEL_ID)
         try:
-            model = quyet.load(MODEL_ID, device=active_device)
+            model = quyet.load(model_source, device=active_device)
         except Exception as dev_exc:
             if active_device != "cpu":
                 logger.warning("Failed to load Quyet on '%s' (%s); retrying on cpu.", active_device, dev_exc)
                 active_device = "cpu"
-                model = quyet.load(MODEL_ID, device="cpu")
+                model = quyet.load(model_source, device="cpu")
             else:
                 raise
         # Warm up forward pass once so first user request has zero cold-start overhead
