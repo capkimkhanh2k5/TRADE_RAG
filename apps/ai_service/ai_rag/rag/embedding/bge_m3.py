@@ -14,14 +14,14 @@ from rag.utils.files import digest, write_json
 class Embedder:
     def __init__(self, cfg: dict | None = None) -> None:
         from FlagEmbedding import BGEM3FlagModel
-        from huggingface_hub import snapshot_download
 
         from rag.utils.hardware import configure_torch_runtime
+        from rag.utils.hf import resolve_hf_snapshot
 
         self.cfg = cfg or retrieval_config()
         hw = configure_torch_runtime()
         self.runtime_device = hw["device"]
-        model_path = snapshot_download(
+        model_path = resolve_hf_snapshot(
             self.cfg["model"], revision=self.cfg["revision"], ignore_patterns=["*.onnx", "onnx/*"]
         )
         revision = Path(model_path).name

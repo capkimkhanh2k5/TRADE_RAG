@@ -23,13 +23,14 @@ class CrossEncoder:
         last_token_only: bool = False,
     ) -> None:
         from FlagEmbedding import FlagLLMReranker, FlagReranker
-        from huggingface_hub import snapshot_download
+
+        from rag.utils.hf import resolve_hf_snapshot
 
         self.model_id, self.revision, self.backend, self.device = model, revision, backend, device
         self.batch_size = batch_size or (8 if backend == "qwen" else 4)
         self.max_length, self.instruction = max_length, instruction
         self.last_token_only = last_token_only
-        path = snapshot_download(model, revision=revision, ignore_patterns=["*.onnx", "onnx/*"])
+        path = resolve_hf_snapshot(model, revision=revision, ignore_patterns=["*.onnx", "onnx/*"])
         if backend == "cross_encoder":
             self.model = FlagReranker(path, use_fp16=(device != "cpu"), devices=device)
         elif backend == "flag_llm":

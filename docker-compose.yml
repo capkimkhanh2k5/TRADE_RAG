@@ -14,48 +14,12 @@ services:
       - bash
       - -c
       - |
-        APP_PUB=/home/frappe/frappe-bench/apps/logistics_wizard/logistics_wizard/public
-        if [ -d "$$APP_PUB" ]; then
-          rm -rf /home/frappe/frappe-bench/assets/logistics_wizard
-          ln -s "$$APP_PUB" /home/frappe/frappe-bench/assets/logistics_wizard
-          python3 - <<'PY'
-        import json, os
-
-        assets_dir = "/home/frappe/frappe-bench/assets"
-        dist_dir = "/home/frappe/frappe-bench/apps/logistics_wizard/logistics_wizard/public/dist"
-        for fname, subdirs, prefix in (
-            ("assets.json", ("js", "css"), ""),
-            ("assets-rtl.json", ("css-rtl",), "rtl_"),
-        ):
-            jpath = os.path.join(assets_dir, fname)
-            data = {}
-            if os.path.exists(jpath):
-                with open(jpath) as f:
-                    data = json.load(f)
-            for k in list(data.keys()):
-                if "logistics_wizard" in str(data[k]):
-                    del data[k]
-            for subdir in subdirs:
-                subpath = os.path.join(dist_dir, subdir)
-                if not os.path.isdir(subpath):
-                    continue
-                files = sorted(
-                    (f for f in os.listdir(subpath) if not f.endswith(".map") and len(f.rsplit(".", 2)) == 3),
-                    key=lambda f: os.path.getmtime(os.path.join(subpath, f)),
-                )
-                for f in files:
-                    parts = f.rsplit(".", 2)
-                    base_name = parts[0] + "." + parts[2]
-                    data[prefix + base_name] = f"/assets/logistics_wizard/dist/{subdir}/{f}"
-            with open(jpath, "w") as f:
-                json.dump(data, f, indent=4)
-        PY
-          (cd /home/frappe/frappe-bench && bench --site logistics.local clear-cache) >/dev/null 2>&1 || true
-        fi
+        bash /home/frappe/frappe-bench/scripts/sync-logistics-assets.sh --clear-cache
         exec /usr/local/bin/start.sh
     volumes:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
+      - ./scripts:/home/frappe/frappe-bench/scripts:ro
       - ./apps/logistics_wizard:/home/frappe/frappe-bench/apps/logistics_wizard
       - ./apps/ai_service:/home/frappe/frappe-bench/ai_service
     environment:
@@ -228,13 +192,15 @@ services:
       restart_policy:
         condition: on-failure
     command:
-      - bench
-      - worker
-      - --queue
-      - long,default,short
+      - bash
+      - -c
+      - |
+        bash /home/frappe/frappe-bench/scripts/sync-logistics-assets.sh
+        exec bench worker --queue long,default,short
     volumes:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
+      - ./scripts:/home/frappe/frappe-bench/scripts:ro
       - ./apps/logistics_wizard:/home/frappe/frappe-bench/apps/logistics_wizard
       - ./apps/ai_service:/home/frappe/frappe-bench/ai_service
     environment:
@@ -256,13 +222,15 @@ services:
       restart_policy:
         condition: on-failure
     command:
-      - bench
-      - worker
-      - --queue
-      - short,default
+      - bash
+      - -c
+      - |
+        bash /home/frappe/frappe-bench/scripts/sync-logistics-assets.sh
+        exec bench worker --queue short,default
     volumes:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
+      - ./scripts:/home/frappe/frappe-bench/scripts:ro
       - ./apps/logistics_wizard:/home/frappe/frappe-bench/apps/logistics_wizard
       - ./apps/ai_service:/home/frappe/frappe-bench/ai_service
     environment:
@@ -302,11 +270,15 @@ services:
       restart_policy:
         condition: on-failure
     command:
-      - bench
-      - schedule
+      - bash
+      - -c
+      - |
+        bash /home/frappe/frappe-bench/scripts/sync-logistics-assets.sh
+        exec bench schedule
     volumes:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
+      - ./scripts:/home/frappe/frappe-bench/scripts:ro
       - ./apps/logistics_wizard:/home/frappe/frappe-bench/apps/logistics_wizard
       - ./apps/ai_service:/home/frappe/frappe-bench/ai_service
     depends_on:
